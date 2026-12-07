@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { signing } from "../../src/aws/sigv4";
+import { signing } from "../src/sigv4";
 
 const SUITE = "https://github.com/awslabs/aws-c-auth/tree/main/tests/aws-signing-test-suite/v4";
 const CREDENTIALS = { id: "AKIDEXAMPLE", secret: "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY" };
@@ -8,8 +8,8 @@ const AT = new Date("2015-08-30T12:36:00Z");
 const BODY_HASH = "9095672bbd1f56dfc5b65f3e153adc8731a4a654192329106275f4c7b24d0b6e";
 
 describe(`AWS Signature Version 4, against AWS's test suite at ${SUITE}`, () => {
-  test("post-vanilla", () => {
-    const signed = signing(
+  test("post-vanilla", async () => {
+    const signed = await signing(
       { method: "POST", url: "https://example.amazonaws.com/", headers: {}, body: "" },
       CREDENTIALS,
       SCOPE,
@@ -27,8 +27,8 @@ describe(`AWS Signature Version 4, against AWS's test suite at ${SUITE}`, () => 
     expect(signed.headers["X-Amz-Date"]).toBe("20150830T123600Z");
   });
 
-  test("get-vanilla-query-order-key-case", () => {
-    const signed = signing(
+  test("get-vanilla-query-order-key-case", async () => {
+    const signed = await signing(
       {
         method: "GET",
         url: "https://example.amazonaws.com/?Param2=value2&Param1=value1",
@@ -45,8 +45,8 @@ describe(`AWS Signature Version 4, against AWS's test suite at ${SUITE}`, () => 
     );
   });
 
-  test("post-x-www-form-urlencoded", () => {
-    const signed = signing(
+  test("post-x-www-form-urlencoded", async () => {
+    const signed = await signing(
       {
         method: "POST",
         url: "https://example.amazonaws.com/",
@@ -69,8 +69,8 @@ describe(`AWS Signature Version 4, against AWS's test suite at ${SUITE}`, () => 
     );
   });
 
-  test("post-x-www-form-urlencoded-parameters", () => {
-    const signed = signing(
+  test("post-x-www-form-urlencoded-parameters", async () => {
+    const signed = await signing(
       {
         method: "POST",
         url: "https://example.amazonaws.com/",
@@ -90,10 +90,10 @@ describe(`AWS Signature Version 4, against AWS's test suite at ${SUITE}`, () => 
     );
   });
 
-  test("post-sts-header-before", () => {
+  test("post-sts-header-before", async () => {
     const token =
       "AQoDYXdzEPT//////////wEXAMPLEtc764bNrC9SAPBSM22wDOk4x4HIZ8j4FZTwdQWLWsKWHGBuFqwAeMicRXmxfpSPfIeoIYRqTflfKD8YUuwthAx7mSEI/qkPpKPi/kMcGdQrmGdeehM4IC1NtBmUpp2wUE8phUZampKsburEDy0KPkyQDYwT7WZ0wq5VSXDvp75YU9HFvlRd8Tx6q6fE8YQcHNVXAkiY9q6d+xo0rKwT38xVqr7ZD0u0iPPkUL64lIZbqBAz+scqKmlzm8FDrypNC9Yjc8fPOLn9FX9KSYvKTr4rvx3iSIlTJabIQwj2ICCR/oLxBA==";
-    const signed = signing(
+    const signed = await signing(
       { method: "POST", url: "https://example.amazonaws.com/", headers: {}, body: "" },
       { ...CREDENTIALS, token },
       SCOPE,

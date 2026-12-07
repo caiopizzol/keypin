@@ -186,3 +186,4 @@ export {
 export { OIDC_TOKEN_REQUEST, signInVariables, withoutSignIn } from "./env";
 export { hideSecrets } from "./hide";
 export { shellWord } from "./shell";
+export { type Credentials, sha256Hex, signing } from "./sigv4";

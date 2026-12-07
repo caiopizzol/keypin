@@ -1,4 +1,4 @@
-import { signing } from "./sigv4";
+import { signing } from "@keypin/core";
 
 const AUTH =
   /^AWS4-HMAC-SHA256 Credential=([A-Z0-9]+)\/(\d{8})\/([a-z0-9-]+)\/([a-z]+)\/aws4_request, SignedHeaders=([a-z0-9;-]+), Signature=([0-9a-f]{64})$/;
@@ -12,13 +12,13 @@ interface Signer {
 
 type Verified<K> = { signer: K } | { refused: string; status: number; message: string };
 
-export function verify<K extends Signer>(
+export async function verify<K extends Signer>(
   url: string,
   init: { method: string; headers: Record<string, string>; body?: string },
   service: string,
   region: string,
   keys: readonly K[],
-): Verified<K> {
+): Promise<Verified<K>> {
   const auth = AUTH.exec(init.headers.Authorization ?? "");
   const date = init.headers["X-Amz-Date"] ?? "";
   if (!auth || auth[3] !== region || auth[4] !== service || auth[2] !== date.slice(0, 8))
@@ -41,7 +41,7 @@ export function verify<K extends Signer>(
         !["authorization", "x-amz-date", "x-amz-security-token"].includes(name.toLowerCase()),
     ),
   );
-  const expected = signing(
+  const expected = await signing(
     { method: "POST", url, headers, body: init.body ?? "" },
     { id: signer.id, secret: signer.secret, ...(token === undefined ? {} : { token }) },
     { region, service },

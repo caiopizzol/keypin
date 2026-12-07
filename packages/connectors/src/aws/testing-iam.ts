@@ -67,7 +67,7 @@ export function awsFetch(fake: FakeAws): Fetch {
     if (service === null || init.method !== "POST")
       return error(404, "NotFound", "no such endpoint");
     const world = fake.world.load();
-    const checked = verify(url, init, service, REGION, world.keys);
+    const checked = await verify(url, init, service, REGION, world.keys);
     if ("refused" in checked) return error(checked.status, checked.refused, checked.message);
     const signer = checked.signer;
     if (fresh.has(signer.id) && unready > 0) {

@@ -54,7 +54,7 @@ const rejected: Record<string, string> = {
 };
 
 const TESTS = "apps/cli/tests";
-const outsideTests = ["apps/cli/src/copied.ts", "packages/connectors/tests/aws/sigv4.test.ts"];
+const outsideTests = ["apps/cli/src/copied.ts", "packages/core/tests/sigv4.test.ts"];
 
 let temp = "";
 let flagged = new Map<string, number>();

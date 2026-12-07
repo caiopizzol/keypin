@@ -1,5 +1,5 @@
+import type { Credentials } from "@keypin/core";
 import type { SignInReason } from "@keypin/core";
-import type { Credentials } from "./sigv4";
 
 export const KEY_ID = "AWS_ACCESS_KEY_ID";
 export const SECRET_KEY = "AWS_SECRET_ACCESS_KEY";

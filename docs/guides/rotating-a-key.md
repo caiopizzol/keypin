@@ -3,10 +3,11 @@
 `keypin rotate <VARIABLE>` makes a new key at the provider and publishes it to the key's destinations.
 
 Add an `issuer` to the key's `[tool.keypin.<profile>.<KEY>]` table so keypin can make the new key, at Resend,
-[Neon](#neon), [OpenAI](#openai), [Supabase](#supabase), [Cloudflare](#cloudflare), [OpenRouter](#openrouter),
-[Google Cloud](#google-cloud) (API keys and [service account keys](#google-cloud-service-account-keys)),
-[ElevenLabs](#elevenlabs), [AWS](#aws), [SendGrid](#sendgrid), [Twilio](#twilio), [xAI](#xai) or
-[MongoDB Atlas](#mongodb-atlas), or make it yourself with [`random`](#random):
+[Neon](#neon), [OpenAI](#openai), [Supabase](#supabase), [Cloudflare](#cloudflare) (API tokens and [R2 keys](#r2)),
+[OpenRouter](#openrouter), [Google Cloud](#google-cloud) (API keys and
+[service account keys](#google-cloud-service-account-keys)), [ElevenLabs](#elevenlabs), [AWS](#aws),
+[SendGrid](#sendgrid), [Twilio](#twilio), [xAI](#xai) or [MongoDB Atlas](#mongodb-atlas), or make it yourself with
+[`random`](#random):
 
 ```toml
 [profiles.production]
@@ -131,6 +132,31 @@ The new token gets the old one's policies, IP filter and lifetime. Give the toke
 `rotate_every`. A deploy token needs the [Workers role](https://developers.cloudflare.com/workers/authorization/workers/)
 Admin to create a Worker, and Editor to deploy one that exists, so once the Worker exists, replace an Admin token with
 an Editor one.
+
+### R2
+
+R2's S3 API takes a pair made from an account API token: the token's ID is the access key ID, and the SHA-256 of
+its value is the secret access key. Like [AWS](#aws), the secret's issuer names the ID's key with `key_id`:
+
+```toml
+[profiles.production]
+R2_SECRET_ACCESS_KEY = { description = "R2 secret access key" }
+R2_ACCESS_KEY_ID = { description = "R2 access key ID" }
+
+[tool.keypin.production.R2_SECRET_ACCESS_KEY.issuer]
+kind = "cloudflare-r2"
+account_id = "0123456789abcdef0123456789abcdef"
+admin = "op://Acme/cloudflare token maker/credential"
+key_id = "R2_ACCESS_KEY_ID"
+```
+
+The vault holds the Access Key ID and Secret Access Key Cloudflare showed for the token, not the token. Give
+`R2_ACCESS_KEY_ID` the same destinations as the secret. A destination without batch writes, such as GitHub Actions,
+gets them one after the other, so pause new runs there until the rotation finishes.
+
+`admin` needs **Account API Tokens** Edit on `account_id`. keypin proves each pair with a signed R2 request, so the
+token must be allowed to make it: list the first bucket its policy names, or list the account's buckets for a token on
+every bucket. The new token gets the old one's policies, IP filter and lifetime.
 
 ## OpenRouter
 

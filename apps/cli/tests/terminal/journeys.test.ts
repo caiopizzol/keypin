@@ -1209,6 +1209,31 @@ describe("keypin rotate in a real terminal", () => {
   );
 
   test(
+    "Cloudflare R2: proves the vault's pair at R2, saves and publishes the new token's ID and hash, then deletes the old token after a second y",
+    async () => {
+      const result = await drive({
+        scenario: "cloudflare-r2",
+        args: ["rotate", "R2_SECRET_ACCESS_KEY"],
+        answers: ["y", "y"],
+      });
+      expect(result.exit).toBe(0);
+      expect(result.screen).toContain(
+        'the vault holds R2 credentials of account API token "images", with 1 policy',
+      );
+      expect(result.screen).toMatch(/^✓ Cloudflare {2}revoked "images" {2}\d+\.\ds$/m);
+      expect(result.effects.slice(1)).toEqual([
+        "1password update my.1password.com/Private/r2 secret access key (64 chars)",
+        "1password update my.1password.com/Private/r2 access key id (32 chars)",
+        "destination write github-actions:acme/billing R2_SECRET_ACCESS_KEY (64 chars)",
+        "destination write github-actions:acme/billing R2_ACCESS_KEY_ID (32 chars)",
+        `cloudflare delete token ${"b".repeat(32)}`,
+      ]);
+      clean(result);
+    },
+    SLOW,
+  );
+
+  test(
     "Google Cloud: copies the vault key's API targets and websites, publishes it, then deletes the old key after a second y",
     async () => {
       const result = await drive({

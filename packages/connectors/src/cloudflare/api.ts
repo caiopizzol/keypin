@@ -1,4 +1,4 @@
-import { type Fetch, isRecord, parseObject } from "@keypin/core";
+import { type Fetch, isRecord, objectField, parseObject } from "@keypin/core";
 
 const API = "https://api.cloudflare.com/client/v4";
 
@@ -24,6 +24,11 @@ export async function call(
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   return { status: response.status, body: parseObject(await response.text()) };
+}
+
+export function idOf(reply: Reply): string | null {
+  const id = objectField(reply.body, "result").id;
+  return reply.status === 200 && typeof id === "string" && id.trim() ? id : null;
 }
 
 export function errorCodes(reply: Reply): number[] {

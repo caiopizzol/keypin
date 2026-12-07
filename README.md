@@ -36,7 +36,7 @@ fresh everywhere, from settings under `[tool.keypin]` in the same file. Values s
 | Neon                              | Cloudflare Workers          | Infisical           |
 | OpenAI                            | Vercel projects             | Bitwarden           |
 | Supabase                          | Supabase Functions          | Doppler             |
-| Cloudflare API tokens             | Netlify projects            | AWS Secrets Manager |
+| Cloudflare API tokens and R2 keys | Netlify projects            | AWS Secrets Manager |
 | OpenRouter                        | Railway services            |                     |
 | Google Cloud API keys             | Convex deployments          |                     |
 | ElevenLabs                        | Fly.io apps                 |                     |

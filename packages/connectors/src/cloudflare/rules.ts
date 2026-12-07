@@ -5,6 +5,12 @@ export interface CloudflareTokenSpec extends IssuerSpec {
   readonly accountId?: string;
 }
 
+export interface R2CredentialsSpec extends IssuerSpec {
+  readonly kind: "cloudflare-r2";
+  readonly accountId: string;
+  readonly keyId: string;
+}
+
 const ACCOUNT_ID = /^[0-9a-f]{32}$/;
 
 export type WorkerTarget = { to: "cloudflare-worker"; account: string; worker: string };
@@ -23,6 +29,28 @@ export const cloudflareIssuerRules = {
     return { kind: "cloudflare", admin, ...(accountId === undefined ? {} : { accountId }) };
   },
 } satisfies IssuerRules<CloudflareTokenSpec>;
+
+export const cloudflareR2IssuerRules = {
+  kind: "cloudflare-r2",
+  parse(read) {
+    read.only(["account_id", "key_id"]);
+    const admin = read.admin();
+    const accountId = read.filledIn(
+      read.required("account_id"),
+      "account_id",
+      "the Cloudflare account ID the token and its R2 buckets belong to (32 hex characters)",
+    );
+    const keyId = read.idKey();
+    if (accountId !== undefined && !ACCOUNT_ID.test(accountId)) {
+      read.fail(`field "account_id" must be a Cloudflare account ID (32 hex characters)`);
+      return undefined;
+    }
+    return admin && accountId && keyId
+      ? { kind: "cloudflare-r2", admin, accountId, keyId }
+      : undefined;
+  },
+  idKey: (spec) => spec.keyId,
+} satisfies IssuerRules<R2CredentialsSpec>;
 
 export const cloudflareWorkerRules: DestinationRules<WorkerTarget> = {
   kind: "cloudflare-worker",

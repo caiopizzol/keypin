@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { envValues, parseObject } from "@keypin/core";
 import { localDay } from "@keypin/core";
 import {
@@ -49,7 +50,7 @@ export interface Scenario {
   neon?: { roles: Record<string, string> };
   openai?: { keys: FakeOpenAIKey[]; loseCreated?: boolean };
   supabase?: { keys: SupabaseKey[]; loseCreated?: boolean; prefixOnly?: boolean };
-  cloudflareTokens?: { tokens: FakeToken[]; loseCreated?: boolean };
+  cloudflareTokens?: { tokens: FakeToken[]; account?: string; loseCreated?: boolean };
   google?: { keys: FakeGoogleKey[]; pendingPolls?: number };
   googleIam?: { accounts: FakeIamAccount[]; policy?: string; loseCreated?: boolean };
   secretManager?: {
@@ -789,6 +790,78 @@ const cloudflareTokens: Scenario = {
         condition: { "request.ip": { in: ["192.0.2.0/24"] } },
         issued_on: "2026-11-01T00:00:00Z",
         expires_on: "2026-12-01T00:00:00Z",
+      },
+    ],
+  },
+};
+
+const R2_ACCOUNT = "0123456789abcdef0123456789abcdef";
+const R2_TOKEN = "cfat_verifyr2verifyr2verifyr2verify000000_5e9a";
+
+const CLOUDFLARE_R2_MAP = `[project]
+name = "billing"
+revision = "1.0"
+
+[providers]
+vault = "onepassword://my.1password.com@Private"
+
+[defaults]
+providers = ["vault"]
+
+[profiles.prod]
+R2_SECRET_ACCESS_KEY = { description = "R2_SECRET_ACCESS_KEY", ref = { item = "r2 secret access key", field = "credential" } }
+R2_ACCESS_KEY_ID = { description = "R2_ACCESS_KEY_ID", ref = { item = "r2 access key id", field = "credential" } }
+
+[tool.keypin.prod.R2_SECRET_ACCESS_KEY]
+rotate_every = "90d"
+issuer = { kind = "cloudflare-r2", account_id = "${R2_ACCOUNT}", admin = "op://Private/cloudflare token maker/credential", key_id = "R2_ACCESS_KEY_ID" }
+publish = [{ to = "github-actions", repo = "acme/billing" }]
+
+[tool.keypin.prod.R2_ACCESS_KEY_ID]
+publish = [{ to = "github-actions", repo = "acme/billing" }]
+`;
+
+const cloudflareR2: Scenario = {
+  ...ready,
+  about:
+    'R2_SECRET_ACCESS_KEY has a Cloudflare R2 issuer whose key ID is R2_ACCESS_KEY_ID; the vault holds the S3 pair of account API token "images", scoped to bucket images',
+  files: { "secretspec.toml": CLOUDFLARE_R2_MAP },
+  githubSecrets: ["R2_SECRET_ACCESS_KEY", "R2_ACCESS_KEY_ID"],
+  onePassword: {
+    accounts: {
+      "my.1password.com": {
+        Private: [
+          {
+            title: "r2 secret access key",
+            value: createHash("sha256").update(R2_TOKEN).digest("hex"),
+            rotated: day(-95),
+          },
+          { title: "r2 access key id", value: "b".repeat(32), rotated: day(-95) },
+          { title: "cloudflare token maker", value: CLOUDFLARE_ADMIN },
+        ],
+      },
+    },
+  },
+  cloudflareTokens: {
+    account: R2_ACCOUNT,
+    tokens: [
+      {
+        id: "b".repeat(32),
+        name: "images",
+        value: R2_TOKEN,
+        policies: [
+          {
+            id: "f267e341f3dd4697bd3b9f71dd96247f",
+            effect: "allow",
+            resources: { [`com.cloudflare.edge.r2.bucket.${R2_ACCOUNT}_default_images`]: "*" },
+            permission_groups: [
+              {
+                id: "2efd5506f9c8494dacb1fa10a3e7d5b6",
+                name: "Workers R2 Storage Bucket Item Write",
+              },
+            ],
+          },
+        ],
       },
     ],
   },
@@ -1715,6 +1788,7 @@ jobs:
     env: { KEYPIN_RAILWAY_TOKEN: "verify-railway-token-8b3d" },
   },
   cloudflare: cloudflareTokens,
+  "cloudflare-r2": cloudflareR2,
   "local-env": {
     ...ready,
     about: "ready, but dev reads DATABASE_URL from the shell (env://), and .env sets it",

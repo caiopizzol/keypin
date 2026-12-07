@@ -1,0 +1,34 @@
+$ keypin rotate R2_SECRET_ACCESS_KEY --plan
+exit 3
+
+--- calls cloudflare ---
+
+--- calls r2 ---
+GET 0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com/site-images?list-type=2&max-keys=0
+
+--- calls github ---
+
+--- calls asked ---
+
+--- stdout ---
+
+--- stderr ---
+R2_SECRET_ACCESS_KEY prod  from op://Site/r2 secret access key/credential in 1Password account my.1password.com
+ok     Read the key and the admin key op://Site/cloudflare token maker/credential
+ok     Cloudflare  the vault holds R2 credentials of account API token "site images", with 1 policy
+ok     GitHub  acme/site  as acme-bot, account acme
+
+Plan
+  + Cloudflare         create a new key
+    with the old token's 1 policy (Workers R2 Storage Bucket Item Write); no expiry
+  ~ 1Password          save it to op://Site/r2 secret access key/credential, rotated today
+  ~ 1Password          save its ID to op://Site/r2 access key id/credential, rotated today
+  + GitHub  acme/site  R2_SECRET_ACCESS_KEY: first write  needs approval
+  + GitHub  acme/site  R2_ACCESS_KEY_ID: first write  needs approval
+  - Cloudflare         revoke the old key "site images", after a second y
+  GitHub acme/site gets R2_SECRET_ACCESS_KEY and R2_ACCESS_KEY_ID one write after the other; a run that starts between them reads a mismatched pair. Pause new runs there until the rotation finishes.
+
+This plan needs approval in a terminal; --yes can't give it.
+Nothing was written: --plan only shows the plan.
+To approve, run this in a terminal:
+  cd /work/billing && /opt/bun/bin/bun --no-env-file /home/me/keypin/apps/cli/src/main.ts rotate R2_SECRET_ACCESS_KEY

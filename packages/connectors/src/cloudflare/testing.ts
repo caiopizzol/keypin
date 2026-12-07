@@ -1,4 +1,4 @@
-import { type Fetch, isRecord } from "@keypin/core";
+import { type Fetch, isRecord, sha256Hex, signing } from "@keypin/core";
 import {
   API_TOKEN_VARIABLE,
   type CloudflareSignIn,
@@ -131,6 +131,7 @@ export interface FakeTokens {
   issuedOn?: string;
   failCreate?: number;
   loseCreated?: boolean;
+  r2?: { denies?: boolean; fails?: number; requests?: string[] };
   world: { load(): TokenWorld; save(world: TokenWorld): void };
   effect(line: string): void;
 }
@@ -140,6 +141,8 @@ const ISSUED_ON = "2026-11-17T12:00:00Z";
 export function tokensFetch(fake: FakeTokens): Fetch {
   return async (url, init) => {
     const world = fake.world.load();
+    if (new URL(url).hostname.endsWith(".r2.cloudflarestorage.com"))
+      return r2Reply(url, init, world.tokens, fake.r2 ?? {});
     const path = new URL(url).pathname;
     const reply = (status: number, result: unknown) =>
       new Response(JSON.stringify({ success: true, errors: [], messages: [], result }), { status });
@@ -185,7 +188,7 @@ export function tokensFetch(fake: FakeTokens): Fetch {
         id: `${String(made).padStart(4, "0")}${"e".repeat(28)}`,
         name: asked.name,
         value: `${fake.valuePrefix}${made}_7d1e`,
-        policies: asked.policies,
+        policies: named(asked.policies, world.tokens),
         issued_on: fake.issuedOn ?? ISSUED_ON,
         ...(isRecord(asked.condition) ? { condition: asked.condition } : {}),
         ...(typeof asked.not_before === "string" ? { not_before: asked.not_before } : {}),
@@ -198,7 +201,7 @@ export function tokensFetch(fake: FakeTokens): Fetch {
         ...(token.expires_on ? [`expires_on ${token.expires_on}`] : []),
       ];
       fake.effect(
-        `cloudflare create token ${token.id} with ${JSON.stringify(token.policies)}${limits.length ? `, ${limits.join(", ")}` : ""}`,
+        `cloudflare create token ${token.id} with ${JSON.stringify(asked.policies)}${limits.length ? `, ${limits.join(", ")}` : ""}`,
       );
       if (fake.loseCreated) throw new TypeError("fetch failed");
       return reply(200, { ...shown(token), value: token.value });
@@ -212,6 +215,67 @@ export function tokensFetch(fake: FakeTokens): Fetch {
     fake.effect(`cloudflare delete token ${id}`);
     return reply(200, { id });
   };
+}
+
+function named(policies: unknown[], tokens: readonly FakeToken[]): unknown[] {
+  const names = new Map<unknown, unknown>();
+  for (const token of tokens)
+    for (const policy of token.policies)
+      if (isRecord(policy) && Array.isArray(policy.permission_groups))
+        for (const group of policy.permission_groups)
+          if (isRecord(group) && group.name !== undefined) names.set(group.id, group.name);
+  return policies.map((policy) =>
+    isRecord(policy) && Array.isArray(policy.permission_groups)
+      ? {
+          ...policy,
+          permission_groups: policy.permission_groups.map((group: unknown) =>
+            isRecord(group) && names.has(group.id)
+              ? { ...group, name: names.get(group.id) }
+              : group,
+          ),
+        }
+      : policy,
+  );
+}
+
+const R2_AUTH =
+  /^AWS4-HMAC-SHA256 Credential=([0-9a-f]+)\/(\d{8})\/auto\/s3\/aws4_request, SignedHeaders=([a-z0-9;-]+), Signature=([0-9a-f]{64})$/;
+
+async function r2Reply(
+  url: string,
+  init: Parameters<Fetch>[1],
+  tokens: readonly FakeToken[],
+  r2: NonNullable<FakeTokens["r2"]>,
+): Promise<Response> {
+  const at = new URL(url);
+  r2.requests?.push(`${init.method} ${at.host}${at.pathname}${at.search}`);
+  const error = (status: number, code: string) =>
+    new Response(`<?xml version="1.0" encoding="UTF-8"?><Error><Code>${code}</Code></Error>`, {
+      status,
+    });
+  if (r2.fails !== undefined) return error(r2.fails, "InternalError");
+  const auth = R2_AUTH.exec(init.headers.Authorization ?? "");
+  const date = init.headers["X-Amz-Date"] ?? "";
+  const token = tokens.find((t) => t.id === auth?.[1]);
+  if (!auth || !token || (token.status ?? "active") !== "active") return error(401, "Unauthorized");
+  const headers = Object.fromEntries(
+    Object.entries(init.headers).filter(
+      ([name]) => !["authorization", "x-amz-date"].includes(name.toLowerCase()),
+    ),
+  );
+  const expected = await signing(
+    { method: init.method, url, headers, body: init.body ?? "" },
+    { id: token.id, secret: await sha256Hex(token.value) },
+    { region: "auto", service: "s3" },
+    new Date(
+      `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 11)}:${date.slice(11, 13)}:${date.slice(13, 15)}Z`,
+    ),
+  );
+  if (expected.signature !== auth[4]) return error(403, "SignatureDoesNotMatch");
+  if (r2.denies) return error(403, "AccessDenied");
+  return new Response("<ListBucketResult><KeyCount>0</KeyCount></ListBucketResult>", {
+    status: 200,
+  });
 }
 
 export function memoryTokens(tokens: FakeToken[]) {

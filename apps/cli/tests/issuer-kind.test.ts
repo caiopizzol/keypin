@@ -104,7 +104,7 @@ describe("an issuer kind defined outside keypin", () => {
     const fake = fakeDeps({ disk: memoryFiles({ "/work/billing/secretspec.toml": MAP }) });
     await cli(["rotate", "FORGE_TOKEN"], fake.deps);
     expect(fake.stderr.text).toContain(
-      `issuer: field "kind" must be one of: resend, neon, openai, supabase, cloudflare, openrouter, google, google-service-account, elevenlabs, aws, sendgrid, twilio, xai, mongodb-atlas`,
+      `issuer: field "kind" must be one of: resend, neon, openai, supabase, cloudflare, cloudflare-r2, openrouter, google, google-service-account, elevenlabs, aws, sendgrid, twilio, xai, mongodb-atlas`,
     );
   });
 });

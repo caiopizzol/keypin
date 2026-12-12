@@ -6,7 +6,7 @@ const STS_HOST = /^sts(\.[a-z0-9-]+\.rep)?\.googleapis\.com$/;
 const PROVIDER =
   /^\/\/iam\.googleapis\.com\/projects\/\d+\/locations\/global\/workloadIdentityPools\/([^/]+)\/providers\/([^/]+)$/;
 const IMPERSONATE =
-  /^https:\/\/iamcredentials\.googleapis\.com\/v1\/projects\/-\/serviceAccounts\/([^/:]+):generateAccessToken$/;
+  /^https:\/\/iamcredentials\.googleapis\.com\/v1\/projects\/-\/serviceAccounts\/([\w.-]+(?:(?:@|%40)[\w.-]+)?):generateAccessToken$/;
 const GUIDE =
   "https://cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines";
 const LIFETIME = 3600;
@@ -50,11 +50,17 @@ export function federation(json: Record<string, unknown>, context: Context): Fed
   if (
     (universe !== undefined && universe !== "googleapis.com") ||
     tokenUrl.protocol !== "https:" ||
+    tokenUrl.username !== "" ||
+    tokenUrl.password !== "" ||
+    tokenUrl.port !== "" ||
     !STS_HOST.test(tokenUrl.hostname)
   )
     return refuse("its token_url isn't Google's STS at sts.googleapis.com");
   const impersonation = json.service_account_impersonation_url;
-  const email = typeof impersonation === "string" ? IMPERSONATE.exec(impersonation)?.[1] : null;
+  const email =
+    typeof impersonation === "string"
+      ? IMPERSONATE.exec(impersonation)?.[1]?.replace("%40", "@")
+      : null;
   if (impersonation !== undefined && !email)
     return refuse(
       "its service_account_impersonation_url isn't Google's generateAccessToken at iamcredentials.googleapis.com",
@@ -66,9 +72,7 @@ export function federation(json: Record<string, unknown>, context: Context): Fed
     return refuse("its credential_source format is json without a subject_token_field_name");
 
   const [, pool, providerId] = provider;
-  const who = email
-    ? decodeURIComponent(email)
-    : `workload identity pool ${pool ?? ""} (provider ${providerId ?? ""})`;
+  const who = email ? email : `workload identity pool ${pool ?? ""} (provider ${providerId ?? ""})`;
   const exchange = {
     ...context,
     audience,
@@ -85,7 +89,7 @@ export function federation(json: Record<string, unknown>, context: Context): Fed
       if (typeof subject !== "string") return subject;
       const federated = await stsToken(exchange, subject);
       if ("facts" in federated || !email) return federated;
-      return impersonate(exchange, federated.token, decodeURIComponent(email));
+      return impersonate(exchange, federated.token, email);
     },
   };
 }

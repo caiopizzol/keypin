@@ -47,7 +47,7 @@ export function googleCredentials(
   const text = inline ? given : (options.read ?? readText)(given);
   if (text === null)
     return {
-      facts: `keypin can't read ${given}, the file in ${CREDENTIALS_VARIABLE}`,
+      facts: `keypin can't read the file ${CREDENTIALS_VARIABLE} names`,
       reason: "keypin reads the Google Cloud credentials from that file",
       fix: `set ${CREDENTIALS_VARIABLE} to the path of the credentials file`,
     };

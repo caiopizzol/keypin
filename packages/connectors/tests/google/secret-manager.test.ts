@@ -251,9 +251,22 @@ describe("workload identity federation", () => {
       "workforce pool",
     ],
     [{ token_url: "https://sts.acme.test/v1/token" }, "isn't Google's STS"],
+    [{ token_url: "https://sts.googleapis.com@acme.test/v1/token" }, "isn't Google's STS"],
+    [{ token_url: "https://sts.googleapis.com./v1/token" }, "isn't Google's STS"],
+    [{ token_url: "https://sts.googleapis.com.acme.test/v1/token" }, "isn't Google's STS"],
+    [{ token_url: "https://acme.test@sts.googleapis.com/v1/token" }, "isn't Google's STS"],
+    [{ token_url: "https://sts.googleapis.com:8443/v1/token" }, "isn't Google's STS"],
+    [{ token_url: "http://sts.googleapis.com/v1/token" }, "isn't Google's STS"],
     [{ universe_domain: "acme.test" }, "isn't Google's STS"],
     [
       { service_account_impersonation_url: "https://acme.test/impersonate" },
+      "isn't Google's generateAccessToken",
+    ],
+    [
+      {
+        service_account_impersonation_url:
+          "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/%E0%A4%A:generateAccessToken",
+      },
       "isn't Google's generateAccessToken",
     ],
     [
@@ -318,11 +331,13 @@ describe("sign-in refusals", () => {
     expect(requests).toEqual([]);
   });
 
-  test("a path keypin can't read fails the check", async () => {
-    const { destination } = setup({ credentials: "/missing.json" });
+  test("a value keypin can't read as a file fails the check without showing it", async () => {
+    const encoded = Buffer.from(KEY_FILE).toString("base64");
+    const { destination } = setup({ credentials: encoded });
     const check = await destination.checkAccount();
     assert(!check.ok);
-    expect(check.reason).toContain("keypin can't read /missing.json");
+    expect(check.reason).toContain(`keypin can't read the file ${CREDENTIALS_VARIABLE} names`);
+    expectNoneOf([encoded], check);
   });
 
   test("a key Google refuses says to make a new one, without showing it", async () => {

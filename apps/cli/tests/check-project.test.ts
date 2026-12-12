@@ -460,29 +460,63 @@ describe("keypin check on a whole project", () => {
     expect(report.notes).not.toContainEqual(expect.stringContaining("DATABASE_URL"));
   });
 
-  test("a workflow secret that production reads from the shell gets no TOML to publish it", async () => {
-    const workflow = `${ROOT}/.github/workflows/deploy.yml`;
+  test.each([
+    [["STRIPE_API_KEY", "DATABASE_URL"], []],
+    [
+      ["STRIPE_API_KEY"],
+      [
+        "DATABASE_URL: .github/workflows/deploy.yml uses it; acme/billing doesn't have it, and [profiles.prod] reads it from the environment or a .env file, so no vault holds it for keypin to publish; set it there yourself",
+      ],
+    ],
+  ])(
+    "a workflow secret that production reads from the shell gets no TOML to publish it, and repo secrets %j",
+    async (held, problems) => {
+      const workflow = `${ROOT}/.github/workflows/deploy.yml`;
+      const run = setup({
+        files: {
+          [MAP]: PUBLISHED.replace(
+            `vault = "onepassword://my.1password.com@Private"`,
+            `$&\nshell = "env://"`,
+          ).replace(
+            "[profiles.prod.STRIPE_API_KEY]",
+            `[profiles.prod.DATABASE_URL]\ndescription = "DATABASE_URL"\nproviders = ["shell"]\n\n$&`,
+          ),
+          [workflow]: (PROJECT[workflow] ?? "").replace(
+            "TOKEN:",
+            "DATABASE_URL: ${{ secrets.DATABASE_URL }}\n          TOKEN:",
+          ),
+        },
+        github: { ok: true, secrets: held.map((name) => ({ name, updatedAt: null })) },
+        worker: { ok: true, secrets: [{ name: "RESEND_API_KEY", updatedAt: null }] },
+      });
+      expect(await cli(["check", "--json"], run.deps)).toBe(problems.length ? 1 : 0);
+      const report = json(run.stdout.text);
+      expect(report.problems).toEqual(problems);
+      expect(report.add).toBeNull();
+    },
+  );
+
+  test("a Worker secret that production reads from the shell is still missing from the Worker", async () => {
+    const map = PUBLISHED.replace(
+      `vault = "onepassword://my.1password.com@Private"`,
+      `$&\nshell = "env://"`,
+    )
+      .replace(
+        `ref = { item = "billing prod resend api key", field = "password" }`,
+        `providers = ["shell"]`,
+      )
+      .replace(/\[tool\.keypin\.prod\.RESEND_API_KEY\]\npublish = .*\n/, "");
     const run = setup({
-      files: {
-        [MAP]: PUBLISHED.replace(
-          `vault = "onepassword://my.1password.com@Private"`,
-          `$&\nshell = "env://"`,
-        ).replace(
-          "[profiles.prod.STRIPE_API_KEY]",
-          `[profiles.prod.DATABASE_URL]\ndescription = "DATABASE_URL"\nproviders = ["shell"]\n\n$&`,
-        ),
-        [workflow]: (PROJECT[workflow] ?? "").replace(
-          "TOKEN:",
-          "DATABASE_URL: ${{ secrets.DATABASE_URL }}\n          TOKEN:",
-        ),
-      },
+      files: { [MAP]: map },
       github: { ok: true, secrets: [{ name: "STRIPE_API_KEY", updatedAt: null }] },
-      worker: { ok: true, secrets: [{ name: "RESEND_API_KEY", updatedAt: null }] },
+      worker: { ok: true, secrets: [] },
     });
-    expect(await cli(["check", "--json"], run.deps)).toBe(0);
+    expect(await cli(["check", "--json"], run.deps)).toBe(1);
     const report = json(run.stdout.text);
-    expect(report.problems).toEqual([]);
-    expect(report.production).not.toContainEqual(expect.objectContaining({ name: "DATABASE_URL" }));
+    expect(report.problems).toEqual([
+      "RESEND_API_KEY: wrangler.toml requires it; the Worker billing-worker doesn't have it, and [profiles.prod] reads it from the environment or a .env file, so no vault holds it for keypin to publish; set it there yourself",
+    ]);
+    expect(report.add).toBeNull();
   });
 
   test("the TOML to add, pasted unfilled, fails with one line per <...> until replaced", async () => {

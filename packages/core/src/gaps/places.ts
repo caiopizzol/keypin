@@ -7,6 +7,7 @@ export interface Found {
   need: Need;
   place: Place;
   key: KeyEntry | null;
+  local: Environment | null;
 }
 
 export function mappedIn(

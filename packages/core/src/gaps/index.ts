@@ -50,8 +50,6 @@ export function findGaps(
   const need = (name: string, place: Place, usedBy: string) => {
     if (!isVariableName(name)) return;
     if (ignoring(name)) return;
-    if (readsLocally(name, proposedIn(place, environment), (key) => place.matches(key, name)))
-      return;
     const found = needs.find((n) => n.need.name === name && n.place.id === place.id);
     if (found) {
       if (!found.need.usedBy.includes(usedBy)) found.need.usedBy.push(usedBy);
@@ -68,9 +66,15 @@ export function findGaps(
       null;
     const mapped = mappedIn(keys, key, place);
     const holds = place.holds(name);
+    const profile = proposedIn(place, environment);
+    const local =
+      mapped === null && readsLocally(name, profile, (each) => place.matches(each, name))
+        ? profile
+        : null;
     return {
       place,
       key,
+      local,
       need: {
         name,
         to: place.to,
@@ -78,7 +82,7 @@ export function findGaps(
         usedBy,
         mapped,
         holds,
-        ok: mapped !== null && holds !== false,
+        ok: (mapped !== null || local !== null) && holds !== false,
       },
     };
   };
@@ -107,7 +111,9 @@ export function findGaps(
 
   const elsewhere = (found: Found) =>
     found.place.onlyFrom ? mappedIn(keys, found.key, found.place, []) : null;
-  const missing = needs.filter((n) => n.need.mapped === null && elsewhere(n) === null);
+  const missing = needs.filter(
+    (n) => n.need.mapped === null && n.local === null && elsewhere(n) === null,
+  );
   const mapText = map?.text ?? "";
   const add = tomlToAdd(missing, keys, environment, mapText);
 
@@ -155,6 +161,13 @@ export function findGaps(
       const name = key?.name ?? n.name;
       const command = `keypin publish ${name}${envFlag(n.mapped, environment)}`;
       fix({ kind: "publish", text: `${why}; run ${command}`, key: name, why, command });
+      continue;
+    }
+    if (found.local !== null) {
+      const reads = `[profiles.${found.local}] reads it from the environment or a .env file, so no vault holds it for keypin to publish`;
+      problems.push(
+        `${n.name}: ${uses}; ${place.label} doesn't have it${place.aside?.(n.name) ?? ""}, and ${reads}; set it there yourself`,
+      );
       continue;
     }
     const held =

@@ -318,7 +318,7 @@ describe("keypin in a real terminal", () => {
         "  + Google Cloud  acme-prod/stripe-key  first write  needs approval",
       );
       expect(result.screen).toContain(
-        "    Cloud Run sets environment variables from it when an instance starts, and a pinned version stays pinned; deploy a new revision to use the new version",
+        "    Cloud Run reads it when an instance starts; deploy a new revision, and name the new version if the service pins one",
       );
       expect(result.effects).toEqual(["google add version acme-prod/stripe-key"]);
       expect(result.raw).not.toContain(GCLOUD_TOKEN);

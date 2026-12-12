@@ -1622,6 +1622,30 @@ jobs:
     );
   });
 
+  test("a generated description names at most two workflows when more use the key", async () => {
+    const description = async (files: string[]) => {
+      const run = setup({
+        files: {
+          [`${ROOT}/.github/workflows/deploy.yml`]: null,
+          ...Object.fromEntries(
+            files.map((file) => [
+              `${ROOT}/.github/workflows/${file}`,
+              `on: push\njobs:\n  deploy:\n    runs-on: ubuntu-latest\n    steps:\n      - run: deploy\n        env:\n          SHARED_KEY: \${{ secrets.SHARED_KEY }}\n`,
+            ]),
+          ),
+        },
+      });
+      await cli(["check"], run.deps);
+      return run.stdout.text.split("\n").find((line) => line.startsWith("description = "));
+    };
+    expect(await description(["a.yml", "b.yml", "c.yml", "d.yml"])).toBe(
+      'description = "Used by .github/workflows/a.yml, .github/workflows/b.yml and 2 more"',
+    );
+    expect(await description(["a.yml", "b.yml", "c.yml"])).toBe(
+      'description = "Used by .github/workflows/a.yml, .github/workflows/b.yml, .github/workflows/c.yml"',
+    );
+  });
+
   test("a map that publishes to the job's environment checks that environment's secrets", async () => {
     const map = PUBLISHED.replace(
       'repo = "acme/billing" }',

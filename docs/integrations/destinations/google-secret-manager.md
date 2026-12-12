@@ -22,9 +22,9 @@ Cloud Run can't read. It never disables or destroys a version, and leaves the se
 
 ## Sign in
 
-keypin signs in as the account `gcloud auth print-access-token` uses: your `gcloud auth login`, or the service
-account gcloud finds where it runs, such as on Compute Engine or in GitHub Actions. Install the
-[Google Cloud CLI](https://cloud.google.com/sdk/docs/install) first.
+keypin signs in as the account `gcloud auth print-access-token` uses, such as your `gcloud auth login`, a Compute
+Engine VM's service account, or the one [google-github-actions/auth](#signing-in-from-github-actions) signs in.
+Install the [Google Cloud CLI](https://cloud.google.com/sdk/docs/install) first.
 
 To sign in with a service account key instead, set `KEYPIN_GOOGLE_CREDENTIALS` to the path of its JSON key file, or
 to the file's JSON.
@@ -33,7 +33,7 @@ to the file's JSON.
 
 The Secret Manager Editor role (`roles/secretmanager.editor`) on the project lets keypin create secrets and add
 versions, and can't read a value. To publish only to secrets that already exist, grant Secret Manager Viewer and
-Secret Manager Secret Version Adder on each secret instead. The Secret Manager API must be on in the project.
+Secret Manager Secret Version Adder on each secret instead.
 
 ## Signing in from GitHub Actions
 
@@ -48,12 +48,11 @@ A job that runs keypin, such as [scheduled rotation](../../guides/scheduled-rota
     service_account: keypin@acme-prod.iam.gserviceaccount.com
 ```
 
-It points gcloud at the file it writes, so a checkout after it would sign keypin out. GitHub's Ubuntu runners have
-gcloud; on other runners, add [google-github-actions/setup-gcloud](https://github.com/google-github-actions/setup-gcloud)
-after it. The pool's principal needs the Workload Identity User role (`roles/iam.workloadIdentityUser`) on the
-service account.
+GitHub's Ubuntu runners have gcloud; on other runners, add
+[google-github-actions/setup-gcloud](https://github.com/google-github-actions/setup-gcloud) after it. The pool's
+principal needs the Workload Identity User role (`roles/iam.workloadIdentityUser`) on the service account.
 
-## Running services
+## Cloud Run
 
 Cloud Run sets an environment variable from a secret when an instance starts, so deploy a new revision after
 publishing; keypin doesn't. A service pinned to a version number keeps that version until you deploy one that

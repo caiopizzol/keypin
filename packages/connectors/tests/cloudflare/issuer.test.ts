@@ -537,29 +537,31 @@ describe("revoke", () => {
     expect(effects).toEqual([]);
   });
 
-  test("deletes nothing when Cloudflare doesn't say which token the admin token is", async () => {
-    const outage = { verify: false };
-    const methods: string[] = [];
-    const served = replies(200);
-    const issuer = withFetch(async (url, init) => {
-      methods.push(init.method);
-      const admin = init.headers.Authorization === `Bearer ${ADMIN}`;
-      if (outage.verify && admin && new URL(url).pathname.endsWith("/verify"))
-        return new Response(JSON.stringify({ success: false, errors: [], result: null }), {
-          status: 503,
-        });
-      return served(url, init);
-    });
-    assert((await issuer.checkAccount(NEW_ID, new Secret(NEXT))).ok);
-    outage.verify = true;
-    const failed = await issuer.revoke(OLD_ID, new Secret(NEXT)).catch((e: unknown) => e);
-    assert(failed instanceof Error && !(failed instanceof RevokeRefused));
-    expect(failed.message).toBe(
-      `keypin can't tell whether token ${OLD_ID} is the admin token: Cloudflare GET /user/tokens/verify returned HTTP 503`,
-    );
-    expect(methods).not.toContain("DELETE");
-    expectNoSecret(failed);
-  });
+  test.each([
+    [503, { success: false, errors: [], result: null }],
+    [200, { success: true, errors: [], result: {} }],
+  ])(
+    "deletes nothing when the admin token's verify answers HTTP %i without its ID",
+    async (status, body) => {
+      const methods: string[] = [];
+      const served = replies(200);
+      const issuer = withFetch(async (url, init) => {
+        methods.push(init.method);
+        const admin = init.headers.Authorization === `Bearer ${ADMIN}`;
+        if (admin && new URL(url).pathname.endsWith("/verify"))
+          return new Response(JSON.stringify(body), { status });
+        return served(url, init);
+      });
+      assert((await issuer.checkAccount(NEW_ID, new Secret(NEXT))).ok);
+      const failed = await issuer.revoke(OLD_ID, new Secret(NEXT)).catch((e: unknown) => e);
+      assert(failed instanceof Error && !(failed instanceof RevokeRefused));
+      expect(failed.message).toBe(
+        `keypin can't tell whether token ${OLD_ID} is the admin token: Cloudflare GET /user/tokens/verify returned HTTP ${status}`,
+      );
+      expect(methods).not.toContain("DELETE");
+      expectNoSecret(failed);
+    },
+  );
 
   test("a token the admin token can't see is already gone, with no delete", async () => {
     const { issuer, requests } = cloudflare();

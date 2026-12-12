@@ -959,6 +959,31 @@ describe("keypin rotate, before revoking the old key", () => {
     );
   });
 
+  test("a Vercel project removed from secretspec.toml after it got the new key still gets the note", async () => {
+    const before = await waitingToRevoke(ON_VERCEL);
+    before.disk.contents.set("/work/billing/secretspec.toml", GITHUB_ONLY);
+    const metadata = async () => ({ rotated: day("2026-11-09") });
+    const vault = { ...before.vault, vault: { ...before.vault.vault, metadata } };
+    const runner = setup({ disk: before.disk, vault, terminal: false });
+    expect(await cli(["rotate", "--due", "--yes"], runner.deps), runner.stderr.text).toBe(0);
+    expect(runner.warnings.join("\n")).toContain(REDEPLOY.trim());
+
+    const approve = setup({ ...before, terminal: false });
+    expect(await cli(["rotate", "--approve-revoke"], approve.deps)).toBe(0);
+    expect(approve.stderr.text).toContain(`${REDEPLOY}ok     Resend  revoked key-1\n`);
+  });
+
+  test("without .keypin/rotation.json, a removed Vercel project's receipt still brings the note", async () => {
+    const before = await waitingToRevoke(ON_VERCEL);
+    before.disk.contents.set("/work/billing/secretspec.toml", GITHUB_ONLY);
+    before.disk.contents.delete("/work/billing/.keypin/rotation.json");
+    const resumed = setup({ ...before, answers: ["n"] });
+    expect(await resumed.run()).toBe(0);
+    expect(resumed.stderr.text).toContain(
+      `${REDEPLOY}The old key key-1 still works. Revoke it once nothing uses it.\n`,
+    );
+  });
+
   test("a key published only to GitHub Actions gets no note", async () => {
     const before = await waitingToRevoke(GITHUB_ONLY);
     const resumed = setup({ ...before, answers: ["n"] });

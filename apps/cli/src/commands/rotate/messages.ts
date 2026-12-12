@@ -8,6 +8,8 @@ import {
   kindOf,
   placeId,
   type PlanStep,
+  type RemovedDestination,
+  type RotationFile,
   sentence,
   vaultName,
   shellWord,
@@ -21,17 +23,18 @@ import { type Pair, type Job, type Context, terminalArgs } from "./job";
 export function waitsNotice(
   {
     map,
+    committed,
     deps,
     out,
     envArgs,
     environment,
-  }: Pick<Context, "map" | "deps" | "out" | "envArgs" | "environment">,
+  }: Pick<Context, "map" | "committed" | "deps" | "out" | "envArgs" | "environment">,
   keyId: string,
 ): void {
   const args = [keyId, ...envArgs, "--approve-revoke"];
   const local = ["keypin", "rotate", ...args].map(shellWord).join(" ");
   const entry = map.keys.find((key) => key.name === keyId)?.environments[environment];
-  const notes = entry ? redeployNotes(deps, entry) : [];
+  const notes = entry ? redeployNotes(deps, entry, writtenTo(committed, keyId, environment)) : [];
   const warned = deps.warnRunner(
     "An old key waits for approval",
     [
@@ -123,15 +126,32 @@ export function reached({ entry, deps }: Job): string {
   return `the new key is in ${vault} and the ${listed === 1 ? "destination" : `${listed} destinations`} in secretspec.toml.`;
 }
 
-function redeployNotes(deps: Deps, entry: EnvEntry): string[] {
-  const notes = entry.publish.flatMap(
-    (target) => kindOf(deps.destinations, target.to).revokeNote ?? [],
+function writtenTo(committed: RotationFile | null, keyId: string, environment: string): string[] {
+  return (committed?.published ?? [])
+    .filter((write) => write.key === keyId && write.environment === environment)
+    .map((write) => write.destination);
+}
+
+function redeployNotes(deps: Deps, entry: EnvEntry, written: readonly string[]): string[] {
+  const kinds = [
+    ...entry.publish.map((target) => target.to),
+    ...written.map((id) => id.split(":")[0]),
+  ];
+  const notes = kinds.flatMap(
+    (to) => deps.destinations.find((kind) => kind.kind === to)?.revokeNote ?? [],
   );
   return [...new Set(notes)].map(sentence);
 }
 
-export function revokeNotes({ entry, deps, out }: Job): void {
-  for (const note of redeployNotes(deps, entry)) out.line(note);
+export function revokeNotes(
+  { key, owner, entry, committed, deps, out }: Job,
+  removed: readonly RemovedDestination[],
+): void {
+  const written = [
+    ...writtenTo(committed, key.name, owner.environment),
+    ...removed.map((r) => r.destinationId),
+  ];
+  for (const note of redeployNotes(deps, entry, written)) out.line(note);
 }
 
 export function oldStays({ out }: Job, issuer: Issuer, issued: Issued): void {

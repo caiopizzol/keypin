@@ -198,7 +198,7 @@ async function revokeOld(
     );
     return 1;
   }
-  revokeNotes(job);
+  revokeNotes(job, ready.removed);
   if (!deps.isTerminal && !job.approve) {
     out.line(
       `The old key ${shown(issuer, old)} still works. Revoking it needs a y in a terminal.\n${later}`,

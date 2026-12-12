@@ -28,8 +28,7 @@ Set `KEYPIN_GOOGLE_CREDENTIALS` to the path of one of these files, or to the fil
 - A workload identity federation config that reads its token from a file or a URL, with or without service account
   impersonation, such as the one `gcloud iam workload-identity-pools create-cred-config` writes.
 
-keypin doesn't read `GOOGLE_APPLICATION_CREDENTIALS` or the gcloud login. It refuses a gcloud user login, an
-impersonation config, a workforce pool, and a federation config that reads AWS credentials or runs a program.
+keypin doesn't read `GOOGLE_APPLICATION_CREDENTIALS` or the gcloud login.
 
 ## Permissions
 
@@ -39,25 +38,21 @@ Secret Manager Secret Version Adder on each secret instead. The Secret Manager A
 
 ## Signing in from GitHub Actions
 
-[google-github-actions/auth](https://github.com/google-github-actions/auth) signs a job in with workload identity
-federation, so the repo stores no key. Pass the file it writes to keypin:
+A job that runs keypin, such as [scheduled rotation](../../guides/scheduled-rotation.md), can sign in with
+[google-github-actions/auth](https://github.com/google-github-actions/auth), so the repo stores no key. Add
+`id-token: write` under `permissions`, and this step after checkout:
 
 ```yaml
-permissions:
-  id-token: write
-steps:
-  - id: auth
-    uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
-    with:
-      workload_identity_provider: projects/123456789/locations/global/workloadIdentityPools/github/providers/acme
-      service_account: keypin@acme-prod.iam.gserviceaccount.com
-  - run: keypin publish --all
-    env:
-      KEYPIN_GOOGLE_CREDENTIALS: ${{ steps.auth.outputs.credentials_file_path }}
+- id: google
+  uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+  with:
+    workload_identity_provider: projects/123456789/locations/global/workloadIdentityPools/github/providers/acme
+    service_account: keypin@acme-prod.iam.gserviceaccount.com
 ```
 
-The file works only in that job. The workload identity pool's principal needs the Workload Identity User role on
-the service account.
+A checkout after it would delete the file it writes. In the step that runs keypin, set
+`KEYPIN_GOOGLE_CREDENTIALS: ${{ steps.google.outputs.credentials_file_path }}` under `env`. The pool's principal
+needs the Workload Identity User role (`roles/iam.workloadIdentityUser`) on the service account.
 
 ## Running services
 

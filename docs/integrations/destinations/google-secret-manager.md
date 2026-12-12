@@ -17,7 +17,8 @@ secret = "stripe-key"
 
 `secret` is the secret's name in Secret Manager, which doesn't have to match the key's. Each publish adds a version.
 When the secret doesn't exist, keypin creates it with automatic replication; if an organization policy needs other
-locations or your own encryption key, create the secret first. keypin never disables or destroys a version.
+locations or your own encryption key, create a global secret with user-managed replication first. keypin never disables
+or destroys a version.
 
 ## Sign in
 
@@ -56,7 +57,7 @@ keypin can't run gcloud, so use a key file. The pool's principal needs the Workl
 ## Cloud Run
 
 Cloud Run reads a secret into an environment variable when an instance starts, so deploy a new revision after
-publishing; keypin doesn't. If the service pins a version number, the revision must name the new one, which
-`gcloud secrets versions describe latest --secret=stripe-key` shows. A secret mounted as a file at `latest` gets the
-new version on its next read. Cloud Run's service account needs the Secret Manager Secret Accessor role
+publishing; keypin doesn't. If the service pins a version number, the revision must name the new one, which `gcloud
+secrets versions describe latest --secret=stripe-key --project=acme-prod` shows. A secret mounted as a file at `latest`
+gets the new version on its next read. Cloud Run's service account needs the Secret Manager Secret Accessor role
 (`roles/secretmanager.secretAccessor`) on the secret; keypin leaves the secret's IAM alone.

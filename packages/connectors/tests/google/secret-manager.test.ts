@@ -272,7 +272,7 @@ describe("running gcloud", () => {
   });
 
   test("tells a missing gcloud from one that hangs", async () => {
-    const missing = gcloudRunner({ PATH: "/usr/bin:/bin" }, []);
+    const missing = gcloudRunner({ PATH: mkdtempSync(join(bin, "empty-")) }, []);
     expect(await missing(["auth", "print-access-token"], 5000)).toMatchObject({
       ok: false,
       missing: true,

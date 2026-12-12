@@ -17,14 +17,14 @@ secret = "stripe-key"
 
 `secret` is the secret's name in Secret Manager, which doesn't have to match the key's. Each publish adds a version.
 When the secret doesn't exist, keypin creates it with automatic replication; if an organization policy needs other
-locations or your own encryption key, create the secret first. keypin doesn't publish to regional secrets, which
-Cloud Run can't read. It never disables or destroys a version, and leaves the secret's IAM alone.
+locations or your own encryption key, create the secret first. keypin never disables or destroys a version.
 
 ## Sign in
 
 keypin signs in as the account `gcloud auth print-access-token` uses, such as your `gcloud auth login`, a Compute
-Engine VM's service account, or the one [google-github-actions/auth](#signing-in-from-github-actions) signs in.
-Install the [Google Cloud CLI](https://cloud.google.com/sdk/docs/install) first.
+Engine VM's service account with the `cloud-platform` access scope, or the one
+[google-github-actions/auth](#signing-in-from-github-actions) signs in. Install the
+[Google Cloud CLI](https://cloud.google.com/sdk/docs/install) first.
 
 To sign in with a service account key instead, set `KEYPIN_GOOGLE_CREDENTIALS` to the path of its JSON key file, or
 to the file's JSON.
@@ -32,8 +32,8 @@ to the file's JSON.
 ## Permissions
 
 The Secret Manager Editor role (`roles/secretmanager.editor`) on the project lets keypin create secrets and add
-versions, and can't read a value. To publish only to secrets that already exist, grant Secret Manager Viewer and
-Secret Manager Secret Version Adder on each secret instead.
+versions, and can't read a value. To publish only to secrets that already exist, grant Secret Manager Secret Version
+Adder (`roles/secretmanager.secretVersionAdder`) on each secret instead.
 
 ## Signing in from GitHub Actions
 
@@ -48,12 +48,15 @@ A job that runs keypin, such as [scheduled rotation](../../guides/scheduled-rota
     service_account: keypin@acme-prod.iam.gserviceaccount.com
 ```
 
-GitHub's Ubuntu runners have gcloud; on other runners, add
-[google-github-actions/setup-gcloud](https://github.com/google-github-actions/setup-gcloud) after it. The pool's
-principal needs the Workload Identity User role (`roles/iam.workloadIdentityUser`) on the service account.
+GitHub's Ubuntu runners have gcloud; on macOS runners, add
+[google-github-actions/setup-gcloud](https://github.com/google-github-actions/setup-gcloud) after it. On Windows,
+keypin can't run gcloud, so use a key file. The pool's principal needs the Workload Identity User role
+(`roles/iam.workloadIdentityUser`) on the service account.
 
 ## Cloud Run
 
-Cloud Run sets an environment variable from a secret when an instance starts, so deploy a new revision after
-publishing; keypin doesn't. A service pinned to a version number keeps that version until you deploy one that
-names the new version. A secret mounted as a file at `latest` gets the new version on its next read.
+Cloud Run reads a secret into an environment variable when an instance starts, so deploy a new revision after
+publishing; keypin doesn't. If the service pins a version number, the revision must name the new one, which
+`gcloud secrets versions describe latest --secret=stripe-key` shows. A secret mounted as a file at `latest` gets the
+new version on its next read. Cloud Run's service account needs the Secret Manager Secret Accessor role
+(`roles/secretmanager.secretAccessor`) on the secret; keypin leaves the secret's IAM alone.

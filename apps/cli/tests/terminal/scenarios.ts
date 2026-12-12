@@ -1648,8 +1648,7 @@ jobs:
   cloudflare: cloudflareTokens,
   "local-env": {
     ...ready,
-    about:
-      "ready, but dev reads DATABASE_URL from the shell (env://), and .env sets it; production keeps it in the vault",
+    about: "ready, but dev reads DATABASE_URL from the shell (env://), and .env sets it",
     files: {
       ...ready.files,
       "secretspec.toml": MAP.replace(

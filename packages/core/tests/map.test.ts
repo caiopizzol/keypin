@@ -190,7 +190,7 @@ DATABASE_URL = { description = "url" }
     expect(result.map.local).toEqual([{ profile: "default", name: "DATABASE_URL" }]);
     expect(errorsOf(`${text}\n[tool.keypin.default.DATABASE_URL]\nrotate_every = "90d"\n`)).toEqual(
       [
-        `${MAP_FILE}: [tool.keypin.default.DATABASE_URL]: DATABASE_URL comes from the environment or a .env file in [profiles.default], so no vault holds it for keypin to publish or rotate`,
+        `${MAP_FILE}: [tool.keypin.default.DATABASE_URL]: [profiles.default] reads DATABASE_URL from the environment or a .env file, so no vault holds it for keypin to publish or rotate`,
       ],
     );
   });

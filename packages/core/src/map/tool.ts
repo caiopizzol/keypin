@@ -54,7 +54,7 @@ export function readTool(raw: unknown, profiles: Profiles, context: MapContext, 
           profiles.derived.has(`${profile} ${name}`)
             ? `${name} is derived from other secrets, so no vault holds it for keypin to publish or rotate`
             : profiles.local.some((each) => each.profile === profile && each.name === name)
-              ? `${name} comes from the environment or a .env file in [profiles.${profile}], so no vault holds it for keypin to publish or rotate`
+              ? `[profiles.${profile}] reads ${name} from the environment or a .env file, so no vault holds it for keypin to publish or rotate`
               : `${name} isn't a secret of [profiles.${profile}]; declare it there or in [profiles.default]`,
         );
         continue;

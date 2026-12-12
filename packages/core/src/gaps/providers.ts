@@ -43,9 +43,13 @@ export function providerLines(
     for (const name of names) {
       const secret = { ...(inherits ? table(base[name]) : {}), ...table(own[name]) };
       if (secret.composed !== undefined || secret.from !== undefined) continue;
-      const [first] = chainOf(profile, secret);
+      const chain = chainOf(profile, secret);
+      const [first] = chain;
       if (first === undefined) unpinned = true;
-      else if (!isLocal(named, first)) used.push(first);
+      else
+        used.push(
+          ...(isLocal(named, first) ? chain : [first]).filter((each) => !isLocal(named, each)),
+        );
     }
   }
   for (const profile of profiles) if (chainOf(profile, {})[0] === undefined) unpinned = true;

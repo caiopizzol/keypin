@@ -41,6 +41,14 @@ describe("the [providers] and [defaults] lines check prints", () => {
     });
   });
 
+  test("a vault alias after the shell, which the file doesn't define, gets its [providers] line", () => {
+    const text = `${PROJECT}\n[providers]\nacme = "onepassword://Acme"\n\n[defaults]\nproviders = ["acme"]\n\n[profiles.default]\nPORT = { description = "port", providers = ["env", "dotenv", "shared"] }\n`;
+    expect(providerLines(text, [], VAULT_KINDS)).toEqual({
+      toml: `[providers]\nshared = ${URI}\n`,
+      existing: ["[providers]"],
+    });
+  });
+
   test("a file whose secrets and profiles all name a provider needs nothing", () => {
     const text = `${PROJECT}\n[providers]\nacme = "onepassword://Acme"\n\n[defaults]\nproviders = ["acme"]\n\n[profiles.default]\nAPI_KEY = { description = "API" }\n`;
     expect(providerLines(text, ["default", "production"], VAULT_KINDS)).toBeNull();

@@ -63,6 +63,11 @@ app = "my-app"
 [[tool.keypin.production.API_TOKEN.publish]]
 to = "gitlab-project"
 project = "acme/billing"
+
+[[tool.keypin.production.API_TOKEN.publish]]
+to = "google-secret-manager"
+project = "acme-prod" # project ID or number
+secret = "api-token"
 ```
 
 `secretspec.toml` says where a key goes, not who writes it, so every teammate publishes from the same file:
@@ -106,6 +111,8 @@ project = "acme/billing"
   one environment instead of `*`. A new variable is also hidden. GitLab can't hide a variable that already exists,
   so keypin masks it and leaves its other settings, such as protected, alone. GitLab masks only a value of 8 or more
   characters without spaces or line breaks, and keypin won't write any other. The next pipeline uses the new value.
+- **Google Cloud:** Secret Manager secrets, with a service account key or a workload identity federation config in
+  `KEYPIN_GOOGLE_CREDENTIALS`. See [Google Cloud Secret Manager](../integrations/destinations/google-secret-manager.md).
 
 ## Steps
 

@@ -30,23 +30,23 @@ and revokes the old one only after you approve. `keypin status` shows what's due
 [secretspec](https://secretspec.dev) says which keys a project needs and runs it with them. keypin keeps those keys
 fresh everywhere, from settings under `[tool.keypin]` in the same file. Values stay in your vault.
 
-| Rotation                          | Destinations       | Vaults              |
-| --------------------------------- | ------------------ | ------------------- |
-| Resend                            | GitHub Actions     | 1Password           |
-| Neon                              | Cloudflare Workers | Infisical           |
-| OpenAI                            | Vercel projects    | Bitwarden           |
-| Supabase                          | Supabase Functions | Doppler             |
-| Cloudflare API tokens             | Netlify projects   | AWS Secrets Manager |
-| OpenRouter                        | Railway services   |                     |
-| Google Cloud API keys             | Convex deployments |                     |
-| ElevenLabs                        | Fly.io apps        |                     |
-| AWS IAM access keys               | GitLab CI/CD       |                     |
-| SendGrid                          |                    |                     |
-| Twilio API keys                   |                    |                     |
-| xAI                               |                    |                     |
-| Google Cloud service account keys |                    |                     |
-| MongoDB Atlas                     |                    |                     |
-| Secrets you generate              |                    |                     |
+| Rotation                          | Destinations                | Vaults              |
+| --------------------------------- | --------------------------- | ------------------- |
+| Resend                            | GitHub Actions              | 1Password           |
+| Neon                              | Cloudflare Workers          | Infisical           |
+| OpenAI                            | Vercel projects             | Bitwarden           |
+| Supabase                          | Supabase Functions          | Doppler             |
+| Cloudflare API tokens             | Netlify projects            | AWS Secrets Manager |
+| OpenRouter                        | Railway services            |                     |
+| Google Cloud API keys             | Convex deployments          |                     |
+| ElevenLabs                        | Fly.io apps                 |                     |
+| AWS IAM access keys               | GitLab CI/CD                |                     |
+| SendGrid                          | Google Cloud Secret Manager |                     |
+| Twilio API keys                   |                             |                     |
+| xAI                               |                             |                     |
+| Google Cloud service account keys |                             |                     |
+| MongoDB Atlas                     |                             |                     |
+| Secrets you generate              |                             |                     |
 
 Want another? Vote for it on the [roadmap](https://github.com/caiopizzol/keypin/issues/138).
 

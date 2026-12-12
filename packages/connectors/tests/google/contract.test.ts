@@ -18,6 +18,7 @@ import {
   memoryIamWorld,
   memoryWorld,
   type FakeSecretManager,
+  fakeGcloud,
   secretManagerFetch,
   serviceAccountJson,
   serviceAccountKeyId,
@@ -105,10 +106,12 @@ describe("the destination contract", () => {
       project: "acme-prod",
       secret: "stripe-key",
       login: () =>
-        googleCredentials(
-          { env: { [CREDENTIALS_VARIABLE]: json }, fetch: google.fetch, now: () => new Date() },
-          "fix",
-        ),
+        googleCredentials({
+          env: { [CREDENTIALS_VARIABLE]: json },
+          fetch: google.fetch,
+          now: () => new Date(),
+          run: fakeGcloud({ login: "missing", token: "", email: null, account: null }),
+        }),
       fetch: google.fetch,
     });
     return {

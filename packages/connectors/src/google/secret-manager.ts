@@ -9,8 +9,7 @@ import {
   type Secret,
 } from "@keypin/core";
 import { call, disabledIn, type Reply, returned } from "./api";
-import type { Refusal } from "./auth";
-import type { Federation, Token } from "./federation";
+import type { GoogleLogin, Refusal, Token } from "./auth";
 
 const API = "https://secretmanager.googleapis.com/v1";
 const EDITOR = "Secret Manager Editor role (roles/secretmanager.editor)";
@@ -20,19 +19,17 @@ export const NEW_REVISION =
 export interface SecretManagerOptions {
   project: string;
   secret: string;
-  login: () => Federation | Refusal;
+  login: () => GoogleLogin | Refusal;
   fetch?: Fetch;
-  now?: () => Date;
 }
 
 export class SecretManagerDestination implements Destination {
   readonly #project: string;
   readonly #secret: string;
-  readonly #loginSource: () => Federation | Refusal;
+  readonly #loginSource: () => GoogleLogin | Refusal;
   readonly #fetch: Fetch;
-  readonly #now: () => Date;
-  #login: Federation | Refusal | undefined;
-  #token: Token | null = null;
+  #login: GoogleLogin | Refusal | undefined;
+  #who: string | null = null;
   #exists = false;
   #passed = false;
 
@@ -41,7 +38,6 @@ export class SecretManagerDestination implements Destination {
     this.#secret = options.secret;
     this.#loginSource = options.login;
     this.#fetch = options.fetch ?? globalThis.fetch;
-    this.#now = options.now ?? (() => new Date());
   }
 
   describe(): string {
@@ -50,8 +46,8 @@ export class SecretManagerDestination implements Destination {
 
   async checkAccount(): Promise<AccountCheck> {
     this.#passed = false;
-    const login = (this.#login ??= this.#loginSource());
-    const publisher = "facts" in login ? "unknown" : login.who;
+    const signedIn = await this.#signIn();
+    const publisher = this.#who ?? "unknown";
     const fail = (reason: string, fix?: string): AccountCheck => ({
       publisher,
       expected: this.#project,
@@ -60,10 +56,9 @@ export class SecretManagerDestination implements Destination {
       reason,
       ...(fix ? { fix } : {}),
     });
-    const bearer = await this.#bearer();
-    if (typeof bearer !== "string") return fail(said(bearer), bearer.fix);
+    if ("facts" in signedIn) return fail(said(signedIn), signedIn.fix);
 
-    const found = await call(this.#fetch, bearer, "GET", this.#url(""));
+    const found = await call(this.#fetch, signedIn.token, "GET", this.#url(""));
     if (found.status === 403) {
       const off = disabledIn(found);
       if (off !== null) {
@@ -88,8 +83,9 @@ export class SecretManagerDestination implements Destination {
   async write(name: string, secret: Secret): Promise<Evidence> {
     if (!this.#passed)
       throw new Error(`refusing to write to ${this.describe()}: checkAccount hasn't passed`);
-    const bearer = await this.#bearer();
-    if (typeof bearer !== "string") throw new Error(said(bearer));
+    const signedIn = await this.#signIn();
+    if ("facts" in signedIn) throw new Error(said(signedIn));
+    const bearer = signedIn.token;
     const created = !this.#exists && (await this.#create(bearer));
     this.#exists = true;
     const value = secret.reveal();
@@ -127,14 +123,13 @@ export class SecretManagerDestination implements Destination {
     return `${API}/projects/${encodeURIComponent(this.#project)}/secrets/${encodeURIComponent(this.#secret)}${rest}`;
   }
 
-  async #bearer(): Promise<string | Refusal> {
+  async #signIn(): Promise<Token | Refusal> {
     const login = (this.#login ??= this.#loginSource());
     if ("facts" in login) return login;
-    if (this.#token && this.#token.until > this.#now().getTime()) return this.#token.token;
+    this.#who ??= login.who;
     const made = await login.token();
-    if ("facts" in made) return made;
-    this.#token = made;
-    return made.token;
+    if (!("facts" in made)) this.#who = made.who;
+    return made;
   }
 
   #failure(method: string, path: string, reply: Reply, hidden: readonly string[]): Error {
@@ -142,8 +137,7 @@ export class SecretManagerDestination implements Destination {
     const said =
       typeof message === "string" && message ? `, "${hideSecrets(message, hidden)}"` : "";
     const where = `${returned(method, path, reply)}${said}`;
-    const who =
-      this.#login && !("facts" in this.#login) ? this.#login.who : "the signed-in account";
+    const who = this.#who ?? "the signed-in account";
     if (reply.status === 403)
       return new Error(
         `${who} can't ${path === "secrets" ? "create secrets" : "add versions to the secret"} in project ${this.#project}; give it the ${EDITOR}${path === "secrets" ? `, or create the secret ${this.#secret} yourself` : ""} (${where})`,

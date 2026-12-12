@@ -1,5 +1,13 @@
-import { type DestinationKind, type IssuerKind, type Prerequisite, sentence } from "@keypin/core";
-import { CREDENTIALS_VARIABLE, googleCredentials, signInProblem } from "./credentials";
+import {
+  type DestinationKind,
+  type IssuerKind,
+  type Prerequisite,
+  sentence,
+  signInVariables,
+} from "@keypin/core";
+import { CREDENTIALS_VARIABLE, type GoogleLogin, type Refusal } from "./auth";
+import { googleCredentials } from "./credentials";
+import { gcloudRunner, gcloudToken, type RunGcloud } from "./gcloud";
 import { GoogleIssuer } from "./google";
 import { NEW_REVISION, SecretManagerDestination } from "./secret-manager";
 import { ServiceAccountKeyIssuer } from "./service-account";
@@ -13,16 +21,20 @@ import {
 } from "./rules";
 
 type Env = Readonly<Record<string, string | undefined>>;
+type Kinds = readonly { readonly signInVariables?: readonly string[] }[];
 
 export interface GooglePublisher {
   signInEnv: Env;
+  signInVariables: readonly string[];
+  googleLogin?: GoogleLogin | Refusal;
 }
 
 export interface GoogleHost {
   readonly env: Env;
+  readonly destinations: Kinds;
+  readonly vaults: Kinds;
+  readonly gcloud?: RunGcloud;
 }
-
-const SIGN_IN_FIX = `set ${CREDENTIALS_VARIABLE} to the path of a service account's JSON key file or a workload identity federation config`;
 
 export const googleIssuer: IssuerKind<GoogleSpec> = {
   ...googleIssuerRules,
@@ -43,18 +55,46 @@ export const googleServiceAccountIssuer: IssuerKind<GoogleServiceAccountSpec> = 
     }),
 };
 
-function prerequisites(env: Env): Prerequisite[] {
-  if (env[CREDENTIALS_VARIABLE]?.trim()) return [];
-  return [
-    {
-      name: "Google Cloud",
-      status: "not logged in",
-      fix: SIGN_IN_FIX,
-      title: "Sign in to Google Cloud",
-      body: [sentence(signInProblem(env))],
-      coversFailures: true,
-    },
-  ];
+function login(env: Env, run: RunGcloud): GoogleLogin | Refusal {
+  return googleCredentials({ env, fetch: globalThis.fetch, now: () => new Date(), run });
+}
+
+const runner = (host: GoogleHost) =>
+  host.gcloud ?? gcloudRunner(host.env, signInVariables([...host.vaults, ...host.destinations]));
+
+const OR_KEY = `Or set ${CREDENTIALS_VARIABLE} to the path of a service account's JSON key file.`;
+
+async function prerequisites(host: GoogleHost): Promise<Prerequisite[]> {
+  if (host.env[CREDENTIALS_VARIABLE] !== undefined) return [];
+  const token = await gcloudToken(runner(host));
+  if (typeof token === "string") return [];
+  const step = {
+    name: "Google Cloud",
+    status: token.status,
+    fix: token.fix,
+    title: "Sign in to Google Cloud",
+    coversFailures: true,
+  };
+  if (token.status === "not installed")
+    return [
+      {
+        ...step,
+        title: "Install gcloud and sign in to Google Cloud",
+        body: ["Install the Google Cloud CLI, then run:", "  gcloud auth login", OR_KEY],
+      },
+    ];
+  if (token.status === "not logged in")
+    return [
+      {
+        ...step,
+        body: [
+          "  gcloud auth login",
+          "In GitHub Actions, run google-github-actions/auth before keypin.",
+          OR_KEY,
+        ],
+      },
+    ];
+  return [{ ...step, body: [sentence(`${token.facts}; ${token.fix}`)] }];
 }
 
 export const googleSecretManager: DestinationKind<
@@ -64,19 +104,18 @@ export const googleSecretManager: DestinationKind<
 > = {
   ...googleSecretManagerRules,
   where: ({ project, secret }) => `the secret ${secret} in Google Cloud project ${project}`,
-  login: () => `the credentials in ${CREDENTIALS_VARIABLE}`,
+  login: (_target, { signInEnv }) =>
+    signInEnv[CREDENTIALS_VARIABLE] === undefined
+      ? "the gcloud login"
+      : `the service account key in ${CREDENTIALS_VARIABLE}`,
   signInVariables: [CREDENTIALS_VARIABLE],
   writeNote: NEW_REVISION,
-  publisher: async (host) => ({ fields: { signInEnv: host.env } }),
-  prerequisites: async ({ targets }, host) => (targets.length ? prerequisites(host.env) : []),
-  connect: ({ project, secret }, { signInEnv }) =>
+  publisher: async (host) => ({ fields: { googleLogin: login(host.env, runner(host)) } }),
+  prerequisites: async ({ targets }, host) => (targets.length ? prerequisites(host) : []),
+  connect: ({ project, secret }, { googleLogin, signInEnv, signInVariables: signIn }) =>
     new SecretManagerDestination({
       project,
       secret,
-      login: () =>
-        googleCredentials(
-          { env: signInEnv, fetch: globalThis.fetch, now: () => new Date() },
-          SIGN_IN_FIX,
-        ),
+      login: () => googleLogin ?? login(signInEnv, gcloudRunner(signInEnv, signIn)),
     }),
 };

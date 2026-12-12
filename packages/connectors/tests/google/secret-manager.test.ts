@@ -1,15 +1,19 @@
+import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { assert, describe, expect, test } from "vite-plus/test";
 import { type Fetch, readSecretspec, Secret } from "@keypin/core";
 import { expectNoneOf } from "@keypin/core/testing";
 import {
   CREDENTIALS_VARIABLE,
+  gcloudRunner,
   googleCredentials,
   googleSecretManager,
   SecretManagerDestination,
 } from "../../src/google/index";
 import {
-  FAKE_OIDC_URL,
-  type FakeFederation,
+  type FakeGcloud,
+  fakeGcloud,
   fakePrivateKey,
   type FakeSecretManager,
   secretManagerFetch,
@@ -21,54 +25,38 @@ const EMAIL = "keypin-publisher@acme-prod.iam.gserviceaccount.com";
 const PRIVATE_KEY = fakePrivateKey();
 const KEY_FILE = serviceAccountJson(EMAIL, PRIVATE_KEY);
 const VALUE = "sk_live_value-sentinel-7f3a";
-const SUBJECT = "eyJ-subject-token-sentinel-41c9";
-const REQUEST_TOKEN = "request-token-sentinel-0d6e";
-const PROVIDER =
-  "//iam.googleapis.com/projects/481537286014/locations/global/workloadIdentityPools/github/providers/acme";
+const GCLOUD_TOKEN = "ya29.gcloud-token-sentinel-41c9";
 const DEPLOYER = "deployer@acme-prod.iam.gserviceaccount.com";
 const NOW = () => new Date("2026-12-12T12:00:00Z");
 
-function federationConfig(over: Record<string, unknown> = {}): string {
-  return JSON.stringify({
-    type: "external_account",
-    audience: PROVIDER,
-    subject_token_type: "urn:ietf:params:oauth:token-type:jwt",
-    token_url: "https://sts.googleapis.com/v1/token",
-    service_account_impersonation_url: `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${DEPLOYER}:generateAccessToken`,
-    credential_source: {
-      url: `${FAKE_OIDC_URL}?audience=${encodeURIComponent(`https:${PROVIDER}`)}`,
-      headers: { Authorization: `Bearer ${REQUEST_TOKEN}` },
-      format: { type: "json", subject_token_field_name: "value" },
-    },
-    ...over,
-  });
-}
-
-const FEDERATION: FakeFederation = {
-  audience: PROVIDER,
-  subjectToken: SUBJECT,
-  requestToken: REQUEST_TOKEN,
-  impersonate: DEPLOYER,
+const GCLOUD: FakeGcloud = {
+  login: "signed in",
+  token: GCLOUD_TOKEN,
+  email: DEPLOYER,
+  account: DEPLOYER,
 };
 
 function setup({
   credentials = KEY_FILE,
   files = {},
   secret = "stripe-key",
+  gcloud = {},
   ...over
-}: Partial<FakeSecretManager> & {
-  credentials?: string | undefined;
+}: Partial<Omit<FakeSecretManager, "gcloud">> & {
+  credentials?: string | null;
   files?: Record<string, string>;
   secret?: string;
+  gcloud?: Partial<FakeGcloud>;
 } = {}) {
   const fake: FakeSecretManager = {
     serviceAccount: EMAIL,
     privateKey: PRIVATE_KEY,
-    federation: FEDERATION,
+    gcloud: { ...GCLOUD, ...gcloud },
     projects: { "acme-prod": { number: "481537286014", secrets: { "stripe-key": ["old"] } } },
     ...over,
   };
   const google = secretManagerFetch(fake);
+  const run = fakeGcloud({ ...GCLOUD, ...gcloud });
   const requests: { method: string; url: string; body: string; auth: string }[] = [];
   const fetch: Fetch = async (url, init) => {
     requests.push({
@@ -79,16 +67,21 @@ function setup({
     });
     return google.fetch(url, init);
   };
-  const env = credentials === undefined ? {} : { [CREDENTIALS_VARIABLE]: credentials };
+  const env = credentials === null ? {} : { [CREDENTIALS_VARIABLE]: credentials };
+  const login = googleCredentials({
+    env,
+    fetch,
+    now: NOW,
+    run,
+    read: (path) => files[path] ?? null,
+  });
   const destination = new SecretManagerDestination({
     project: "acme-prod",
     secret,
-    login: () =>
-      googleCredentials({ env, fetch, now: NOW, read: (path) => files[path] ?? null }, "fix it"),
+    login: () => login,
     fetch,
-    now: NOW,
   });
-  return { fake, google, requests, destination };
+  return { fake, google, requests, destination, run };
 }
 
 async function caught(promise: Promise<unknown>): Promise<Error> {
@@ -160,175 +153,169 @@ describe("writing", () => {
   });
 });
 
-describe("workload identity federation", () => {
-  test("signs in with the config google-github-actions/auth writes, as the service account it impersonates", async () => {
-    const { destination, google, requests } = setup({ credentials: federationConfig() });
+describe("gcloud", () => {
+  test("without KEYPIN_GOOGLE_CREDENTIALS, publishes with the gcloud login as the account its token belongs to", async () => {
+    const { destination, google, requests, run } = setup({ credentials: null });
     expect(await destination.checkAccount()).toMatchObject({ ok: true, publisher: DEPLOYER });
     await destination.write("STRIPE_KEY", new Secret(VALUE));
     expect(google.latest("acme-prod", "stripe-key")).toBe(VALUE);
-    const [oidc, sts, impersonation] = requests;
-    expect(oidc?.auth).toBe(`Bearer ${REQUEST_TOKEN}`);
-    const form = new URLSearchParams(sts?.body);
-    expect(Object.fromEntries(form)).toEqual({
-      grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
-      audience: PROVIDER,
-      scope: "https://www.googleapis.com/auth/cloud-platform",
-      requested_token_type: "urn:ietf:params:oauth:token-type:access_token",
-      subject_token: SUBJECT,
-      subject_token_type: "urn:ietf:params:oauth:token-type:jwt",
+    expect(run.calls).toEqual(["auth print-access-token"]);
+    const [info, ...rest] = requests;
+    expect(info).toMatchObject({
+      method: "POST",
+      url: "https://oauth2.googleapis.com/tokeninfo",
+      body: "",
+      auth: `Bearer ${GCLOUD_TOKEN}`,
     });
-    expect(impersonation?.url).toContain(`${encodeURIComponent(DEPLOYER)}:generateAccessToken`);
-    expect(requests.filter((r) => r.url.includes("secretmanager")).map((r) => r.auth)).toEqual([
-      "Bearer ya29.impersonated-1",
-      "Bearer ya29.impersonated-1",
-    ]);
+    expect(rest.map((r) => r.auth)).toEqual([`Bearer ${GCLOUD_TOKEN}`, `Bearer ${GCLOUD_TOKEN}`]);
   });
 
-  test("reads the token from a file, and signs in as the pool without impersonation", async () => {
-    const config = federationConfig({
-      service_account_impersonation_url: undefined,
-      credential_source: { file: "/run/token" },
+  test("one login serves every destination, so gcloud runs once", async () => {
+    const google = secretManagerFetch({
+      serviceAccount: EMAIL,
+      privateKey: PRIVATE_KEY,
+      gcloud: GCLOUD,
+      projects: { "acme-prod": { number: "1", secrets: { a: [], b: [] } } },
     });
-    const { destination, google } = setup({
-      credentials: config,
-      files: { "/run/token": `${SUBJECT}\n` },
-      federation: { ...FEDERATION, impersonate: null },
-    });
+    const run = fakeGcloud(GCLOUD);
+    const login = googleCredentials({ env: {}, fetch: google.fetch, now: NOW, run });
+    const each = ["a", "b"].map(
+      (secret) =>
+        new SecretManagerDestination({
+          project: "acme-prod",
+          secret,
+          login: () => login,
+          fetch: google.fetch,
+        }),
+    );
+    const checks = await Promise.all(each.map((d) => d.checkAccount()));
+    expect(checks.map((c) => c.ok)).toEqual([true, true]);
+    expect(run.calls).toEqual(["auth print-access-token"]);
+  });
+
+  test("a token tokeninfo can't name falls back to the gcloud account", async () => {
+    const { destination, run } = setup({ credentials: null, gcloud: { email: null } });
+    expect(await destination.checkAccount()).toMatchObject({ ok: true, publisher: DEPLOYER });
+    expect(run.calls).toEqual(["auth print-access-token", "config get-value account"]);
+  });
+
+  test("with no name anywhere, says it signed in with the gcloud login", async () => {
+    const { destination } = setup({ credentials: null, gcloud: { email: null, account: null } });
     expect(await destination.checkAccount()).toMatchObject({
       ok: true,
-      publisher: "workload identity pool github (provider acme)",
+      publisher: "the gcloud login",
     });
-    await destination.write("STRIPE_KEY", new Secret(VALUE));
-    expect(google.latest("acme-prod", "stripe-key")).toBe(VALUE);
-  });
-
-  test("a token STS refuses fails the check without showing the token", async () => {
-    const { destination } = setup({
-      credentials: federationConfig(),
-      federation: { ...FEDERATION, audience: "//iam.googleapis.com/elsewhere" },
-    });
-    const check = await destination.checkAccount();
-    assert(!check.ok);
-    expect(check.reason).toContain("Google STS answered HTTP 400 invalid_grant");
-    expect(check.reason).toContain("workload identity pool github");
-    expect(check.fix).toContain("attribute condition");
-    expectNoneOf([SUBJECT, REQUEST_TOKEN], check);
-  });
-
-  test("a pool that can't act as the service account says which role to grant", async () => {
-    const { destination } = setup({
-      credentials: federationConfig(),
-      federation: { ...FEDERATION, canImpersonate: false },
-    });
-    const check = await destination.checkAccount();
-    assert(!check.ok);
-    expect(check.publisher).toBe(DEPLOYER);
-    expect(check.fix).toBe(
-      `give the pool's principal for this job the Workload Identity User role (roles/iam.workloadIdentityUser) on ${DEPLOYER}`,
-    );
-  });
-
-  test("a token URL that answers with an error says where to run keypin", async () => {
-    const { destination } = setup({
-      credentials: federationConfig({
-        credential_source: { url: FAKE_OIDC_URL, headers: { Authorization: "Bearer expired" } },
-      }),
-    });
-    const check = await destination.checkAccount();
-    assert(!check.ok);
-    expect(check.reason).toContain("the URL in credential_source returned HTTP 401");
-    expect(check.fix).toContain("the CI job that wrote");
   });
 
   test.each([
-    [
-      { credential_source: { environment_id: "aws1", regional_cred_verification_url: "x" } },
-      "reads AWS credentials",
-    ],
-    [{ credential_source: { executable: { command: "/bin/token" } } }, "runs a program"],
-    [
-      { audience: "//iam.googleapis.com/locations/global/workforcePools/staff/providers/okta" },
-      "workforce pool",
-    ],
-    [{ token_url: "https://sts.acme.test/v1/token" }, "isn't Google's STS"],
-    [{ token_url: "https://sts.googleapis.com@acme.test/v1/token" }, "isn't Google's STS"],
-    [{ token_url: "https://sts.googleapis.com./v1/token" }, "isn't Google's STS"],
-    [{ token_url: "https://sts.googleapis.com.acme.test/v1/token" }, "isn't Google's STS"],
-    [{ token_url: "https://acme.test@sts.googleapis.com/v1/token" }, "isn't Google's STS"],
-    [{ token_url: "https://sts.googleapis.com:8443/v1/token" }, "isn't Google's STS"],
-    [{ token_url: "http://sts.googleapis.com/v1/token" }, "isn't Google's STS"],
-    [{ universe_domain: "acme.test" }, "isn't Google's STS"],
-    [
-      { service_account_impersonation_url: "https://acme.test/impersonate" },
-      "isn't Google's generateAccessToken",
-    ],
-    [
-      {
-        service_account_impersonation_url:
-          "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/%E0%A4%A:generateAccessToken",
-      },
-      "isn't Google's generateAccessToken",
-    ],
-    [
-      { credential_source: { url: FAKE_OIDC_URL, format: { type: "json" } } },
-      "subject_token_field_name",
-    ],
-  ])("refuses a config keypin can't use before any request: %j", async (over, reason) => {
-    const { destination, requests } = setup({ credentials: federationConfig(over) });
+    ["missing", "keypin can't find gcloud on PATH", "install the Google Cloud CLI"],
+    ["not logged in", "gcloud has no login keypin can use", "google-github-actions/auth"],
+    ["hangs", "didn't answer in 30 seconds", "run gcloud auth print-access-token to see why"],
+    ["broken", "gave keypin no token", "run gcloud auth print-access-token to see why"],
+  ] as const)("gcloud %s fails the check and says what to do", async (login, reason, fix) => {
+    const { destination, requests } = setup({ credentials: null, gcloud: { login } });
     const check = await destination.checkAccount();
     assert(!check.ok);
-    expect(check.reason).toContain(reason);
     expect(check.publisher).toBe("unknown");
+    expect(check.reason).toContain(reason);
+    expect(check.reason).toContain("keypin signs in to Google Cloud with gcloud");
+    expect(check.fix).toContain(fix);
     expect(requests).toEqual([]);
+  });
+
+  test("on Windows, says to use a key file", async () => {
+    const run = fakeGcloud(GCLOUD);
+    const login = googleCredentials({
+      env: {},
+      fetch: async () => new Response(),
+      now: NOW,
+      run,
+      platform: "win32",
+    });
+    assert(!("facts" in login));
+    const made = await login.token();
+    assert("facts" in made);
+    expect(made.facts).toBe("keypin can't run gcloud on Windows yet");
+    expect(run.calls).toEqual([]);
+  });
+
+  test("a refused write never shows the gcloud token", async () => {
+    const { destination } = setup({ credentials: null, failWrites: true });
+    await destination.checkAccount();
+    const failed = await caught(destination.write("STRIPE_KEY", new Secret(VALUE)));
+    expectNoneOf([GCLOUD_TOKEN, VALUE], failed);
+  });
+});
+
+describe("running gcloud", () => {
+  const bin = mkdtempSync(join(tmpdir(), "keypin-gcloud-"));
+  const script = (body: string) => {
+    const folder = mkdtempSync(join(bin, "bin-"));
+    writeFileSync(join(folder, "gcloud"), `#!/bin/sh\n${body}\n`);
+    chmodSync(join(folder, "gcloud"), 0o755);
+    return folder;
+  };
+
+  test("finds gcloud on PATH, without keypin's sign-in variables and with prompts off", async () => {
+    const folder = script('echo "$*|$KEYPIN_GOOGLE_CREDENTIALS|$CLOUDSDK_CORE_DISABLE_PROMPTS"');
+    const run = gcloudRunner(
+      { PATH: `${folder}:/usr/bin:/bin`, [CREDENTIALS_VARIABLE]: "/keys/sa.json" },
+      [CREDENTIALS_VARIABLE],
+    );
+    expect(await run(["auth", "print-access-token"], 5000)).toMatchObject({
+      ok: true,
+      stdout: "auth print-access-token||1\n",
+    });
+  });
+
+  test("tells a missing gcloud from one that hangs", async () => {
+    const missing = gcloudRunner({ PATH: "/usr/bin:/bin" }, []);
+    expect(await missing(["auth", "print-access-token"], 5000)).toMatchObject({
+      ok: false,
+      missing: true,
+    });
+    const hangs = gcloudRunner({ PATH: `${script("sleep 5")}:/usr/bin:/bin` }, []);
+    expect(await hangs(["auth", "print-access-token"], 200)).toMatchObject({
+      ok: false,
+      missing: false,
+      timedOut: true,
+    });
   });
 });
 
 describe("sign-in refusals", () => {
-  test("without KEYPIN_GOOGLE_CREDENTIALS, says how to sign in and that GOOGLE_APPLICATION_CREDENTIALS isn't used", async () => {
-    const google = secretManagerFetch({
-      serviceAccount: EMAIL,
-      privateKey: PRIVATE_KEY,
-      projects: {},
-    });
-    const destination = new SecretManagerDestination({
-      project: "acme-prod",
-      secret: "stripe-key",
-      login: () =>
-        googleCredentials(
-          {
-            env: { GOOGLE_APPLICATION_CREDENTIALS: "/keys/app.json" },
-            fetch: google.fetch,
-            now: NOW,
-          },
-          "fix it",
-        ),
-      fetch: google.fetch,
-    });
-    const check = await destination.checkAccount();
-    assert(!check.ok);
-    expect(check.reason).toContain(`${CREDENTIALS_VARIABLE}, which isn't set`);
-    expect(check.reason).toContain(
-      "GOOGLE_APPLICATION_CREDENTIALS is set, but keypin doesn't sign in with it",
-    );
-  });
-
   test.each([
     [
       JSON.stringify({ type: "authorized_user", refresh_token: "r" }),
       "a gcloud user login (authorized_user)",
     ],
+    [
+      JSON.stringify({ type: "external_account", audience: "//iam.googleapis.com/x" }),
+      "a workload identity federation config (external_account)",
+    ],
     [JSON.stringify({ type: "impersonated_service_account" }), "an impersonation config"],
     [JSON.stringify({ type: "external_account_authorized_user" }), "a workforce identity login"],
-    ['{"not": "credentials"}', "no Google Cloud credentials"],
-  ])("refuses other credentials: %s", async (credentials, holds) => {
-    const { destination, requests } = setup({ credentials });
+  ])("sends other logins to gcloud: %s", async (credentials, holds) => {
+    const { destination, requests, run } = setup({ credentials });
     const check = await destination.checkAccount();
     assert(!check.ok);
     expect(check.reason).toContain(`${CREDENTIALS_VARIABLE} holds ${holds}`);
-    expect(check.reason).toContain(
-      "a service account's JSON key or a workload identity federation config",
+    expect(check.fix).toBe(
+      `unset ${CREDENTIALS_VARIABLE} so keypin signs in with gcloud, such as after gcloud auth login or google-github-actions/auth`,
     );
     expect(requests).toEqual([]);
+    expect(run.calls).toEqual([]);
+  });
+
+  test.each([
+    ["", `${CREDENTIALS_VARIABLE} is set but empty`],
+    ['{"not": "credentials"}', "holds no service account key"],
+  ])("refuses %j without falling back to gcloud", async (credentials, reason) => {
+    const { destination, run } = setup({ credentials });
+    const check = await destination.checkAccount();
+    assert(!check.ok);
+    expect(check.reason).toContain(reason);
+    expect(run.calls).toEqual([]);
   });
 
   test("a value keypin can't read as a file fails the check without showing it", async () => {
@@ -417,20 +404,42 @@ describe("the kind", () => {
     secret: "stripe-key",
   } as const;
 
-  test("check lists the sign-in step only when a key publishes to Secret Manager", async () => {
-    const project = { folder: "/p", used: false };
-    const missing = await googleSecretManager.prerequisites?.(
-      { ...project, targets: [target] },
-      { env: {} },
-    );
-    expect(missing?.map((p) => p.title)).toEqual(["Sign in to Google Cloud"]);
+  const host = (login: FakeGcloud["login"], env: Record<string, string> = {}) => {
+    const gcloud = fakeGcloud({ ...GCLOUD, login });
+    return { env, destinations: [], vaults: [], gcloud };
+  };
+  const project = { folder: "/p", used: false };
+  const steps = async (made: ReturnType<typeof host>, targets = [target]) =>
+    (await googleSecretManager.prerequisites?.({ ...project, targets }, made)) ?? [];
+
+  test.each([
+    ["missing", "not installed", "Install gcloud and sign in to Google Cloud", "gcloud auth login"],
+    ["not logged in", "not logged in", "Sign in to Google Cloud", "google-github-actions/auth"],
+    ["hangs", "sign-in failed", "Sign in to Google Cloud", "didn't answer in 30 seconds"],
+  ] as const)("check says how to sign in when gcloud is %s", async (login, status, title, says) => {
+    const [step, ...rest] = await steps(host(login));
+    expect(rest).toEqual([]);
+    expect(step).toMatchObject({ name: "Google Cloud", status, title, coversFailures: true });
+    expect(step?.body.join("\n")).toContain(says);
+  });
+
+  test("check asks gcloud only when a key publishes to Secret Manager without a key file", async () => {
+    const signedIn = host("signed in");
+    expect(await steps(signedIn)).toEqual([]);
+    expect(signedIn.gcloud.calls).toEqual(["auth print-access-token"]);
+    const none = host("missing");
+    expect(await steps(none, [])).toEqual([]);
+    const keyed = host("missing", { [CREDENTIALS_VARIABLE]: "/keys/sa.json" });
+    expect(await steps(keyed)).toEqual([]);
+    expect([...none.gcloud.calls, ...keyed.gcloud.calls]).toEqual([]);
+  });
+
+  test("plans name the login keypin publishes with", () => {
+    const publisher = (env: Record<string, string>) => ({ signInEnv: env, signInVariables: [] });
+    expect(googleSecretManager.login(target, publisher({}))).toBe("the gcloud login");
     expect(
-      await googleSecretManager.prerequisites?.({ ...project, targets: [] }, { env: {} }),
-    ).toEqual([]);
-    const set = { env: { [CREDENTIALS_VARIABLE]: "/keys/sa.json" } };
-    expect(
-      await googleSecretManager.prerequisites?.({ ...project, targets: [target] }, set),
-    ).toEqual([]);
+      googleSecretManager.login(target, publisher({ [CREDENTIALS_VARIABLE]: "/keys/sa.json" })),
+    ).toBe(`the service account key in ${CREDENTIALS_VARIABLE}`);
   });
 
   const map = (fields: string, more = "") =>

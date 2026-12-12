@@ -1,24 +1,51 @@
 import { type Fetch, isRecord, objectField, parseObject } from "@keypin/core";
 import { TOKEN_URL } from "./auth";
+import type { RunGcloud } from "./gcloud";
 import { refuse, reply, token } from "./testing-auth";
 
-export const FAKE_OIDC_URL = "https://oidc.acme.test/token";
-const STS = "https://sts.googleapis.com/v1/token";
-const IMPERSONATE = /^\/v1\/projects\/-\/serviceAccounts\/([^/:]+):generateAccessToken$/;
+const TOKEN_INFO = "https://oauth2.googleapis.com/tokeninfo";
 const SECRET = /^\/v1\/projects\/([^/]+)\/secrets(?:\/([^/:]+))?(:addVersion)?$/;
 
-export interface FakeFederation {
-  audience: string;
-  subjectToken: string;
-  requestToken: string;
-  impersonate: string | null;
-  canImpersonate?: boolean;
+export interface FakeGcloud {
+  login: "signed in" | "not logged in" | "missing" | "hangs" | "broken";
+  token: string;
+  email: string | null;
+  account: string | null;
+}
+
+export function fakeGcloud(gcloud: FakeGcloud): RunGcloud & { calls: string[] } {
+  const calls: string[] = [];
+  const ran = (ok: boolean, stdout: string, stderr = "") => ({
+    ok,
+    missing: false,
+    timedOut: false,
+    stdout,
+    stderr,
+  });
+  const run = async (args: readonly string[]) => {
+    const command = args.join(" ");
+    calls.push(command);
+    if (gcloud.login === "missing") return { ...ran(false, ""), missing: true };
+    if (gcloud.login === "hangs") return { ...ran(false, ""), timedOut: true };
+    if (gcloud.login === "broken") return ran(false, "", "ERROR: gcloud crashed");
+    if (gcloud.login === "not logged in")
+      return ran(
+        false,
+        "",
+        `ERROR: (gcloud.${args.slice(0, 2).join(".")}) You do not currently have an active account selected.\nPlease run:\n\n  $ gcloud auth login\n`,
+      );
+    if (command === "auth print-access-token") return ran(true, `${gcloud.token}\n`);
+    if (command === "config get-value account")
+      return gcloud.account ? ran(true, `${gcloud.account}\n`) : ran(true, "", "(unset)\n");
+    return ran(false, "", `ERROR: unknown command ${command}`);
+  };
+  return Object.assign(run, { calls });
 }
 
 export interface FakeSecretManager {
   serviceAccount: string;
   privateKey: string;
-  federation?: FakeFederation;
+  gcloud?: FakeGcloud;
   projects: Record<string, { number: string; secrets: Record<string, string[]> }>;
   canRead?: boolean;
   canCreate?: boolean;
@@ -29,8 +56,7 @@ export interface FakeSecretManager {
 }
 
 export function secretManagerFetch(fake: FakeSecretManager) {
-  const issued = new Set<string>();
-  const federated = new Set<string>();
+  const issued = new Set<string>(fake.gcloud ? [fake.gcloud.token] : []);
   const effects: string[] = [];
   const denied = (permission: string) =>
     refuse(403, "PERMISSION_DENIED", `Permission '${permission}' denied (or it may not exist).`);
@@ -38,40 +64,15 @@ export function secretManagerFetch(fake: FakeSecretManager) {
   const fetch: Fetch = async (url, init) => {
     const { pathname, hostname } = new URL(url);
     if (url === TOKEN_URL) return token(fake, init.body, issued);
-    const federation = fake.federation;
-    if (url.startsWith(FAKE_OIDC_URL)) {
-      if (!federation || init.headers.Authorization !== `Bearer ${federation.requestToken}`)
-        return reply(401, { message: "Unauthorized" });
-      return reply(200, { value: federation.subjectToken });
-    }
-    if (url === STS) {
-      const form = new URLSearchParams(init.body ?? "");
-      if (
-        !federation ||
-        form.get("grant_type") !== "urn:ietf:params:oauth:grant-type:token-exchange" ||
-        form.get("audience") !== federation.audience ||
-        form.get("subject_token") !== federation.subjectToken
-      )
-        return reply(400, {
-          error: "invalid_grant",
-          error_description: `The audience in ID Token does not match the expected audience. Token ${form.get("subject_token") ?? ""}`,
-        });
-      const value = `sts-federated-${issued.size + 1}`;
-      (federation.impersonate ? federated : issued).add(value);
-      return reply(200, { access_token: value, token_type: "Bearer", expires_in: 3599 });
-    }
     const bearer = (init.headers.Authorization ?? "").replace(/^Bearer /, "");
-    const [, email] = IMPERSONATE.exec(pathname) ?? [];
-    if (hostname === "iamcredentials.googleapis.com" && email) {
-      if (!federated.has(bearer)) return refuse(401, "UNAUTHENTICATED", "Invalid token");
-      if (
-        decodeURIComponent(email) !== federation?.impersonate ||
-        federation.canImpersonate === false
-      )
-        return denied("iam.serviceAccounts.getAccessToken");
-      const value = `ya29.impersonated-${issued.size + 1}`;
-      issued.add(value);
-      return reply(200, { accessToken: value, expireTime: "2099-01-01T00:00:00Z" });
+    if (url === TOKEN_INFO) {
+      if (!issued.has(bearer)) return reply(400, { error: "invalid_token" });
+      const email = fake.gcloud?.email;
+      return reply(200, {
+        scope: "https://www.googleapis.com/auth/cloud-platform",
+        expires_in: "3599",
+        ...(email ? { email, email_verified: "true" } : {}),
+      });
     }
     if (hostname !== "secretmanager.googleapis.com") return refuse(404, "NOT_FOUND", "no route");
     if (!issued.has(bearer)) return refuse(401, "UNAUTHENTICATED", "Invalid token");

@@ -1,17 +1,26 @@
 import { readFileSync } from "node:fs";
 import { type Fetch, parseObject, Secret } from "@keypin/core";
-import { accessToken, OTHER_LOGINS, type Refusal, SERVICE_ACCOUNTS, serviceAccount } from "./auth";
-import { CLOUD_PLATFORM, type Federation, federation } from "./federation";
+import {
+  accessToken,
+  CREDENTIALS_VARIABLE,
+  type GoogleLogin,
+  OTHER_LOGINS,
+  type Refusal,
+  SERVICE_ACCOUNTS,
+  serviceAccount,
+  type Token,
+} from "./auth";
+import { gcloudLogin, type RunGcloud } from "./gcloud";
 
-export const CREDENTIALS_VARIABLE = "KEYPIN_GOOGLE_CREDENTIALS";
-const AMBIENT = "GOOGLE_APPLICATION_CREDENTIALS";
-
-type Env = Readonly<Record<string, string | undefined>>;
+const CLOUD_PLATFORM = "https://www.googleapis.com/auth/cloud-platform";
+const KEY_FIX = `set ${CREDENTIALS_VARIABLE} to the path of a service account's JSON key file, or unset it to sign in with gcloud`;
 
 export interface GoogleCredentialsOptions {
-  env: Env;
+  env: Readonly<Record<string, string | undefined>>;
   fetch: Fetch;
   now: () => Date;
+  run: RunGcloud;
+  platform?: string;
   read?: (path: string) => string | null;
 }
 
@@ -23,24 +32,18 @@ function readText(path: string): string | null {
   }
 }
 
-export function signInProblem(env: Env): string {
-  const set = env[CREDENTIALS_VARIABLE] === undefined ? "isn't set" : "is set but empty";
-  const ambient = env[AMBIENT]
-    ? `; ${AMBIENT} is set, but keypin doesn't sign in with it, so it stays a key secretspec.toml can declare`
-    : "";
-  return `keypin signs in to Google Cloud with ${CREDENTIALS_VARIABLE}, which ${set}${ambient}. Set it to the path of a service account's JSON key file or of a workload identity federation config, such as the one google-github-actions/auth writes; keypin doesn't read the gcloud login`;
+export function googleCredentials(options: GoogleCredentialsOptions): GoogleLogin | Refusal {
+  const given = options.env[CREDENTIALS_VARIABLE];
+  const login = given === undefined ? gcloudLogin(options) : keyLogin(given.trim(), options);
+  return "facts" in login ? login : { who: login.who, token: held(login, options.now) };
 }
 
-export function googleCredentials(
-  options: GoogleCredentialsOptions,
-  fix: string,
-): Federation | Refusal {
-  const given = options.env[CREDENTIALS_VARIABLE]?.trim() ?? "";
+function keyLogin(given: string, options: GoogleCredentialsOptions): GoogleLogin | Refusal {
   if (!given)
     return {
-      facts: "",
-      reason: signInProblem(options.env),
-      fix: `set ${CREDENTIALS_VARIABLE}`,
+      facts: `${CREDENTIALS_VARIABLE} is set but empty`,
+      reason: "keypin signs in to Google Cloud with the service account key it names",
+      fix: KEY_FIX,
     };
   const inline = given.startsWith("{");
   const holder = inline ? CREDENTIALS_VARIABLE : `the file in ${CREDENTIALS_VARIABLE}`;
@@ -48,33 +51,42 @@ export function googleCredentials(
   if (text === null)
     return {
       facts: `keypin can't read the file ${CREDENTIALS_VARIABLE} names`,
-      reason: "keypin reads the Google Cloud credentials from that file",
-      fix: `set ${CREDENTIALS_VARIABLE} to the path of the credentials file`,
+      reason: "keypin reads the service account key from that file",
+      fix: KEY_FIX,
     };
-  const json = parseObject(text);
-  const type = json.type;
-  if (type === "external_account")
-    return federation(json, { ...options, read: options.read ?? readText, holder, fix });
+  const type = parseObject(text).type;
   const other = typeof type === "string" ? OTHER_LOGINS[type] : undefined;
-  if (type !== "service_account")
+  if (other)
     return {
-      facts: `${holder} holds ${other ?? "no Google Cloud credentials"}`,
-      reason:
-        "keypin signs in to Google Cloud with a service account's JSON key or a workload identity federation config",
-      fix,
+      facts: `${holder} holds ${other}`,
+      reason: `${CREDENTIALS_VARIABLE} takes only a service account key; keypin uses other logins through gcloud`,
+      fix: `unset ${CREDENTIALS_VARIABLE} so keypin signs in with gcloud, such as after gcloud auth login or google-github-actions/auth`,
     };
-  const account = serviceAccount(new Secret(text), fix, holder);
+  const account = serviceAccount(new Secret(text), KEY_FIX, holder);
   if ("facts" in account) return account;
   return {
     who: account.email,
-    token: () =>
-      accessToken(options.fetch, account, CLOUD_PLATFORM, options.now()).then((made) =>
-        "facts" in made
-          ? {
-              ...made,
-              fix: `create a new JSON key for ${account.email} at ${SERVICE_ACCOUNTS} and point ${CREDENTIALS_VARIABLE} at it`,
-            }
-          : made,
-      ),
+    token: async () => {
+      const made = await accessToken(options.fetch, account, CLOUD_PLATFORM, options.now());
+      if ("facts" in made)
+        return {
+          ...made,
+          fix: `create a new JSON key for ${account.email} at ${SERVICE_ACCOUNTS} and point ${CREDENTIALS_VARIABLE} at it`,
+        };
+      return { ...made, who: account.email };
+    },
+  };
+}
+
+function held(login: GoogleLogin, now: () => Date): () => Promise<Token | Refusal> {
+  let last: Promise<Token | Refusal> | null = null;
+  return () => {
+    const before = last;
+    last = (async () => {
+      const kept = before ? await before.catch(() => null) : null;
+      if (kept && !("facts" in kept) && kept.until > now().getTime()) return kept;
+      return login.token();
+    })();
+    return last;
   };
 }

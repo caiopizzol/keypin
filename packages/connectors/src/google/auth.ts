@@ -18,6 +18,15 @@ export interface Refusal {
   fix: string;
 }
 
+export const CREDENTIALS_VARIABLE = "KEYPIN_GOOGLE_CREDENTIALS";
+
+export type Token = { token: string; until: number; who: string };
+
+export interface GoogleLogin {
+  who: string | null;
+  token(): Promise<Token | Refusal>;
+}
+
 export const OTHER_LOGINS: Record<string, string> = {
   authorized_user: "a gcloud user login (authorized_user)",
   external_account: "a workload identity federation config (external_account)",

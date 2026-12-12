@@ -52,6 +52,7 @@ export interface Scenario {
   cloudflareTokens?: { tokens: FakeToken[]; loseCreated?: boolean };
   google?: { keys: FakeGoogleKey[]; pendingPolls?: number };
   googleIam?: { accounts: FakeIamAccount[]; policy?: string; loseCreated?: boolean };
+  secretManager?: { signIn: "key file" | "gcloud" | "gcloud not logged in" | "no gcloud" };
   openrouter?: { keys: FakeOpenRouterKey[] };
   elevenlabs?: { keys: FakeElevenLabsKey[] };
   aws?: { keys: FakeAwsKey[]; unready?: number; loseCreated?: boolean };
@@ -128,6 +129,10 @@ const FLY_MAP = MAP.replace(
   '{ to = "github-actions", repo = "acme/billing" }',
   '{ to = "fly-app", app = "billing-api" }',
 );
+
+export const GCLOUD_TOKEN = "ya29.verify-gcloud-token-5b1e9c";
+export const GCLOUD_ACCOUNT = "deployer@acme-prod.iam.gserviceaccount.com";
+export const SECRET_MANAGER_PUBLISHER = "publisher@acme-prod.iam.gserviceaccount.com";
 
 const SECRET_MANAGER_MAP = MAP.replace(
   '{ to = "github-actions", repo = "acme/billing" }',
@@ -1625,24 +1630,28 @@ jobs:
   },
   "secret-manager": {
     ...ready,
-    about: "ready, but STRIPE_KEY publishes to a Google Cloud Secret Manager secret",
+    about:
+      "ready, but STRIPE_KEY publishes to a Google Cloud Secret Manager secret, signed in with a key file",
     files: { "secretspec.toml": SECRET_MANAGER_MAP },
-    env: { KEYPIN_GOOGLE_CREDENTIALS: "/keys/publisher.json" },
+    secretManager: { signIn: "key file" },
   },
-  "secret-manager-no-credentials": {
+  "secret-manager-gcloud": {
     ...ready,
-    about: "secret-manager, but KEYPIN_GOOGLE_CREDENTIALS isn't set",
+    about: "secret-manager, but KEYPIN_GOOGLE_CREDENTIALS isn't set and gcloud is signed in",
     files: { "secretspec.toml": SECRET_MANAGER_MAP },
-    places: {
-      "google-secret-manager:acme-prod/stripe-key": {
-        check: {
-          reason:
-            "keypin signs in to Google Cloud with KEYPIN_GOOGLE_CREDENTIALS, which isn't set. Set it to the path of a service account's JSON key file or of a workload identity federation config, such as the one google-github-actions/auth writes; keypin doesn't read the gcloud login",
-          publisher: "unknown",
-          destinationAccount: null,
-        },
-      },
-    },
+    secretManager: { signIn: "gcloud" },
+  },
+  "secret-manager-gcloud-signed-out": {
+    ...ready,
+    about: "secret-manager-gcloud, but gcloud has no active account",
+    files: { "secretspec.toml": SECRET_MANAGER_MAP },
+    secretManager: { signIn: "gcloud not logged in" },
+  },
+  "secret-manager-no-gcloud": {
+    ...ready,
+    about: "secret-manager-gcloud, but gcloud isn't installed",
+    files: { "secretspec.toml": SECRET_MANAGER_MAP },
+    secretManager: { signIn: "no gcloud" },
   },
   gitlab: {
     ...ready,

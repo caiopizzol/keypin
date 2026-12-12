@@ -1,7 +1,16 @@
-import { appendFileSync, existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  type Destination,
   type Fetch,
   type Issuer,
   type IssuerSpec,
@@ -19,11 +28,18 @@ import {
 } from "@keypin/connectors/onepassword";
 import { fakeSignIn, type TokenWorld, tokensFetch } from "@keypin/connectors/cloudflare/testing";
 import {
+  CREDENTIALS_VARIABLE,
+  gcloudRunner,
+  googleCredentials,
+  SecretManagerDestination,
+} from "@keypin/connectors/google";
+import {
   fakePrivateKey,
   googleFetch,
   type GoogleWorld,
   iamFetch,
   type IamWorld,
+  secretManagerFetch,
   serviceAccountJson,
 } from "@keypin/connectors/google/testing";
 import { awsSignIn, secretsManagerBackend } from "@keypin/connectors/aws";
@@ -88,6 +104,9 @@ import {
   SUPABASE_ADMIN,
   SUPABASE_PREFIX,
   SANDBOX_MARKER,
+  GCLOUD_ACCOUNT,
+  GCLOUD_TOKEN,
+  SECRET_MANAGER_PUBLISHER,
   XAI_ADMIN,
   XAI_PREFIX,
   type Scenario,
@@ -259,6 +278,73 @@ function owner(target: PublishTarget): string {
 }
 
 const run = scenario;
+
+const BIN = join(sandbox, "bin");
+process.env.PATH = [
+  BIN,
+  ...(process.env.PATH ?? "").split(":").filter((dir) => dir && !existsSync(join(dir, "gcloud"))),
+].join(":");
+
+const SECRET_MANAGER_KEY = run.secretManager ? fakePrivateKey() : "";
+const secretManager = run.secretManager
+  ? secretManagerFetch({
+      serviceAccount: SECRET_MANAGER_PUBLISHER,
+      privateKey: SECRET_MANAGER_KEY,
+      gcloud: {
+        login: "signed in",
+        token: GCLOUD_TOKEN,
+        email: GCLOUD_ACCOUNT,
+        account: GCLOUD_ACCOUNT,
+      },
+      projects: { "acme-prod": { number: "481537286014", secrets: { "stripe-key": ["old"] } } },
+    })
+  : null;
+if (run.secretManager) signInToGoogle(run.secretManager.signIn);
+
+function signInToGoogle(signIn: NonNullable<Scenario["secretManager"]>["signIn"]): void {
+  if (signIn === "key file") {
+    const file = join(sandbox, "publisher.json");
+    writeFileSync(file, serviceAccountJson(SECRET_MANAGER_PUBLISHER, SECRET_MANAGER_KEY));
+    process.env[CREDENTIALS_VARIABLE] = file;
+    return;
+  }
+  if (signIn === "no gcloud") return;
+  const body =
+    signIn === "gcloud"
+      ? `case "$*" in\n  "auth print-access-token") echo ${GCLOUD_TOKEN} ;;\n  "config get-value account") echo ${GCLOUD_ACCOUNT} ;;\n  *) exit 2 ;;\nesac`
+      : `echo "ERROR: (gcloud.auth.print-access-token) You do not currently have an active account selected." >&2\nexit 1`;
+  mkdirSync(BIN, { recursive: true });
+  writeFileSync(join(BIN, "gcloud"), `#!/bin/sh\n${body}\n`);
+  chmodSync(join(BIN, "gcloud"), 0o755);
+}
+
+let googleLogin: ReturnType<typeof googleCredentials> | undefined;
+
+function googleDestination(target: PublishTarget, signIn: readonly string[]): Destination | null {
+  const google = secretManager;
+  if (!google || target.to !== "google-secret-manager") return null;
+  const login = (googleLogin ??= googleCredentials({
+    env: process.env,
+    fetch: google.fetch,
+    now: () => new Date(),
+    run: gcloudRunner(process.env, signIn),
+  }));
+  const made = new SecretManagerDestination({
+    project: target.project ?? "",
+    secret: target.secret ?? "",
+    login: () => login,
+    fetch: google.fetch,
+  });
+  return {
+    describe: () => made.describe(),
+    checkAccount: () => made.checkAccount(),
+    async write(name, secret) {
+      const evidence = await made.write(name, secret);
+      for (const line of google.effects.splice(0)) effect(line);
+      return evidence;
+    },
+  };
+}
 
 const slow = async () => {
   if (run.onePassword.slowMs) await Bun.sleep(run.onePassword.slowMs);
@@ -766,7 +852,9 @@ process.exitCode = await cli(process.argv.slice(2), {
   workerSecrets: async () => ({ ok: false, reason: "this scenario has no Cloudflare account" }),
   issuers: [...real.issuers, pairedKind],
   issuer: connectIssuer,
-  destination: (target) => {
+  destination: (target, publisher) => {
+    const google = googleDestination(target, publisher.signInVariables);
+    if (google) return google;
     const place = placeId(target, destinations);
     const scripted = run.places[place] ?? {};
     return {

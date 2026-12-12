@@ -1630,6 +1630,24 @@ describe("keypin rotate in a real terminal", () => {
   );
 
   test(
+    "a resumed rotation with nothing left to write says Vercel needs a redeploy before the revoke question",
+    async () => {
+      const result = await drive({
+        scenario: "resend-vercel-waiting",
+        args: ["rotate", "RESEND_API_KEY"],
+        answers: ["y"],
+      });
+      expect(result.exit).toBe(0);
+      expect(result.screen).toContain(
+        "Vercel uses the new value only in new deployments; redeploy to use it.\nThe old key re-older still works. Revoke it once nothing uses it.\nRevoke the old key at Resend? [y/N] y\n",
+      );
+      expect(result.effects).toEqual(["resend revoke re-older"]);
+      clean(result);
+    },
+    SLOW,
+  );
+
+  test(
     "a create whose reply is lost names the key to delete",
     async () => {
       const result = await drive({

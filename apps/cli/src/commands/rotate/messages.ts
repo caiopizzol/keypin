@@ -7,6 +7,7 @@ import {
   kindOf,
   placeId,
   type PlanStep,
+  sentence,
   vaultName,
   shellWord,
 } from "@keypin/core";
@@ -106,6 +107,13 @@ export function reached({ entry, deps }: Job): string {
   const listed = entry.publish.length;
   if (!listed) return `the new key is in ${vault}.`;
   return `the new key is in ${vault} and the ${listed === 1 ? "destination" : `${listed} destinations`} in secretspec.toml.`;
+}
+
+export function revokeNotes({ entry, deps, out }: Job): void {
+  const notes = entry.publish.flatMap(
+    (target) => kindOf(deps.destinations, target.to).revokeNote ?? [],
+  );
+  for (const note of new Set(notes)) out.line(sentence(note));
 }
 
 export function oldStays({ out }: Job, issuer: Issuer, issued: Issued): void {

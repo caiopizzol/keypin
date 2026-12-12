@@ -881,6 +881,57 @@ describe("keypin rotate", () => {
   });
 });
 
+const WORKER_LINE =
+  '{ to = "cloudflare-worker", account = "11111111111111111111111111111111", worker = "mailer" },\n';
+const ON_VERCEL = MAP.replace(
+  WORKER_LINE,
+  '{ to = "vercel-project", team = "acme", project = "mailer", environment = "production" },\n',
+);
+const GITHUB_ONLY = MAP.replace(WORKER_LINE, "");
+const REDEPLOY = "Vercel uses the new value only in new deployments; redeploy to use it.\n";
+
+async function waitingToRevoke(map: string) {
+  const disk = memoryFiles({
+    "/work/billing/secretspec.toml": map,
+    "/work/billing/.keypin/rotation.json": '{ "version": 1, "issued": [], "published": [] }\n',
+  });
+  const first = setup({ disk, answers: ["y"] });
+  expect(await first.run()).toBe(0);
+  const declined = setup({ disk, vault: first.vault, answers: ["y", "n"] });
+  expect(await declined.run()).toBe(0);
+  return { disk, vault: first.vault };
+}
+
+describe("keypin rotate, before revoking the old key", () => {
+  test("a resumed rotation with nothing left to write says Vercel needs a redeploy before it asks", async () => {
+    const before = await waitingToRevoke(ON_VERCEL);
+    const resumed = setup({ ...before, answers: ["n"] });
+    expect(await resumed.record("resumed-redeploy-note")).toBe(0);
+    expect(resumed.asked).toEqual(["Revoke the old key at Resend? [y/N] "]);
+    expect(resumed.stderr.text).toContain(
+      `${REDEPLOY}The old key key-1 still works. Revoke it once nothing uses it.\n`,
+    );
+  });
+
+  test("--approve-revoke says Vercel needs a redeploy, then revokes without asking", async () => {
+    const before = await waitingToRevoke(ON_VERCEL);
+    const approve = setup(before);
+    expect(await cli(["rotate", "--approve-revoke"], approve.deps)).toBe(0);
+    expect(approve.asked).toEqual([]);
+    expect(approve.issuer.log).toContain("revoke key-1");
+    expect(approve.stderr.text).toContain(`${REDEPLOY}ok     Resend  revoked key-1\n`);
+  });
+
+  test("a key published only to GitHub Actions gets no note", async () => {
+    const before = await waitingToRevoke(GITHUB_ONLY);
+    const resumed = setup({ ...before, answers: ["n"] });
+    expect(await resumed.run()).toBe(0);
+    expect(resumed.stderr.text).toContain(
+      "secretspec.toml.\nThe old key key-1 still works. Revoke it once nothing uses it.\n",
+    );
+  });
+});
+
 describe("keypin rotate --discard", () => {
   const ROTATION = "/work/billing/.keypin/rotation.json";
 

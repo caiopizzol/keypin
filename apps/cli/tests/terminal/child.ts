@@ -280,9 +280,12 @@ function owner(target: PublishTarget): string {
 const run = scenario;
 
 const BIN = join(sandbox, "bin");
+const noGcloud = run.secretManager?.signIn === "no gcloud";
 process.env.PATH = [
   BIN,
-  ...(process.env.PATH ?? "").split(":").filter((dir) => dir && !existsSync(join(dir, "gcloud"))),
+  ...(process.env.PATH ?? "")
+    .split(":")
+    .filter((dir) => dir && !(noGcloud && existsSync(join(dir, "gcloud")))),
 ].join(":");
 
 const SECRET_MANAGER_KEY = run.secretManager ? fakePrivateKey() : "";

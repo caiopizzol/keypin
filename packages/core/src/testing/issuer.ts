@@ -9,6 +9,7 @@ export interface IssuerSubject {
   currentId?: string;
   vaultId: string;
   knowsVaultKey?: false;
+  derivesSecret?: true;
   effects: readonly string[];
   failCreate(): void;
 }
@@ -40,11 +41,11 @@ export function issuerContract(make: Make): void {
   });
 
   test("an issued key is listed until revoked, and revoking it again is already gone", async () => {
-    const { issuer, current, currentId, effects } = await make(SENTINEL);
+    const { issuer, current, currentId, derivesSecret, effects } = await make(SENTINEL);
     const first = await issuer.checkAccount(currentId ?? null, current);
     expect(first.ok).toBe(true);
     const created = await issuer.create("API_KEY");
-    expect(created.secret.includes(SENTINEL)).toBe(true);
+    if (!derivesSecret) expect(created.secret.includes(SENTINEL)).toBe(true);
     const pairedWith = currentId === undefined ? current : created.secret;
     const listed = await issuer.checkAccount(created.id, created.secret);
     expect(listed.ok).toBe(true);

@@ -21,6 +21,7 @@ import {
 } from "@keypin/connectors/aws";
 import {
   cloudflareIssuer,
+  cloudflareR2Issuer,
   cloudflareWorker,
   CloudflareReader,
   type CloudflareSignIn,
@@ -137,6 +138,7 @@ export const issuers = [
   openaiIssuer,
   supabaseIssuer,
   cloudflareIssuer,
+  cloudflareR2Issuer,
   openrouterIssuer,
   googleIssuer,
   googleServiceAccountIssuer,

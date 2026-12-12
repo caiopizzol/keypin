@@ -10,6 +10,7 @@ import {
   GCLOUD_TOKEN,
   INFISICAL_PROJECT,
   ready,
+  scenarios,
   SECRET_MANAGER_PUBLISHER,
   valuesOf,
 } from "./scenarios";
@@ -55,6 +56,14 @@ describe("the leak check", () => {
     });
     expect(values).toEqual(
       expect.arrayContaining(["universal-access-token-sentinel", "infisical-token-sentinel"]),
+    );
+  });
+
+  test("knows the value of a Cloudflare token the vault holds only the R2 hash of", () => {
+    const tokens = scenarios["cloudflare-r2"]?.cloudflareTokens?.tokens ?? [];
+    expect(tokens).not.toEqual([]);
+    expect(valuesOf(scenarios["cloudflare-r2"] ?? ready)).toEqual(
+      expect.arrayContaining(tokens.map((token) => token.value)),
     );
   });
 });
@@ -1202,6 +1211,31 @@ describe("keypin rotate in a real terminal", () => {
         "1password update my.1password.com/Private/deploy cloudflare token (20 chars)",
         "destination write github-actions:acme/billing CLOUDFLARE_API_TOKEN (20 chars)",
         `cloudflare delete token ${"a".repeat(32)}`,
+      ]);
+      clean(result);
+    },
+    SLOW,
+  );
+
+  test(
+    "Cloudflare R2: proves the vault's pair at R2, saves and publishes the new token's ID and hash, then deletes the old token after a second y",
+    async () => {
+      const result = await drive({
+        scenario: "cloudflare-r2",
+        args: ["rotate", "R2_SECRET_ACCESS_KEY"],
+        answers: ["y", "y"],
+      });
+      expect(result.exit).toBe(0);
+      expect(result.screen).toContain(
+        'the vault holds R2 credentials of account API token "images", with 1 policy',
+      );
+      expect(result.screen).toMatch(/^✓ Cloudflare {2}revoked "images" {2}\d+\.\ds$/m);
+      expect(result.effects.slice(1)).toEqual([
+        "1password update my.1password.com/Private/r2 secret access key (64 chars)",
+        "1password update my.1password.com/Private/r2 access key id (32 chars)",
+        "destination write github-actions:acme/billing R2_SECRET_ACCESS_KEY (64 chars)",
+        "destination write github-actions:acme/billing R2_ACCESS_KEY_ID (32 chars)",
+        `cloudflare delete token ${"b".repeat(32)}`,
       ]);
       clean(result);
     },

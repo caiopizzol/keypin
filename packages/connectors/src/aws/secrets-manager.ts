@@ -17,10 +17,10 @@ import {
   type VaultItem,
   type VaultScope,
   WriteRefused,
+  type Credentials,
 } from "@keypin/core";
 import { json, type JsonReply, query, returned, text, unsignedQuery } from "./api";
 import { ANOTHER_WAY, type AwsSignIn, ROLE_ARN } from "./credentials";
-import type { Credentials } from "./sigv4";
 import {
   account,
   decode,

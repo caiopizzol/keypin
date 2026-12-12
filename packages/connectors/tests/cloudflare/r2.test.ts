@@ -232,6 +232,13 @@ describe("checkAccount for R2 credentials", () => {
     expect(requests).not.toContain("GET R2");
   });
 
+  test("a permission Cloudflare returns without a name is left to the signed request", async () => {
+    const unnamed = { ...bucketPolicy("ci-images"), permission_groups: [{ id: ITEM_WRITE.id }] };
+    const { issuer, s3 } = r2([{ ...OLD, policies: [unnamed] }]);
+    assert((await issuer.checkAccount(OLD_ID, new Secret(SECRET))).ok);
+    expect(s3).toEqual([`GET ${HOST}/ci-images?list-type=2&max-keys=1`]);
+  });
+
   test("an expired or disabled token is refused before R2 is asked", async () => {
     for (const [token, says] of [
       [

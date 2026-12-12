@@ -7,7 +7,8 @@ const BUCKET = /^com\.cloudflare\.edge\.r2\.bucket\.([0-9a-f]{32})_([a-z]+)_([a-
 const EMPTY_BODY = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 const R2_TOKENS = "https://dash.cloudflare.com/?to=/:account/r2/api-tokens";
 
-export const R2_PERMISSION = /\bR2\b/;
+const R2_PERMISSION = /\bR2\b/;
+const UNNAMED_PERMISSION = /^[0-9a-f]{32}$/;
 
 type Refused = { ok: false; status: number; code: string | null };
 export type Signed = { ok: true } | Refused;
@@ -95,6 +96,10 @@ export function unproven(
     reason: `R2 doesn't accept the vault's secret access key for token ${token}: it isn't the SHA-256 of that token's value, or this computer's clock is off`,
     fix: "put the Access Key ID and Secret Access Key of the same token in the vault",
   };
+}
+
+export function lacksR2(permissions: readonly string[]): boolean {
+  return permissions.every((name) => !R2_PERMISSION.test(name) && !UNNAMED_PERMISSION.test(name));
 }
 
 export function isSecretAccessKey(secret: Secret): boolean {

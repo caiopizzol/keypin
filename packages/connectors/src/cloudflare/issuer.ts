@@ -23,9 +23,9 @@ import {
 import {
   answered,
   isSecretAccessKey,
+  lacksR2,
   notHeld,
   probe,
-  R2_PERMISSION,
   r2Secret,
   refusesPair,
   signsIn,
@@ -157,7 +157,7 @@ export class CloudflareIssuer implements Issuer {
         reason: `token ${this.label(token.id)} expired at Cloudflare, so its R2 credentials no longer work`,
         fix: `replace it by hand at ${this.dashboard()}`,
       };
-    if (!token.permissions.some((name) => R2_PERMISSION.test(name)))
+    if (lacksR2(token.permissions))
       return {
         ok: false,
         facts: `${which}, with ${token.permissions.join(", ")}`,

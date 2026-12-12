@@ -274,7 +274,8 @@ async function r2Reply(
     ),
   );
   if (expected.signature !== auth[4]) return error(403, "SignatureDoesNotMatch");
-  if (r2.denies) return error(403, "AccessDenied");
+  const listsBuckets = /"Workers R2 Storage (?:Read|Write)"/.test(JSON.stringify(token.policies));
+  if (r2.denies || (at.pathname === "/" && !listsBuckets)) return error(403, "AccessDenied");
   return new Response("<ListBucketResult><KeyCount>0</KeyCount></ListBucketResult>", {
     status: 200,
   });

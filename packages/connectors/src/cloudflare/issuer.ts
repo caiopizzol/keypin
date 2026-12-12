@@ -54,6 +54,7 @@ export interface CloudflareIssuerOptions {
   admin: () => Promise<Secret>;
   accountId?: string;
   r2?: boolean;
+  bucket?: string;
   fetch?: Fetch;
   now?: () => Date;
   sleep?: (ms: number) => Promise<void>;
@@ -63,6 +64,7 @@ export class CloudflareIssuer implements Issuer {
   readonly #admin: () => Promise<Secret>;
   readonly #account: string | null;
   readonly #r2: boolean;
+  readonly #bucket: string | undefined;
   readonly #fetch: Fetch;
   readonly #now: () => Date;
   readonly #sleep: (ms: number) => Promise<void>;
@@ -78,6 +80,7 @@ export class CloudflareIssuer implements Issuer {
     this.#admin = options.admin;
     this.#account = options.accountId ?? null;
     this.#r2 = options.r2 === true;
+    this.#bucket = options.bucket;
     this.#fetch = options.fetch ?? globalThis.fetch;
     this.#now = options.now ?? (() => new Date());
     this.#sleep = options.sleep ?? ((ms) => new Promise((done) => setTimeout(done, ms)));
@@ -161,7 +164,7 @@ export class CloudflareIssuer implements Issuer {
         reason: `token ${this.label(token.id)} has no R2 permission, so its credentials can't sign in to R2`,
         fix: `rotate the token itself with kind = "cloudflare", or put the credentials of a token with R2 permissions in the vault`,
       };
-    const { url, list } = probe(this.#account ?? "", token.policies);
+    const { url, list } = probe(this.#account ?? "", token.policies, this.#bucket);
     const signed = await signsIn(this.#fetch, url, token.id, current, this.#now());
     if (signed.ok) return { ...this.#copied(token, which), currentId: token.id };
     return unproven(signed, { which, token: this.label(token.id), list, at: this.dashboard() });
@@ -281,7 +284,7 @@ export class CloudflareIssuer implements Issuer {
       throw new Error(`Cloudflare's POST ${this.#base()} response has no token id and value`);
     if (!this.#r2) return { id, secret: new Secret(value) };
     const secret = new Secret(await r2Secret(value));
-    const { url } = probe(this.#account ?? "", copy.policies);
+    const { url } = probe(this.#account ?? "", copy.policies, this.#bucket);
     if (await this.#signsInSoon(url, id, secret)) return { id, secret };
     const waited = `R2 didn't accept the new token ${id}'s credentials within ${(POLLS * POLL_MS) / 1000} seconds`;
     const deleted = await this.#request("DELETE", `/${encodeURIComponent(id)}`).catch(() => null);
@@ -327,7 +330,7 @@ export class CloudflareIssuer implements Issuer {
         );
       const token = await this.#target(id);
       if (token === null) return "already gone";
-      const { url } = probe(this.#account ?? "", token.policies);
+      const { url } = probe(this.#account ?? "", token.policies, this.#bucket);
       const signed = await signsIn(this.#fetch, url, id, current, this.#now());
       if (signed.ok) throw new RevokeRefused("it's the token the vault holds");
       if (!notHeld(signed))

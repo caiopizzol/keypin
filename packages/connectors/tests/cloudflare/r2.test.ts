@@ -38,7 +38,7 @@ const OLD: FakeToken = {
 const API = `/client/v4/accounts/${ACCOUNT}/tokens`;
 const HOST = `${ACCOUNT}.r2.cloudflarestorage.com`;
 
-function r2(tokens: FakeToken[] = [OLD], options: Partial<FakeTokens> = {}) {
+function r2(tokens: FakeToken[] = [OLD], options: Partial<FakeTokens> = {}, bucket?: string) {
   const effects: string[] = [];
   const requests: string[] = [];
   const s3: string[] = [];
@@ -61,6 +61,7 @@ function r2(tokens: FakeToken[] = [OLD], options: Partial<FakeTokens> = {}) {
     admin: async () => new Secret(ADMIN),
     accountId: ACCOUNT,
     r2: true,
+    ...(bucket === undefined ? {} : { bucket }),
     now: () => NOW,
     sleep: async () => {},
     fetch: async (url, init) => {
@@ -122,6 +123,36 @@ describe("checkAccount for R2 credentials", () => {
     assert((await eu.issuer.checkAccount(OLD_ID, new Secret(SECRET))).ok);
     expect(eu.s3).toEqual([
       `GET ${ACCOUNT}.eu.r2.cloudflarestorage.com/eu-images?list-type=2&max-keys=1`,
+    ]);
+  });
+
+  test("an object token on every bucket can't list the buckets, so it needs a bucket named for the proof", async () => {
+    const objects = {
+      ...bucketPolicy("x"),
+      resources: {
+        [`com.cloudflare.api.account.${ACCOUNT}`]: { "com.cloudflare.edge.r2.bucket.*": "*" },
+      },
+    };
+    const token = { ...OLD, policies: [objects] };
+    const unnamed = r2([token]);
+    const check = await unnamed.issuer.checkAccount(OLD_ID, new Secret(SECRET));
+    assert(!check.ok);
+    expect(unnamed.s3).toEqual([`GET ${HOST}/`]);
+    expect(check.facts).toContain("R2 answered HTTP 403 AccessDenied");
+    expect(check.fix).toBe(
+      `name a bucket token "ci images" can list with bucket in the issuer table, or let it list the account's buckets at https://dash.cloudflare.com/?to=/:account/api-tokens`,
+    );
+
+    const named = r2([token], {}, "images");
+    assert((await named.issuer.checkAccount(OLD_ID, new Secret(SECRET))).ok);
+    const created = await named.issuer.create("ci-images-a1b2c3");
+    expect(await named.issuer.revoke(OLD_ID, created.secret)).toBe("revoked");
+    expect(named.s3).toEqual(Array(3).fill(`GET ${HOST}/images?list-type=2&max-keys=1`));
+
+    const eu = r2([token], {}, "eu/images");
+    assert((await eu.issuer.checkAccount(OLD_ID, new Secret(SECRET))).ok);
+    expect(eu.s3).toEqual([
+      `GET ${ACCOUNT}.eu.r2.cloudflarestorage.com/images?list-type=2&max-keys=1`,
     ]);
   });
 
@@ -412,6 +443,14 @@ issuer = { kind = "cloudflare-r2", admin = "op://Private/cloudflare token maker/
     expect(entry?.name).toBe("ci-images");
   });
 
+  test("reads an optional bucket for the proof, with its jurisdiction", () => {
+    const parsed = parse(
+      `, account_id = "${ACCOUNT}", key_id = "R2_ACCESS_KEY_ID", bucket = "eu/images"`,
+    );
+    assert(parsed.ok, parsed.ok ? "" : parsed.errors.join("\n"));
+    expect(parsed.map.keys[0]?.environments.prod?.issuer).toMatchObject({ bucket: "eu/images" });
+  });
+
   test.each([
     [`, key_id = "R2_ACCESS_KEY_ID"`, true, `missing field "account_id"`],
     [`, account_id = "${ACCOUNT}"`, true, `missing field "key_id"`],
@@ -426,9 +465,14 @@ issuer = { kind = "cloudflare-r2", admin = "op://Private/cloudflare token maker/
       `field "account_id" is a <...> placeholder`,
     ],
     [
-      `, account_id = "${ACCOUNT}", key_id = "R2_ACCESS_KEY_ID", bucket = "x"`,
+      `, account_id = "${ACCOUNT}", key_id = "R2_ACCESS_KEY_ID", bucket = "Images"`,
       true,
-      `unknown field "bucket" for cloudflare-r2`,
+      `field "bucket" must be an R2 bucket name, or its jurisdiction and name such as "eu/images"`,
+    ],
+    [
+      `, account_id = "${ACCOUNT}", key_id = "R2_ACCESS_KEY_ID", region = "eu"`,
+      true,
+      `unknown field "region" for cloudflare-r2`,
     ],
     [
       `, account_id = "${ACCOUNT}", key_id = "R2_ACCESS_KEY_ID"`,

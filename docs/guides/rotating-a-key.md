@@ -154,9 +154,11 @@ The vault holds the Access Key ID and Secret Access Key Cloudflare showed for th
 `R2_ACCESS_KEY_ID` the same destinations as the secret. A destination without batch writes, such as GitHub Actions,
 gets them one after the other, so pause new runs there until the rotation finishes.
 
-`admin` needs **Account API Tokens** Edit on `account_id`. keypin proves each pair with a signed R2 request, so the
-token must be allowed to make it: list the first bucket its policy names, or list the account's buckets for a token on
-every bucket. The new token gets the old one's policies, IP filter and lifetime.
+`admin` needs **Account API Tokens** Edit on `account_id`. keypin proves each pair with a signed R2 request that lists
+the first bucket the token's policy names, or the account's buckets for a token on every bucket. Object permissions on
+every bucket can't list the account's buckets, so for such a token name a bucket it can list with
+`bucket = "images"`, or `"eu/images"` in a jurisdiction. The new token gets the old one's policies, IP filter and
+lifetime.
 
 ## OpenRouter
 

@@ -21,11 +21,12 @@ export const cloudflareIssuer: IssuerKind<CloudflareTokenSpec> = {
 export const cloudflareR2Issuer: IssuerKind<R2CredentialsSpec> = {
   ...cloudflareR2IssuerRules,
   adminExpiry: true,
-  connect: ({ accountId }, admin, fetch) =>
+  connect: ({ accountId, bucket }, admin, fetch) =>
     new CloudflareIssuer({
       admin: async () => admin,
       accountId,
       r2: true,
+      ...(bucket === undefined ? {} : { bucket }),
       ...(fetch === undefined ? {} : { fetch }),
     }),
 };

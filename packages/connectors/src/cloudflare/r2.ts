@@ -47,22 +47,26 @@ export interface Probe {
   readonly list: string;
 }
 
-export function probe(account: string, policies: readonly Policy[]): Probe {
+const LIST_BUCKETS = "list the account's buckets";
+
+export function probe(account: string, policies: readonly Policy[], named?: string): Probe {
+  const [, chosen = "default", bucket] = /^(?:([a-z]+)\/)?(.+)$/.exec(named ?? "") ?? [];
+  if (bucket) return listing(account, chosen, bucket);
   for (const policy of policies) {
     if (policy.effect !== "allow") continue;
     for (const resource of Object.keys(policy.resources)) {
-      const [, owner, jurisdiction, bucket] = BUCKET.exec(resource) ?? [];
-      if (owner !== account || !jurisdiction || !bucket) continue;
-      const host = jurisdiction === "default" ? account : `${account}.${jurisdiction}`;
-      return {
-        url: `https://${host}.r2.cloudflarestorage.com/${bucket}?list-type=2&max-keys=1`,
-        list: `list bucket ${bucket}`,
-      };
+      const [, owner, jurisdiction, found] = BUCKET.exec(resource) ?? [];
+      if (owner === account && jurisdiction && found) return listing(account, jurisdiction, found);
     }
   }
+  return { url: `https://${account}.r2.cloudflarestorage.com/`, list: LIST_BUCKETS };
+}
+
+function listing(account: string, jurisdiction: string, bucket: string): Probe {
+  const host = jurisdiction === "default" ? account : `${account}.${jurisdiction}`;
   return {
-    url: `https://${account}.r2.cloudflarestorage.com/`,
-    list: "list the account's buckets",
+    url: `https://${host}.r2.cloudflarestorage.com/${bucket}?list-type=2&max-keys=1`,
+    list: `list bucket ${bucket}`,
   };
 }
 
@@ -80,7 +84,10 @@ export function unproven(
       ok: false,
       facts,
       reason: `keypin signs a request to ${list} with the pair to prove it works, and R2 denied it`,
-      fix: `let token ${token} ${list} at ${at}, or rotate the pair by hand`,
+      fix:
+        list === LIST_BUCKETS
+          ? `name a bucket token ${token} can list with bucket in the issuer table, or let it ${list} at ${at}`
+          : `let token ${token} ${list} at ${at}, or rotate the pair by hand`,
     };
   return {
     ok: false,

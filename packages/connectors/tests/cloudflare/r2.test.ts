@@ -56,20 +56,25 @@ function r2(tokens: FakeToken[] = [OLD], options: Partial<FakeTokens> = {}) {
     ...options,
     r2: storage,
   });
+  const outage = { verify: false };
   const issuer = new CloudflareIssuer({
     admin: async () => new Secret(ADMIN),
     accountId: ACCOUNT,
     r2: true,
     now: () => NOW,
     sleep: async () => {},
-    fetch: (url, init) => {
+    fetch: async (url, init) => {
       const at = new URL(url);
       if (at.host.endsWith("cloudflarestorage.com")) requests.push(`${init.method} R2`);
       else requests.push(`${init.method} ${at.pathname} as ${init.headers.Authorization}`);
+      if (outage.verify && at.pathname.endsWith("/verify"))
+        return new Response(JSON.stringify({ success: false, errors: [], result: null }), {
+          status: 503,
+        });
       return served(url, init);
     },
   });
-  return { issuer, effects, requests, s3, world, storage };
+  return { issuer, effects, requests, s3, world, storage, outage };
 }
 
 function expectNoSecret(...seen: unknown[]) {
@@ -297,6 +302,22 @@ describe("create and revoke for R2 credentials", () => {
     );
     expect(effects).toEqual([]);
     expectNoSecret(vault, admin, raw);
+  });
+
+  test("revoke deletes nothing when Cloudflare doesn't say which token the admin token is", async () => {
+    const { issuer, effects, outage } = r2([
+      OLD,
+      { id: "b".repeat(32), name: "older", value: "cfat_older", policies: [bucketPolicy("x")] },
+    ]);
+    assert((await issuer.checkAccount(OLD_ID, new Secret(SECRET))).ok);
+    outage.verify = true;
+    const failed = await issuer.revoke("b".repeat(32), new Secret(SECRET)).catch((e: unknown) => e);
+    assert(failed instanceof Error && !(failed instanceof RevokeRefused));
+    expect(failed.message).toBe(
+      `keypin can't tell whether token ${"b".repeat(32)} is the admin token: Cloudflare GET ${API.replace("/client/v4", "")}/verify returned HTTP 503`,
+    );
+    expect(effects).toEqual([]);
+    expectNoSecret(failed);
   });
 
   test("revoke refuses when R2's answer doesn't say whether the vault's secret signs for the token", async () => {

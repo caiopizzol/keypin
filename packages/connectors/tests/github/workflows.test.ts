@@ -169,6 +169,7 @@ jobs:
       - run: echo \${{ secrets.DEPLOY_KEY }} \${{ secrets.SENTRY_TOKEN }}
 `);
       expect(refs).toMatchObject({ secrets: [], uses: [], hidesUses: false });
+      expect(refs?.named.toSorted()).toEqual(["DEPLOY_KEY", "SENTRY_TOKEN", "TOP_TOKEN"]);
     }
   });
 

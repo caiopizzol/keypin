@@ -139,7 +139,7 @@ async function readWorkflows(
     const path = `${WORKFLOWS}/${entry.name}`;
     const text = owned ? await project.read(file) : await project.readQuietly(file);
     const refs = text === null ? null : workflowRefs(text);
-    if (refs) for (const name of refs.secrets) named?.add(name);
+    if (refs) for (const name of refs.named) named?.add(name);
     else named = null;
     if (!owned) continue;
     if (refs) workflows.push({ file, path, refs });

@@ -3,6 +3,7 @@ import { parse as parseYaml } from "yaml";
 
 export interface WorkflowRefs {
   secrets: string[];
+  named: string[];
   vars: string[];
   environments: string[];
   uses: SecretUse[];
@@ -52,6 +53,7 @@ export function workflowRefs(text: string): WorkflowRefs | null {
   }
   const refs = {
     secrets: new Set<string>(),
+    named: new Set<string>(),
     vars: new Set<string>(),
     environments: new Set<string>(),
     hidesUses: false,
@@ -84,6 +86,7 @@ export function workflowRefs(text: string): WorkflowRefs | null {
       }
     };
     visit(root, null);
+    for (const name of secrets) refs.named.add(name);
     if (callerOwned) secrets.clear();
     for (const name of secrets) refs.secrets.add(name);
     return secrets;
@@ -136,6 +139,7 @@ export function workflowRefs(text: string): WorkflowRefs | null {
   }
   return {
     secrets: [...refs.secrets],
+    named: [...refs.named],
     vars: [...refs.vars],
     environments: [...refs.environments],
     uses: uses.filter((use) => use.secrets.length),

@@ -2565,7 +2565,7 @@ required = ["WEB_KEY"]
 on: workflow_dispatch
 jobs:
   deploy:
-    uses: ./.github/workflows/worker.yml
+    uses: ./.github/workflows/web-deploy.yml
     secrets: inherit
 `;
     const noted = async (outside: string) => {
@@ -2583,6 +2583,12 @@ jobs:
 
     test("leaves out a secret only a workflow outside scan_files names", async () => {
       const { notes } = await noted(WORKFLOW("WEB_TOKEN"));
+      expect(notes).toContain("acme/billing has OLD_TOKEN, which no workflow names");
+      expect(notes).not.toContain("WEB_TOKEN");
+    });
+
+    test("leaves out a secret a reusable workflow outside scan_files names", async () => {
+      const { notes } = await noted(WORKFLOW("WEB_TOKEN").replace("on: push", "on: workflow_call"));
       expect(notes).toContain("acme/billing has OLD_TOKEN, which no workflow names");
       expect(notes).not.toContain("WEB_TOKEN");
     });

@@ -1622,8 +1622,8 @@ jobs:
     );
   });
 
-  test("a generated description names at most two workflows when more use the key", async () => {
-    const description = async (files: string[]) => {
+  test("a generated description names at most two workflows when more use the key; check names them all", async () => {
+    const check = async (files: string[]) => {
       const run = setup({
         files: {
           [`${ROOT}/.github/workflows/deploy.yml`]: null,
@@ -1636,12 +1636,20 @@ jobs:
         },
       });
       await cli(["check"], run.deps);
-      return run.stdout.text.split("\n").find((line) => line.startsWith("description = "));
+      const lines = run.stdout.text.split("\n");
+      return {
+        description: lines.find((line) => line.startsWith("description = ")),
+        uses: lines.find((line) => line.startsWith("  SHARED_KEY: ")),
+      };
     };
-    expect(await description(["a.yml", "b.yml", "c.yml", "d.yml"])).toBe(
+    const four = await check(["a.yml", "b.yml", "c.yml", "d.yml"]);
+    expect(four.description).toBe(
       'description = "Used by .github/workflows/a.yml, .github/workflows/b.yml and 2 more"',
     );
-    expect(await description(["a.yml", "b.yml", "c.yml"])).toBe(
+    expect(four.uses).toContain(
+      ".github/workflows/a.yml, .github/workflows/b.yml, .github/workflows/c.yml, .github/workflows/d.yml",
+    );
+    expect((await check(["a.yml", "b.yml", "c.yml"])).description).toBe(
       'description = "Used by .github/workflows/a.yml, .github/workflows/b.yml, .github/workflows/c.yml"',
     );
   });

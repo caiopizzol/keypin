@@ -1977,7 +1977,9 @@ export function valuesOf(scenario: Scenario): string[] {
     ...(scenario.resend ? [ISSUED_PREFIX] : []),
     ...(scenario.neon ? [NEON_PREFIX, ...Object.values(scenario.neon.roles)] : []),
     ...(scenario.openai ? [OPENAI_PREFIX] : []),
-    ...(scenario.cloudflareTokens ? [CLOUDFLARE_PREFIX] : []),
+    ...(scenario.cloudflareTokens
+      ? [CLOUDFLARE_PREFIX, ...scenario.cloudflareTokens.tokens.map((token) => token.value)]
+      : []),
     ...(scenario.google ? [GOOGLE_PREFIX] : []),
     ...(scenario.openrouter ? [OPENROUTER_PREFIX] : []),
     ...(scenario.elevenlabs ? [ELEVENLABS_PREFIX] : []),

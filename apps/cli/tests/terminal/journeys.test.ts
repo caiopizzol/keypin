@@ -10,6 +10,7 @@ import {
   GCLOUD_TOKEN,
   INFISICAL_PROJECT,
   ready,
+  scenarios,
   SECRET_MANAGER_PUBLISHER,
   valuesOf,
 } from "./scenarios";
@@ -55,6 +56,14 @@ describe("the leak check", () => {
     });
     expect(values).toEqual(
       expect.arrayContaining(["universal-access-token-sentinel", "infisical-token-sentinel"]),
+    );
+  });
+
+  test("knows the value of a Cloudflare token the vault holds only the R2 hash of", () => {
+    const tokens = scenarios["cloudflare-r2"]?.cloudflareTokens?.tokens ?? [];
+    expect(tokens).not.toEqual([]);
+    expect(valuesOf(scenarios["cloudflare-r2"] ?? ready)).toEqual(
+      expect.arrayContaining(tokens.map((token) => token.value)),
     );
   });
 });

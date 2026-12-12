@@ -5,6 +5,8 @@ const SUITE = "https://github.com/awslabs/aws-c-auth/tree/main/tests/aws-signing
 const CREDENTIALS = { id: "AKIDEXAMPLE", secret: "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY" };
 const SCOPE = { region: "us-east-1", service: "service" };
 const AT = new Date("2015-08-30T12:36:00Z");
+const S3_EXAMPLES = "https://docs.aws.amazon.com/AmazonS3/latest/API/sig-v4-header-based-auth.html";
+const EMPTY = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 const BODY_HASH = "9095672bbd1f56dfc5b65f3e153adc8731a4a654192329106275f4c7b24d0b6e";
 
 describe(`AWS Signature Version 4, against AWS's test suite at ${SUITE}`, () => {
@@ -106,5 +108,32 @@ describe(`AWS Signature Version 4, against AWS's test suite at ${SUITE}`, () => 
       "85d96828115b5dc0cfc3bd16ad9e210dd772bbebba041836c64533a82be05ead",
     );
     expect(signed.headers["X-Amz-Security-Token"]).toBe(token);
+  });
+});
+
+describe(`S3's examples at ${S3_EXAMPLES}`, () => {
+  const s3 = (url: string, headers: Record<string, string>) =>
+    signing(
+      { method: "GET", url, headers: { ...headers, "x-amz-content-sha256": EMPTY }, body: "" },
+      { id: "AKIAIOSFODNN7EXAMPLE", secret: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY" },
+      { region: "us-east-1", service: "s3" },
+      new Date("2013-05-24T00:00:00Z"),
+    );
+
+  test("GET Object", async () => {
+    const signed = await s3("https://examplebucket.s3.amazonaws.com/test.txt", {
+      Range: "bytes=0-9",
+    });
+    expect(signed.signature).toBe(
+      "f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41",
+    );
+  });
+
+  test("GET Bucket (List Objects)", async () => {
+    const signed = await s3("https://examplebucket.s3.amazonaws.com/?prefix=J&max-keys=2", {});
+    expect(signed.canonicalRequest.split("\n")[2]).toBe("max-keys=2&prefix=J");
+    expect(signed.signature).toBe(
+      "34b48302e7b5fa45bde8084f4b7868a86f0a534bc59db6670ed5711ef69dc6f7",
+    );
   });
 });

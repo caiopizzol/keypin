@@ -48,7 +48,7 @@ export function tomlToAdd(
     const at = `${environment}.${id}`;
     if (!key?.environments[environment]) {
       const usedBy = [...new Set(all.flatMap((each) => each.need.usedBy))];
-      own.push([`[profiles.${at}]`, `description = ${str(`Used by ${usedBy.join(", ")}`)}`]);
+      own.push([`[profiles.${at}]`, `description = ${str(`Used by ${named(usedBy)}`)}`]);
       declares.add(environment);
     }
     own.push([`[tool.keypin.${at}]`, publishList(found.map((f) => f.place))]);
@@ -122,6 +122,13 @@ function appends(text: string, blocks: readonly string[][]): boolean {
   } catch {
     return false;
   }
+}
+
+const NAMED = 2;
+
+function named(files: readonly string[]): string {
+  const more = files.length - NAMED;
+  return more > 1 ? `${files.slice(0, NAMED).join(", ")} and ${more} more` : files.join(", ");
 }
 
 function str(value: string): string {

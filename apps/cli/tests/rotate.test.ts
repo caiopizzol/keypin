@@ -7,6 +7,7 @@ import {
   loadState,
   Secret,
 } from "@keypin/core";
+import { day } from "@keypin/core/testing";
 import { memoryKeys, resendFetch } from "@keypin/connectors/resend/testing";
 import { cli } from "../src/cli";
 import { issuer as connect, vaults } from "../src/start";
@@ -920,6 +921,25 @@ describe("keypin rotate, before revoking the old key", () => {
     expect(approve.asked).toEqual([]);
     expect(approve.issuer.log).toContain("revoke key-1");
     expect(approve.stderr.text).toContain(`${REDEPLOY}ok     Resend  revoked key-1\n`);
+  });
+
+  test("--due without a terminal says Vercel needs a redeploy in the notice that asks for approval", async () => {
+    const { disk, vault } = await waitingToRevoke(ON_VERCEL);
+    const metadata = async () => ({ rotated: day("2026-11-09") });
+    const before = { disk, vault: { ...vault, vault: { ...vault.vault, metadata } } };
+    const runner = setup({ ...before, terminal: false });
+    expect(await cli(["rotate", "--due", "--yes"], runner.deps), runner.stderr.text).toBe(0);
+    expect(runner.issuer.log).not.toContain("revoke key-1");
+    expect(runner.warnings).toEqual([
+      `An old key waits for approval: The old RESEND_API_KEY (prod) still works. ${REDEPLOY.trim()} Once nothing uses it, run this in a checkout with the latest .keypin/rotation.json: keypin rotate RESEND_API_KEY --approve-revoke`,
+    ]);
+
+    const cron = setup({ ...before, terminal: false });
+    const plain = { ...cron.deps, warnRunner: () => false };
+    expect(await cli(["rotate", "--due", "--yes"], plain)).toBe(0);
+    expect(cron.stderr.text).toContain(
+      `${REDEPLOY}Once nothing uses the old RESEND_API_KEY (prod), run:\n`,
+    );
   });
 
   test("a new rotation names each host once, after its writes and before it asks", async () => {

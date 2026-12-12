@@ -1648,6 +1648,24 @@ describe("keypin rotate in a real terminal", () => {
   );
 
   test(
+    "scheduled rotation without a terminal says Vercel needs a redeploy where it asks for approval",
+    async () => {
+      const result = await drive({
+        scenario: "resend-vercel-waiting",
+        args: ["rotate", "--due", "--yes"],
+        plain: true,
+      });
+      expect(result.exit).toBe(3);
+      expect(result.screen).toContain(
+        "Vercel uses the new value only in new deployments; redeploy to use it.\nOnce nothing uses the old RESEND_API_KEY (prod), run:\n",
+      );
+      expect(result.effects).toEqual([]);
+      clean(result);
+    },
+    SLOW,
+  );
+
+  test(
     "a create whose reply is lost names the key to delete",
     async () => {
       const result = await drive({

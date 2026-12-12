@@ -1,5 +1,6 @@
 import {
   destinationId,
+  type EnvEntry,
   formatReference,
   type Issued,
   type Issuer,
@@ -18,19 +19,32 @@ import { type Checked, type PlanRow, publishRows } from "../../publishing";
 import { type Pair, type Job, type Context, terminalArgs } from "./job";
 
 export function waitsNotice(
-  { deps, out, envArgs, environment }: Pick<Context, "deps" | "out" | "envArgs" | "environment">,
+  {
+    map,
+    deps,
+    out,
+    envArgs,
+    environment,
+  }: Pick<Context, "map" | "deps" | "out" | "envArgs" | "environment">,
   keyId: string,
 ): void {
   const args = [keyId, ...envArgs, "--approve-revoke"];
   const local = ["keypin", "rotate", ...args].map(shellWord).join(" ");
+  const entry = map.keys.find((key) => key.name === keyId)?.environments[environment];
+  const notes = entry ? redeployNotes(deps, entry) : [];
   const warned = deps.warnRunner(
     "An old key waits for approval",
-    `The old ${keyId} (${environment}) still works. Once nothing uses it, run this in a checkout with the latest .keypin/rotation.json: ${local}`,
+    [
+      `The old ${keyId} (${environment}) still works.`,
+      ...notes,
+      `Once nothing uses it, run this in a checkout with the latest .keypin/rotation.json: ${local}`,
+    ].join(" "),
   );
-  if (!warned)
-    out.line(
-      `Once nothing uses the old ${keyId} (${environment}), run:\n  ${commandLine(deps, "rotate", args)}`,
-    );
+  if (warned) return;
+  for (const note of notes) out.line(note);
+  out.line(
+    `Once nothing uses the old ${keyId} (${environment}), run:\n  ${commandLine(deps, "rotate", args)}`,
+  );
 }
 
 export function shortLifetime(
@@ -109,11 +123,15 @@ export function reached({ entry, deps }: Job): string {
   return `the new key is in ${vault} and the ${listed === 1 ? "destination" : `${listed} destinations`} in secretspec.toml.`;
 }
 
-export function revokeNotes({ entry, deps, out }: Job): void {
+function redeployNotes(deps: Deps, entry: EnvEntry): string[] {
   const notes = entry.publish.flatMap(
     (target) => kindOf(deps.destinations, target.to).revokeNote ?? [],
   );
-  for (const note of new Set(notes)) out.line(sentence(note));
+  return [...new Set(notes)].map(sentence);
+}
+
+export function revokeNotes({ entry, deps, out }: Job): void {
+  for (const note of redeployNotes(deps, entry)) out.line(note);
 }
 
 export function oldStays({ out }: Job, issuer: Issuer, issued: Issued): void {

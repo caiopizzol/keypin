@@ -2,7 +2,12 @@ import type { FoundNeed, MapView } from "@keypin/core";
 import { githubPlace, literalEnvironment, namesOf } from "./discovery-places";
 import type { Repo, Workflow } from "./discovery-repo";
 
-export function needsOf(github: Repo, workflows: Workflow[], view: MapView) {
+export function needsOf(
+  github: Repo,
+  workflows: Workflow[],
+  view: MapView,
+  named: ReadonlySet<string> | null,
+) {
   const declared = new Map<string, Set<string>>();
   const repo = githubPlace(github, null, declared, view);
   const uses = workflows.flatMap((workflow) =>
@@ -93,12 +98,13 @@ export function needsOf(github: Repo, workflows: Workflow[], view: MapView) {
       ),
     ],
     notesAfter(found: readonly { name: string; place: string }[]) {
-      if (!hidden || !github.read?.ok) return [];
+      if (!hidden || !github.read?.ok || named === null) return [];
       const unmapped = github.read.secrets
         .map((s) => s.name)
         .filter(
           (name) =>
             !found.some((n) => n.place === repo.id && n.name === name.toUpperCase()) &&
+            !named.has(name.toUpperCase()) &&
             !view.publishes(name.toUpperCase(), repo) &&
             !view.ignores(name),
         );

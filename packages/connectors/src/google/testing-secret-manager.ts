@@ -4,7 +4,8 @@ import type { RunGcloud } from "./gcloud";
 import { refuse, reply, token } from "./testing-auth";
 
 const TOKEN_INFO = "https://oauth2.googleapis.com/tokeninfo";
-const SECRET = /^\/v1\/projects\/([^/]+)\/secrets(?:\/([^/:]+))?(:addVersion)?$/;
+const SECRET =
+  /^\/v1\/projects\/([^/]+)\/secrets(?:\/([^/:]+))?(:addVersion|:testIamPermissions)?$/;
 
 export interface FakeGcloud {
   login: "signed in" | "not logged in" | "missing" | "hangs" | "broken";
@@ -80,13 +81,19 @@ export function secretManagerFetch(fake: FakeSecretManager) {
       return refuse(403, "PERMISSION_DENIED", "Secret Manager API has not been used", [
         { reason: "SERVICE_DISABLED", metadata: { consumer: "projects/481537286014" } },
       ]);
-    const [, projectId = "", secretId, addVersion] = SECRET.exec(pathname) ?? [];
+    const [, projectId = "", secretId, verb] = SECRET.exec(pathname) ?? [];
     const project = fake.projects[decodeURIComponent(projectId)];
     if (!project) return denied("secretmanager.secrets.get");
     const name = decodeURIComponent(secretId ?? new URL(url).searchParams.get("secretId") ?? "");
     const versions = project.secrets[name];
     const full = `projects/${project.number}/secrets/${name}`;
 
+    if (init.method === "POST" && verb === ":testIamPermissions") {
+      const asked = parseObject(init.body ?? "").permissions;
+      const held = versions && fake.canAdd !== false ? ["secretmanager.versions.add"] : [];
+      const permissions = Array.isArray(asked) ? held.filter((p) => asked.includes(p)) : [];
+      return reply(200, permissions.length ? { permissions } : {});
+    }
     if (init.method === "GET" && secretId) {
       if (fake.canRead === false) return denied("secretmanager.secrets.get");
       if (!versions) return refuse(404, "NOT_FOUND", `Secret [${full}] not found.`);
@@ -109,7 +116,7 @@ export function secretManagerFetch(fake: FakeSecretManager) {
       effects.push(`google create ${projectId}/${name}`);
       return reply(200, { name: full, replication: { automatic: {} } });
     }
-    if (init.method === "POST" && addVersion) {
+    if (init.method === "POST" && verb === ":addVersion") {
       if (fake.canAdd === false) return denied("secretmanager.versions.add");
       if (!versions) return refuse(404, "NOT_FOUND", `Secret [${full}] not found.`);
       const data = objectField(parseObject(init.body ?? ""), "payload").data;

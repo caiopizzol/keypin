@@ -121,7 +121,7 @@ describe("the destination contract", () => {
       received: () =>
         google.effects.length ? google.latest("acme-prod", "stripe-key") : undefined,
       refuse: () => {
-        fake.canRead = false;
+        fake.canAdd = false;
       },
       breakWrites: () => {
         fake.failWrites = true;

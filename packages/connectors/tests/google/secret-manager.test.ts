@@ -341,8 +341,28 @@ describe("sign-in refusals", () => {
 });
 
 describe("Secret Manager refusals", () => {
+  test("an account that can add versions but not read the secret publishes", async () => {
+    const { destination, google } = setup({ canRead: false });
+    expect((await destination.checkAccount()).ok).toBe(true);
+    await destination.write("STRIPE_KEY", new Secret(VALUE));
+    expect(google.latest("acme-prod", "stripe-key")).toBe(VALUE);
+  });
+
+  test("an account that can read the secret but not add versions fails the check", async () => {
+    const { destination, google } = setup({ canAdd: false });
+    const check = await destination.checkAccount();
+    assert(!check.ok);
+    expect(check.reason).toBe(
+      `${EMAIL} can't add versions to the secret stripe-key in project acme-prod`,
+    );
+    expect(check.fix).toContain(
+      "Secret Manager Secret Version Adder role (roles/secretmanager.secretVersionAdder)",
+    );
+    expect(google.effects).toEqual([]);
+  });
+
   test("an account that can't read the secret fails the check with the role to grant", async () => {
-    const { destination } = setup({ canRead: false });
+    const { destination } = setup({ canRead: false, canAdd: false });
     const check = await destination.checkAccount();
     assert(!check.ok);
     expect(check.reason).toBe(
@@ -381,9 +401,10 @@ describe("Secret Manager refusals", () => {
     expect(failed.message).toContain("or create the secret resend-key yourself");
   });
 
-  test("an account that can't add versions says which role to grant", async () => {
-    const { destination } = setup({ canAdd: false });
+  test("an account that loses add access after the check says which role to grant", async () => {
+    const { destination, fake } = setup();
     await destination.checkAccount();
+    fake.canAdd = false;
     const failed = await caught(destination.write("STRIPE_KEY", new Secret(VALUE)));
     expect(failed.message).toContain(
       `${EMAIL} can't add versions to the secret in project acme-prod`,

@@ -13,6 +13,8 @@ import type { GoogleLogin, Refusal, Token } from "./auth";
 
 const API = "https://secretmanager.googleapis.com/v1";
 const EDITOR = "Secret Manager Editor role (roles/secretmanager.editor)";
+const ADDER = "Secret Manager Secret Version Adder role (roles/secretmanager.secretVersionAdder)";
+const ADD = "secretmanager.versions.add";
 export const NEW_REVISION =
   "Cloud Run sets environment variables from it when an instance starts, and a pinned version stays pinned; deploy a new revision to use the new version";
 
@@ -56,7 +58,26 @@ export class SecretManagerDestination implements Destination {
       reason,
       ...(fix ? { fix } : {}),
     });
+    const pass = (exists: boolean): AccountCheck => {
+      this.#exists = exists;
+      this.#passed = true;
+      return { publisher, expected: this.#project, destinationAccount: this.#project, ok: true };
+    };
     if ("facts" in signedIn) return fail(said(signedIn), signedIn.fix);
+
+    const tested = await call(
+      this.#fetch,
+      signedIn.token,
+      "POST",
+      this.#url(":testIamPermissions"),
+      {
+        permissions: [ADD],
+      },
+    );
+    if (tested.status !== 200 && tested.status !== 403)
+      throw new Error(returned("POST", "secrets/{secret}:testIamPermissions", tested));
+    const granted = tested.body.permissions;
+    if (Array.isArray(granted) && granted.includes(ADD)) return pass(true);
 
     const found = await call(this.#fetch, signedIn.token, "GET", this.#url(""));
     if (found.status === 403) {
@@ -73,11 +94,13 @@ export class SecretManagerDestination implements Destination {
         `check project and secret in secretspec.toml, or give ${publisher} the ${EDITOR} on the project`,
       );
     }
-    if (found.status !== 200 && found.status !== 404)
-      throw new Error(returned("GET", "secrets/{secret}", found));
-    this.#exists = found.status === 200;
-    this.#passed = true;
-    return { publisher, expected: this.#project, destinationAccount: this.#project, ok: true };
+    if (found.status === 200)
+      return fail(
+        `${publisher} can't add versions to the secret ${this.#secret} in project ${this.#project}`,
+        `give ${publisher} the ${ADDER} on the secret`,
+      );
+    if (found.status !== 404) throw new Error(returned("GET", "secrets/{secret}", found));
+    return pass(false);
   }
 
   async write(name: string, secret: Secret): Promise<Evidence> {

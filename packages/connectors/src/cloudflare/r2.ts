@@ -95,7 +95,7 @@ export function isSecretAccessKey(secret: Secret): boolean {
 }
 
 export function notHeld(signed: Signed): boolean {
-  return !signed.ok && (signed.status === 401 || signed.code === "SignatureDoesNotMatch");
+  return !signed.ok && signed.status === 403 && signed.code === "SignatureDoesNotMatch";
 }
 
 export async function signsIn(

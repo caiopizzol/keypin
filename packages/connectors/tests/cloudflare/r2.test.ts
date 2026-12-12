@@ -332,6 +332,22 @@ describe("create and revoke for R2 credentials", () => {
     expect(effects).toEqual([]);
   });
 
+  test("revoke refuses a token R2 turns away without checking the signature, such as one disabled since the check", async () => {
+    const { issuer, effects, world } = r2();
+    assert((await issuer.checkAccount(OLD_ID, new Secret(SECRET))).ok);
+    const now = world.load();
+    world.save({
+      ...now,
+      tokens: now.tokens.map((t) => (t.id === OLD_ID ? { ...t, status: "disabled" as const } : t)),
+    });
+    const refused = await issuer.revoke(OLD_ID, new Secret(SECRET)).catch((e: unknown) => e);
+    assert(refused instanceof RevokeRefused);
+    expect(refused.message).toBe(
+      "keypin can't tell whether the vault's R2 credentials come from it: R2 answered HTTP 401 Unauthorized",
+    );
+    expect(effects).toEqual([]);
+  });
+
   test("rollback deletes the new token while the vault still holds the old pair", async () => {
     const { issuer, effects } = r2();
     assert((await issuer.checkAccount(OLD_ID, new Secret(SECRET))).ok);

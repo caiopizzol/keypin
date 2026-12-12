@@ -170,26 +170,29 @@ describe("gcloud", () => {
     expect(rest.map((r) => r.auth)).toEqual([`Bearer ${GCLOUD_TOKEN}`, `Bearer ${GCLOUD_TOKEN}`]);
   });
 
-  test("one login serves every destination, so gcloud runs once", async () => {
+  test.each([
+    ["signed in", true],
+    ["hangs", false],
+  ] as const)("one login serves every destination, so gcloud %s once", async (login, ok) => {
     const google = secretManagerFetch({
       serviceAccount: EMAIL,
       privateKey: PRIVATE_KEY,
       gcloud: GCLOUD,
       projects: { "acme-prod": { number: "1", secrets: { a: [], b: [] } } },
     });
-    const run = fakeGcloud(GCLOUD);
-    const login = googleCredentials({ env: {}, fetch: google.fetch, now: NOW, run });
+    const run = fakeGcloud({ ...GCLOUD, login });
+    const shared = googleCredentials({ env: {}, fetch: google.fetch, now: NOW, run });
     const each = ["a", "b"].map(
       (secret) =>
         new SecretManagerDestination({
           project: "acme-prod",
           secret,
-          login: () => login,
+          login: () => shared,
           fetch: google.fetch,
         }),
     );
     const checks = await Promise.all(each.map((d) => d.checkAccount()));
-    expect(checks.map((c) => c.ok)).toEqual([true, true]);
+    expect(checks.map((c) => c.ok)).toEqual([ok, ok]);
     expect(run.calls).toEqual(["auth print-access-token"]);
   });
 

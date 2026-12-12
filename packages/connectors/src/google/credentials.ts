@@ -84,7 +84,7 @@ function held(login: GoogleLogin, now: () => Date): () => Promise<Token | Refusa
     const before = last;
     last = (async () => {
       const kept = before ? await before.catch(() => null) : null;
-      if (kept && !("facts" in kept) && kept.until > now().getTime()) return kept;
+      if (kept && ("facts" in kept || kept.until > now().getTime())) return kept;
       return login.token();
     })();
     return last;

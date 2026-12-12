@@ -164,17 +164,20 @@ function locate(
     return undefined;
   }
   const aliases = table(data.providers);
-  const first = isLocal(aliases, head)
-    ? chain.find((each) => readsVault(aliases, each, vaults))
-    : head;
-  if (first === undefined) return "local";
-  const named = provider(aliases, first);
-  if (named === null) {
+  const local = isLocal(aliases, head);
+  const missing = (local ? chain : [head]).find(
+    (each) => provider(aliases, each) === null && !isLocal(aliases, each),
+  );
+  if (missing !== undefined) {
     fail(
-      `provider "${first}" isn't under [providers] in ${SECRETSPEC_FILE}, so CI and the console can't find its vault; define it there`,
+      `provider "${missing}" isn't under [providers] in ${SECRETSPEC_FILE}, so CI and the console can't find its vault; define it there`,
     );
     return undefined;
   }
+  const first = local ? chain.find((each) => readsVault(aliases, each, vaults)) : head;
+  if (first === undefined) return "local";
+  const named = provider(aliases, first);
+  if (named === null) return undefined;
   const { uri } = named;
   if (PLACEHOLDER.test(uri)) {
     const subject = uri === first ? `uses ${uri}` : `provider "${first}" is ${uri}`;

@@ -220,6 +220,16 @@ DATABASE_URL = { description = "url" }
     },
   );
 
+  test("an undefined provider after the shell fails, rather than making the secret local", () => {
+    expect(
+      errorsOf(
+        `${HEAD}\n[profiles.default]\nPORT = { description = "port", providers = ["env", "dotenv", "acmee"] }\n`,
+      ),
+    ).toEqual([
+      `${MAP_FILE}: [profiles.default] PORT: provider "acmee" isn't under [providers] in secretspec.toml, so CI and the console can't find its vault; define it there`,
+    ]);
+  });
+
   test("a secret read from the shell first, then from the keyring, is local", () => {
     const result = read(
       `${HEAD}\n[profiles.default]\nPORT = { description = "port", providers = ["env", "keyring://"] }\n`,

@@ -1,7 +1,13 @@
 import { describe } from "vite-plus/test";
 import { Secret } from "@keypin/core";
-import { issuerContract } from "@keypin/core/testing";
-import { GoogleIssuer, ServiceAccountKeyIssuer } from "../../src/google/index";
+import { destinationContract, issuerContract } from "@keypin/core/testing";
+import {
+  CREDENTIALS_VARIABLE,
+  GoogleIssuer,
+  googleCredentials,
+  SecretManagerDestination,
+  ServiceAccountKeyIssuer,
+} from "../../src/google/index";
 import {
   type FakeGoogle,
   fakePrivateKey,
@@ -11,6 +17,9 @@ import {
   iamKeyFile,
   memoryIamWorld,
   memoryWorld,
+  type FakeSecretManager,
+  fakeGcloud,
+  secretManagerFetch,
   serviceAccountJson,
   serviceAccountKeyId,
 } from "../../src/google/testing";
@@ -79,6 +88,43 @@ describe("the service account key issuer contract", () => {
       effects,
       failCreate: () => {
         fake.failCreate = 500;
+      },
+    };
+  });
+});
+
+describe("the destination contract", () => {
+  destinationContract(() => {
+    const fake: FakeSecretManager = {
+      serviceAccount: EMAIL,
+      privateKey: PRIVATE_KEY,
+      projects: { "acme-prod": { number: "481537286014", secrets: { "stripe-key": ["old"] } } },
+    };
+    const google = secretManagerFetch(fake);
+    const json = serviceAccountJson(EMAIL, PRIVATE_KEY);
+    const destination = new SecretManagerDestination({
+      project: "acme-prod",
+      secret: "stripe-key",
+      login: () =>
+        googleCredentials({
+          env: { [CREDENTIALS_VARIABLE]: json },
+          fetch: google.fetch,
+          now: () => new Date(),
+          run: fakeGcloud({ login: "missing", token: "", email: null, account: null }),
+        }),
+      fetch: google.fetch,
+    });
+    return {
+      destination,
+      name: "STRIPE_KEY",
+      effects: google.effects,
+      received: () =>
+        google.effects.length ? google.latest("acme-prod", "stripe-key") : undefined,
+      refuse: () => {
+        fake.canAdd = false;
+      },
+      breakWrites: () => {
+        fake.failWrites = true;
       },
     };
   });

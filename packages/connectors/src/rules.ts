@@ -8,7 +8,11 @@ import { elevenlabsIssuerRules } from "./elevenlabs/rules";
 import { flyAppRules } from "./fly/rules";
 import { githubActionsRules } from "./github/rules";
 import { gitlabGroupRules, gitlabProjectRules } from "./gitlab/rules";
-import { googleIssuerRules, googleServiceAccountIssuerRules } from "./google/rules";
+import {
+  googleIssuerRules,
+  googleSecretManagerRules,
+  googleServiceAccountIssuerRules,
+} from "./google/rules";
 import { infisicalVaultRules } from "./infisical/rules";
 import { atlasIssuerRules } from "./mongodb-atlas/rules";
 import { netlifyProjectRules } from "./netlify/rules";
@@ -63,6 +67,7 @@ export const destinations = [
   flyAppRules,
   gitlabProjectRules,
   gitlabGroupRules,
+  googleSecretManagerRules,
 ];
 
 export const vaults = [
@@ -105,6 +110,7 @@ export {
   gitlabGroupRules,
   gitlabProjectRules,
   googleIssuerRules,
+  googleSecretManagerRules,
   googleServiceAccountIssuerRules,
   infisicalVaultRules,
   neonIssuerRules,
@@ -144,6 +150,7 @@ export type { ConvexTarget } from "./convex/rules";
 export type { FlyTarget } from "./fly/rules";
 export type { GitHubTarget } from "./github/rules";
 export type { GitLabGroupTarget, GitLabProjectTarget } from "./gitlab/rules";
+export type { SecretManagerTarget } from "./google/rules";
 export type { NetlifyTarget } from "./netlify/rules";
 export type { RailwayTarget } from "./railway/rules";
 export type { SupabaseFunctionsTarget } from "./supabase/rules";

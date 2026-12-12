@@ -52,6 +52,10 @@ export interface Scenario {
   cloudflareTokens?: { tokens: FakeToken[]; loseCreated?: boolean };
   google?: { keys: FakeGoogleKey[]; pendingPolls?: number };
   googleIam?: { accounts: FakeIamAccount[]; policy?: string; loseCreated?: boolean };
+  secretManager?: {
+    signIn: "key file" | "gcloud" | "gcloud not logged in" | "no gcloud";
+    readOnly?: true;
+  };
   openrouter?: { keys: FakeOpenRouterKey[] };
   elevenlabs?: { keys: FakeElevenLabsKey[] };
   aws?: { keys: FakeAwsKey[]; unready?: number; loseCreated?: boolean };
@@ -127,6 +131,15 @@ const CONVEX_MAP = MAP.replace(
 const FLY_MAP = MAP.replace(
   '{ to = "github-actions", repo = "acme/billing" }',
   '{ to = "fly-app", app = "billing-api" }',
+);
+
+export const GCLOUD_TOKEN = "ya29.verify-gcloud-token-5b1e9c";
+export const GCLOUD_ACCOUNT = "deployer@acme-prod.iam.gserviceaccount.com";
+export const SECRET_MANAGER_PUBLISHER = "publisher@acme-prod.iam.gserviceaccount.com";
+
+const SECRET_MANAGER_MAP = MAP.replace(
+  '{ to = "github-actions", repo = "acme/billing" }',
+  '{ to = "google-secret-manager", project = "acme-prod", secret = "stripe-key" }',
 );
 
 const GITLAB_MAP = MAP.replace(
@@ -1642,6 +1655,37 @@ jobs:
         },
       },
     },
+  },
+  "secret-manager": {
+    ...ready,
+    about:
+      "ready, but STRIPE_KEY publishes to a Google Cloud Secret Manager secret, signed in with a key file",
+    files: { "secretspec.toml": SECRET_MANAGER_MAP },
+    secretManager: { signIn: "key file" },
+  },
+  "secret-manager-read-only": {
+    ...ready,
+    about: "secret-manager, but the publisher can read the secret and can't add versions to it",
+    files: { "secretspec.toml": SECRET_MANAGER_MAP },
+    secretManager: { signIn: "key file", readOnly: true },
+  },
+  "secret-manager-gcloud": {
+    ...ready,
+    about: "secret-manager, but KEYPIN_GOOGLE_CREDENTIALS isn't set and gcloud is signed in",
+    files: { "secretspec.toml": SECRET_MANAGER_MAP },
+    secretManager: { signIn: "gcloud" },
+  },
+  "secret-manager-gcloud-signed-out": {
+    ...ready,
+    about: "secret-manager-gcloud, but gcloud has no active account",
+    files: { "secretspec.toml": SECRET_MANAGER_MAP },
+    secretManager: { signIn: "gcloud not logged in" },
+  },
+  "secret-manager-no-gcloud": {
+    ...ready,
+    about: "secret-manager-gcloud, but gcloud isn't installed",
+    files: { "secretspec.toml": SECRET_MANAGER_MAP },
+    secretManager: { signIn: "no gcloud" },
   },
   gitlab: {
     ...ready,

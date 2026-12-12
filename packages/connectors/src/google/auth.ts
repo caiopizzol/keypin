@@ -18,6 +18,15 @@ export interface Refusal {
   fix: string;
 }
 
+export const CREDENTIALS_VARIABLE = "KEYPIN_GOOGLE_CREDENTIALS";
+
+export type Token = { token: string; until: number; who: string };
+
+export interface GoogleLogin {
+  who: string | null;
+  token(): Promise<Token | Refusal>;
+}
+
 export const OTHER_LOGINS: Record<string, string> = {
   authorized_user: "a gcloud user login (authorized_user)",
   external_account: "a workload identity federation config (external_account)",
@@ -30,27 +39,31 @@ export function adminFix(role: string): string {
   return `put a JSON key of a service account with the ${role} role in the admin item; create one at ${SERVICE_ACCOUNTS}`;
 }
 
-export function serviceAccount(admin: Secret, fix: string): ServiceAccount | Refusal {
+export function serviceAccount(
+  admin: Secret,
+  fix: string,
+  holder = "the admin item",
+): ServiceAccount | Refusal {
   const json = parseObject(admin.reveal());
   const type = json.type;
   const other = typeof type === "string" ? OTHER_LOGINS[type] : undefined;
   if (other)
     return {
-      facts: `the admin item holds ${other}`,
+      facts: `${holder} holds ${other}`,
       reason: `keypin signs in to Google only with a service account key, so it runs without gcloud`,
       fix,
     };
   if (type !== "service_account")
     return {
-      facts: "the admin item holds no service account key",
-      reason: `keypin signs in to Google with a service account's JSON key, and the admin item holds another value`,
+      facts: `${holder} holds no service account key`,
+      reason: `keypin signs in to Google with a service account's JSON key, and ${holder} holds another value`,
       fix,
     };
   const email = json.client_email;
   const pem = json.private_key;
   if (typeof email !== "string" || !email || typeof pem !== "string" || !pem)
     return {
-      facts: "the admin item holds a service account key without client_email or private_key",
+      facts: `${holder} holds a service account key without client_email or private_key`,
       reason: "keypin needs both to sign in to Google",
       fix,
     };
@@ -59,9 +72,9 @@ export function serviceAccount(admin: Secret, fix: string): ServiceAccount | Ref
     key = createPrivateKey(pem);
   } catch {
     return {
-      facts: `the admin item holds a key of service account ${email}`,
+      facts: `${holder} holds a key of service account ${email}`,
       reason: "its private_key isn't a private key keypin can read",
-      fix: `copy the whole JSON key file into the admin item, or create a new key for ${email} at ${SERVICE_ACCOUNTS}`,
+      fix: `copy the whole JSON key file into ${holder}, or create a new key for ${email} at ${SERVICE_ACCOUNTS}`,
     };
   }
   const keyId = typeof json.private_key_id === "string" ? json.private_key_id : null;

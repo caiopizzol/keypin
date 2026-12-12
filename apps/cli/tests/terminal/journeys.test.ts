@@ -3,7 +3,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
 import { type Drive, drive } from "./drive";
-import { BITWARDEN_PROD, FAKE_TOKEN, INFISICAL_PROJECT, ready, valuesOf } from "./scenarios";
+import {
+  BITWARDEN_PROD,
+  FAKE_TOKEN,
+  GCLOUD_ACCOUNT,
+  GCLOUD_TOKEN,
+  INFISICAL_PROJECT,
+  ready,
+  SECRET_MANAGER_PUBLISHER,
+  valuesOf,
+} from "./scenarios";
 
 const SLOW = 30_000;
 const FINISHED = /^[✓✗] /;
@@ -303,6 +312,69 @@ describe("keypin in a real terminal", () => {
       expect(result.exit).toBe(1);
       expect(result.screen).toContain("1 Sign in to GitLab");
       expect(result.screen).toContain("glab auth login");
+      expect(result.effects).toEqual([]);
+      clean(result);
+    },
+    SLOW,
+  );
+
+  test.each([
+    ["secret-manager", SECRET_MANAGER_PUBLISHER],
+    ["secret-manager-gcloud", GCLOUD_ACCOUNT],
+  ])(
+    "publish to Secret Manager with %s signs in as %s and says Cloud Run needs a new revision",
+    async (scenario, account) => {
+      const result = await drive({ scenario, args: ["publish", "STRIPE_KEY"], answers: ["y"] });
+      expect(result.exit).toBe(0);
+      expect(result.screen).toContain(`acme-prod/stripe-key  as ${account}, account acme-prod`);
+      expect(result.screen).toContain(
+        "  + Google Cloud  acme-prod/stripe-key  first write  needs approval",
+      );
+      expect(result.screen).toContain(
+        "    Cloud Run reads it when an instance starts; deploy a new revision, and name the new version if the service pins one",
+      );
+      expect(result.effects).toEqual(["google add version acme-prod/stripe-key"]);
+      expect(result.raw).not.toContain(GCLOUD_TOKEN);
+      expect(result.raw).not.toContain("PRIVATE KEY");
+      clean(result);
+    },
+    SLOW,
+  );
+
+  test.each([
+    ["secret-manager-gcloud-signed-out", "1 Sign in to Google Cloud", "    gcloud auth login"],
+    [
+      "secret-manager-no-gcloud",
+      "1 Install gcloud and sign in to Google Cloud",
+      "  Install the Google Cloud CLI, then run:",
+    ],
+  ])(
+    "check with %s says how to sign in to Google Cloud",
+    async (scenario, title, line) => {
+      const result = await drive({ scenario, args: ["check"] });
+      expect(result.exit).toBe(1);
+      expect(result.screen).toContain(title);
+      expect(result.screen).toContain(line);
+      expect(result.screen).toContain(
+        "  Or set KEYPIN_GOOGLE_CREDENTIALS to the path of a service account's JSON key file.",
+      );
+      expect(result.effects).toEqual([]);
+      clean(result);
+    },
+    SLOW,
+  );
+
+  test(
+    "check with a Secret Manager publisher that can only read the secret names the role to grant",
+    async () => {
+      const result = await drive({ scenario: "secret-manager-read-only", args: ["check"] });
+      expect(result.exit).toBe(1);
+      expect(result.screen).toContain(
+        `  ${SECRET_MANAGER_PUBLISHER} can't add versions to the secret stripe-key in project acme-prod.`,
+      );
+      expect(result.screen).toContain(
+        "Secret Manager Secret Version Adder role (roles/secretmanager.secretVersionAdder) on the secret",
+      );
       expect(result.effects).toEqual([]);
       clean(result);
     },

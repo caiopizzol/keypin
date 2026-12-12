@@ -26,6 +26,7 @@ const ACCOUNT_TOKENS = "https://dash.cloudflare.com/?to=/:account/api-tokens";
 const CREATE_DOCS = "https://developers.cloudflare.com/fundamentals/api/how-to/create-via-api/";
 const ACCOUNT_ID = /^[0-9a-f]{32}$/;
 const BROAD = /\badmin\b|API Tokens (?:Write|Edit)/i;
+const USER_VERIFY = "/user/tokens/verify";
 
 export interface CloudflareIssuerOptions {
   admin: () => Promise<Secret>;
@@ -86,9 +87,8 @@ export class CloudflareIssuer implements Issuer {
       };
 
     const verified = await this.#request("GET", "/verify", undefined, current);
-    const id = objectField(verified.body, "result").id;
-    if (verified.status !== 200 || typeof id !== "string")
-      return { ok: false, facts, ...this.#unverified(verified) };
+    const id = idOf(verified);
+    if (id === null) return { ok: false, facts, ...this.#unverified(verified) };
     if (currentId !== null && currentId !== id)
       return {
         ok: false,
@@ -152,9 +152,9 @@ export class CloudflareIssuer implements Issuer {
   }
 
   async checkAdmin(): Promise<Expiry | null> {
-    const verified = await this.#request("GET", "/verify");
+    const verified = await this.#verifyAdmin();
     const result = objectField(verified.body, "result");
-    if (verified.status !== 200 || typeof result.id !== "string")
+    if (idOf(verified) === null)
       throw new Error(
         `Cloudflare doesn't accept the admin token (${returned("GET", `${this.#base()}/verify`, verified)}): ${this.#adminFix()}`,
       );
@@ -220,15 +220,19 @@ export class CloudflareIssuer implements Issuer {
       throw new Error("refusing to delete a Cloudflare token: checkAccount hasn't passed");
     if (!(await this.has(id))) return "already gone";
     const verified = await this.#request("GET", "/verify", undefined, current);
-    const held = objectField(verified.body, "result").id;
-    if (verified.status !== 200 || typeof held !== "string")
+    const held = idOf(verified);
+    if (held === null)
       throw new RevokeRefused(
         "Cloudflare doesn't accept the vault's token, so keypin can't tell which token it is",
       );
     if (held === id) throw new RevokeRefused("it's the token the vault holds");
-    const admin = await this.#request("GET", "/verify");
-    if (admin.status === 200 && objectField(admin.body, "result").id === id)
-      throw new RevokeRefused("it's the admin token keypin signs in with");
+    const admin = await this.#verifyAdmin();
+    const adminId = idOf(admin);
+    if (adminId === null)
+      throw new Error(
+        `keypin can't tell whether token ${this.label(id)} is the admin token: ${returned("GET", `${this.#base()}/verify`, admin)}`,
+      );
+    if (adminId === id) throw new RevokeRefused("it's the admin token keypin signs in with");
     const deleted = await this.#request("DELETE", `/${encodeURIComponent(id)}`);
     if (deleted.status === 404) return "already gone";
     if (deleted.status === 401 || deleted.status === 403)
@@ -328,6 +332,13 @@ export class CloudflareIssuer implements Issuer {
     return this.#account === null ? "/user/tokens" : `/accounts/${this.#account}/tokens`;
   }
 
+  async #verifyAdmin(): Promise<Reply> {
+    const reply = await this.#request("GET", "/verify");
+    if (this.#account === null || idOf(reply) !== null) return reply;
+    const user = await call(this.#fetch, (await this.#adminKey()).reveal(), "GET", USER_VERIFY);
+    return idOf(user) === null ? reply : user;
+  }
+
   #adminKey(): Promise<Secret> {
     this.#key ??= this.#admin();
     return this.#key;
@@ -337,4 +348,9 @@ export class CloudflareIssuer implements Issuer {
     const key = as ?? (await this.#adminKey());
     return call(this.#fetch, key.reveal(), method, `${this.#base()}${rest}`, body);
   }
+}
+
+function idOf(reply: Reply): string | null {
+  const id = objectField(reply.body, "result").id;
+  return reply.status === 200 && typeof id === "string" && id.trim() ? id : null;
 }

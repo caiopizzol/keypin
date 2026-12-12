@@ -39,9 +39,19 @@ export function findGaps(
     if (hit) ignored.add(name.toUpperCase());
     return hit;
   };
+  const readsLocally = (
+    name: string,
+    profile: Environment | null,
+    matches = (key: string) => key === name,
+  ) =>
+    keys?.local.some(
+      (each) => matches(each.name) && (profile === null || each.profile === profile),
+    );
   const need = (name: string, place: Place, usedBy: string) => {
     if (!isVariableName(name)) return;
     if (ignoring(name)) return;
+    if (readsLocally(name, proposedIn(place, environment), (key) => place.matches(key, name)))
+      return;
     const found = needs.find((n) => n.need.name === name && n.place.id === place.id);
     if (found) {
       if (!found.need.usedBy.includes(usedBy)) found.need.usedBy.push(usedBy);
@@ -185,10 +195,6 @@ export function findGaps(
     const other = caveat === null ? "" : `; these commands ${caveat}`;
     const names = file.names.filter(isVariableName);
     const key = (name: string) => keys?.keys.find((k) => k.name === name);
-    const readsLocally = (name: string, profile: Environment | null) =>
-      keys?.local.some(
-        (each) => each.name === name && (profile === null || each.profile === profile),
-      );
     const unmapped = names.filter(
       (name) => !ignoring(name) && !key(name) && !readsLocally(name, null),
     );

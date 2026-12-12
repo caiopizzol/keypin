@@ -460,6 +460,31 @@ describe("keypin check on a whole project", () => {
     expect(report.notes).not.toContainEqual(expect.stringContaining("DATABASE_URL"));
   });
 
+  test("a workflow secret that production reads from the shell gets no TOML to publish it", async () => {
+    const workflow = `${ROOT}/.github/workflows/deploy.yml`;
+    const run = setup({
+      files: {
+        [MAP]: PUBLISHED.replace(
+          `vault = "onepassword://my.1password.com@Private"`,
+          `$&\nshell = "env://"`,
+        ).replace(
+          "[profiles.prod.STRIPE_API_KEY]",
+          `[profiles.prod.DATABASE_URL]\ndescription = "DATABASE_URL"\nproviders = ["shell"]\n\n$&`,
+        ),
+        [workflow]: (PROJECT[workflow] ?? "").replace(
+          "TOKEN:",
+          "DATABASE_URL: ${{ secrets.DATABASE_URL }}\n          TOKEN:",
+        ),
+      },
+      github: { ok: true, secrets: [{ name: "STRIPE_API_KEY", updatedAt: null }] },
+      worker: { ok: true, secrets: [{ name: "RESEND_API_KEY", updatedAt: null }] },
+    });
+    expect(await cli(["check", "--json"], run.deps)).toBe(0);
+    const report = json(run.stdout.text);
+    expect(report.problems).toEqual([]);
+    expect(report.production).not.toContainEqual(expect.objectContaining({ name: "DATABASE_URL" }));
+  });
+
   test("the TOML to add, pasted unfilled, fails with one line per <...> until replaced", async () => {
     const first = setup({ files: { [MAP]: TEMPLATE, [`${ROOT}/.env`]: null } });
     await cli(["check"], first.deps);

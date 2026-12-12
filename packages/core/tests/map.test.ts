@@ -196,16 +196,37 @@ DATABASE_URL = { description = "url" }
   });
 
   test.each(["env://", "env", "dotenv://.env.local", "dotenv:.env", "dotenv"])(
-    "a secret whose first provider is %s is local",
+    "a secret read only from %s is local",
     (provider) => {
       const result = read(
-        `${HEAD}\n[profiles.default]\nPORT = { description = "port", providers = ["${provider}", "acme"] }\n`,
+        `${HEAD}\n[profiles.default]\nPORT = { description = "port", providers = ["${provider}"] }\n`,
       );
       assert(result.ok, JSON.stringify(result));
       expect(result.map.keys).toEqual([]);
       expect(result.map.local).toEqual([{ profile: "default", name: "PORT" }]);
     },
   );
+
+  test.each(["env://", "env", "dotenv://.env.local", "dotenv:.env", "dotenv"])(
+    "a secret read from %s first falls back to the vault after it, so keypin reads that vault",
+    (provider) => {
+      const text = `${HEAD.replace("[defaults]", `shell = "env://"\n\n[defaults]`)}\n[profiles.default]\nPORT = { description = "port", providers = ["${provider}", "shell", "acme"] }\n`;
+      const result = read(text);
+      assert(result.ok, JSON.stringify(result));
+      expect(result.map.local).toEqual([]);
+      expect(refOf(text, "PORT", "default")).toEqual(
+        item("secretspec/web/default/PORT", { field: "value", fallback: "password" }),
+      );
+    },
+  );
+
+  test("a secret read from the shell first, then from the keyring, is local", () => {
+    const result = read(
+      `${HEAD}\n[profiles.default]\nPORT = { description = "port", providers = ["env", "keyring://"] }\n`,
+    );
+    assert(result.ok, JSON.stringify(result));
+    expect(result.map.local).toEqual([{ profile: "default", name: "PORT" }]);
+  });
 
   test("a profile inherits a local secret's providers, and its own providers make it a vault secret", () => {
     const result = read(`${HEAD}

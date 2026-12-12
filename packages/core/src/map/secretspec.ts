@@ -155,15 +155,20 @@ function locate(
   vaults: readonly VaultRules[],
   fail: (message: string) => void,
 ): KeyRef | "local" | undefined {
-  const [first] = providers ?? [];
-  if (first === undefined) {
+  const chain = providers ?? [];
+  const [head] = chain;
+  if (head === undefined) {
     fail(
       `names no provider in ${SECRETSPEC_FILE}, so CI and the console can't find its vault; add providers = ["..."] to it, or set [defaults] providers`,
     );
     return undefined;
   }
-  if (isLocal(table(data.providers), first)) return "local";
-  const named = provider(table(data.providers), first);
+  const aliases = table(data.providers);
+  const first = isLocal(aliases, head)
+    ? chain.find((each) => readsVault(aliases, each, vaults))
+    : head;
+  if (first === undefined) return "local";
+  const named = provider(aliases, first);
   if (named === null) {
     fail(
       `provider "${first}" isn't under [providers] in ${SECRETSPEC_FILE}, so CI and the console can't find its vault; define it there`,
@@ -217,6 +222,12 @@ function locate(
 
 export function isLocal(providers: Table, entry: string): boolean {
   return LOCAL.test(provider(providers, entry)?.uri ?? entry);
+}
+
+function readsVault(providers: Table, entry: string, vaults: readonly VaultRules[]): boolean {
+  const uri = provider(providers, entry)?.uri;
+  const scheme = uri === undefined ? undefined : SCHEME.exec(uri)?.[1]?.toLowerCase();
+  return scheme !== undefined && vaults.some((each) => each.secretspec?.provider === scheme);
 }
 
 function provider(providers: Table, entry: string): { uri: string; template: boolean } | null {

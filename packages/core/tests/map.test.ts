@@ -207,6 +207,26 @@ DATABASE_URL = { description = "url" }
     },
   );
 
+  test("a profile inherits a local secret's providers, and its own providers make it a vault secret", () => {
+    const result = read(`${HEAD}
+[profiles.default]
+A = { description = "a", providers = ["env"] }
+B = { description = "b", providers = ["env"] }
+
+[profiles.production]
+B = { providers = ["acme"] }
+`);
+    assert(result.ok, JSON.stringify(result));
+    expect(result.map.keys.map((key) => [key.name, Object.keys(key.environments)])).toEqual([
+      ["B", ["production"]],
+    ]);
+    expect(result.map.local).toEqual([
+      { profile: "default", name: "A" },
+      { profile: "default", name: "B" },
+      { profile: "production", name: "A" },
+    ]);
+  });
+
   test("a default value doesn't make a vault secret local", () => {
     const result = read(
       `${HEAD}\n[profiles.default]\nDATABASE_URL = { description = "url", default = "postgres://localhost/app" }\n`,

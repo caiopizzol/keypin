@@ -460,6 +460,33 @@ describe("keypin check on a whole project", () => {
     expect(report.notes).not.toContainEqual(expect.stringContaining("DATABASE_URL"));
   });
 
+  test("a .env key that only production reads from the shell is declared, but not in the .env file's profile", async () => {
+    const map = PUBLISHED.replace(
+      `vault = "onepassword://my.1password.com@Private"`,
+      `$&\nshell = "env://"`,
+    )
+      .replace(/^DATABASE_URL = .*\n/m, "")
+      .replace(`[tool.keypin.dev.DATABASE_URL]\nrotate_every = "90d"\n`, "")
+      .replace(
+        "[profiles.prod.STRIPE_API_KEY]",
+        `[profiles.prod.DATABASE_URL]\ndescription = "DATABASE_URL"\nproviders = ["shell"]\n\n$&`,
+      );
+    const run = setup({
+      files: {
+        [MAP]: map,
+        [`${ROOT}/.env`]: `DATABASE_URL=${SENTINEL}\n`,
+        [`${ROOT}/.env.example`]: null,
+      },
+      github: { ok: true, secrets: [{ name: "STRIPE_API_KEY", updatedAt: null }] },
+      worker: { ok: true, secrets: [{ name: "RESEND_API_KEY", updatedAt: null }] },
+    });
+    expect(await cli(["check", "--json"], run.deps)).toBe(1);
+    const report = json(run.stdout.text);
+    expect(report.local).toEqual([
+      { file: ".env", tracked: false, unmapped: [], elsewhere: ["DATABASE_URL"] },
+    ]);
+  });
+
   test.each([
     [["STRIPE_API_KEY", "DATABASE_URL"], []],
     [

@@ -458,6 +458,18 @@ describe("the kind", () => {
     expect([...none.gcloud.calls, ...keyed.gcloud.calls]).toEqual([]);
   });
 
+  test("publishers in one run share the gcloud sign-in", async () => {
+    const run = host("hangs");
+    for (const secret of ["stripe-key", "resend-key"]) {
+      const made = await googleSecretManager.publisher?.(run, "/p");
+      const fields = { signInEnv: {}, signInVariables: [], ...made?.fields };
+      expect(
+        (await googleSecretManager.connect({ ...target, secret }, fields).checkAccount()).ok,
+      ).toBe(false);
+    }
+    expect(run.gcloud.calls).toEqual(["auth print-access-token"]);
+  });
+
   test("plans name the login keypin publishes with", () => {
     const publisher = (env: Record<string, string>) => ({ signInEnv: env, signInVariables: [] });
     expect(googleSecretManager.login(target, publisher({}))).toBe("the gcloud login");

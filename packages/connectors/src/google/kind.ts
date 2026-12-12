@@ -62,6 +62,16 @@ function login(env: Env, run: RunGcloud): GoogleLogin | Refusal {
 const runner = (host: GoogleHost) =>
   host.gcloud ?? gcloudRunner(host.env, signInVariables([...host.vaults, ...host.destinations]));
 
+const logins = new WeakMap<GoogleHost, GoogleLogin | Refusal>();
+
+function shared(host: GoogleHost): GoogleLogin | Refusal {
+  const known = logins.get(host);
+  if (known) return known;
+  const made = login(host.env, runner(host));
+  logins.set(host, made);
+  return made;
+}
+
 const OR_KEY = `Or set ${CREDENTIALS_VARIABLE} to the path of a service account's JSON key file.`;
 
 async function prerequisites(host: GoogleHost): Promise<Prerequisite[]> {
@@ -110,7 +120,7 @@ export const googleSecretManager: DestinationKind<
       : `the service account key in ${CREDENTIALS_VARIABLE}`,
   signInVariables: [CREDENTIALS_VARIABLE],
   writeNote: NEW_REVISION,
-  publisher: async (host) => ({ fields: { googleLogin: login(host.env, runner(host)) } }),
+  publisher: async (host) => ({ fields: { googleLogin: shared(host) } }),
   prerequisites: async ({ targets }, host) => (targets.length ? prerequisites(host) : []),
   connect: ({ project, secret }, { googleLogin, signInEnv, signInVariables: signIn }) =>
     new SecretManagerDestination({

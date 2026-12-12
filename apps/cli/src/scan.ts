@@ -115,6 +115,7 @@ export async function scanProject(
           return globs.length > 0;
         },
     read: readFound,
+    readQuietly: (path) => readSource(deps, root, path, []),
     list: (folder) => listing(deps, folder),
     unknown: (what, reason) => unknowns.push({ what, reason }),
   });
@@ -168,6 +169,7 @@ export async function jobReaders(deps: Deps, root: string, profile: string): Pro
     ignores: () => false,
     owns: null,
     read: (path) => readSource(deps, root, path, []),
+    readQuietly: (path) => readSource(deps, root, path, []),
     list: (folder) => listing(deps, folder),
     unknown: () => undefined,
   };

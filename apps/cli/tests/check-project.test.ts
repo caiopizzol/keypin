@@ -2558,6 +2558,40 @@ required = ["WEB_KEY"]
     expect(json(run.stdout.text).notes).toContain("secretspec.toml ignores 1 key");
   });
 
+  describe("the note on secrets no workflow names", () => {
+    const PASSES_ON = `
+on: workflow_dispatch
+jobs:
+  deploy:
+    uses: ./.github/workflows/worker.yml
+    secrets: inherit
+`;
+    const noted = async (outside: string) => {
+      const run = monorepo(`scan_files = [".github/workflows/billing-*.yml"]`);
+      run.disk.contents.set(`${TOP}/.github/workflows/billing-deploy.yml`, PASSES_ON);
+      run.disk.contents.set(`${TOP}/.github/workflows/web-deploy.yml`, outside);
+      run.deps.githubSecrets = async () => ({
+        ok: true,
+        secrets: ["WEB_TOKEN", "OLD_TOKEN"].map((name) => ({ name, updatedAt: null })),
+      });
+      await cli(["check", "--json"], run.deps);
+      const data = json(run.stdout.text);
+      return { notes: JSON.stringify(data.notes), unknown: JSON.stringify(data.unknown) };
+    };
+
+    test("leaves out a secret only a workflow outside scan_files names", async () => {
+      const { notes } = await noted(WORKFLOW("WEB_TOKEN"));
+      expect(notes).toContain("acme/billing has OLD_TOKEN, which no workflow names");
+      expect(notes).not.toContain("WEB_TOKEN");
+    });
+
+    test("isn't given when a workflow outside scan_files isn't valid YAML", async () => {
+      const { notes, unknown } = await noted("jobs: [");
+      expect(notes).not.toContain("no workflow names");
+      expect(unknown).not.toContain("web-deploy.yml");
+    });
+  });
+
   test("a glob that matches no file is a problem", async () => {
     const run = monorepo(`scan_files = ["billing/wrangler.toml", ".github/workflows/billing.yml"]`);
     expect(await cli(["check", "--json"], run.deps)).toBe(1);

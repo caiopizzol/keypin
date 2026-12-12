@@ -17,8 +17,8 @@ export const workflowDiscovery: Discovery<WorkflowHost> = {
   files: { key: "workflows", noun: "workflow" },
   async scan(project, host) {
     const top = (await host.git(project.root, ["rev-parse", "--show-toplevel"]))?.trim() || null;
-    const workflows = await readWorkflows(project, top);
-    return { finish: () => lookUp(project, host, top, workflows) };
+    const { workflows, named } = await readWorkflows(project, top);
+    return { finish: () => lookUp(project, host, top, workflows, named) };
   },
   async readers(project, host, profile) {
     const top = (await host.git(project.root, ["rev-parse", "--show-toplevel"]))?.trim() || null;
@@ -31,7 +31,7 @@ export const workflowDiscovery: Discovery<WorkflowHost> = {
       (origin ??= top
         ? githubOrigin(host, project.root).then((o) => (o && "repo" in o ? o.repo : null))
         : Promise.resolve(null));
-    for (const workflow of await readWorkflows(project, top)) {
+    for (const workflow of (await readWorkflows(project, top)).workflows) {
       const folders: (string | null)[] = [];
       for (const run of workflow.refs.runs) {
         if (run.profile !== profile) continue;
@@ -90,7 +90,10 @@ async function runsIn(project: ProjectReader, root: string, folder: string): Pro
 
 const WORKFLOWS = ".github/workflows";
 
-async function readWorkflows(project: ProjectReader, top: string | null): Promise<Workflow[]> {
+async function readWorkflows(
+  project: ProjectReader,
+  top: string | null,
+): Promise<{ workflows: Workflow[]; named: Set<string> | null }> {
   const dir = join(top ?? project.root, WORKFLOWS);
   const listed = await project.list(dir);
   if (!listed.ok) {
@@ -99,20 +102,24 @@ async function readWorkflows(project: ProjectReader, top: string | null): Promis
         "the secrets the workflows use",
         `${WORKFLOWS} couldn't be read: ${listed.reason}`,
       );
-    return [];
+    return { workflows: [], named: listed.missing ? new Set() : null };
   }
   const workflows: Workflow[] = [];
+  let named: Set<string> | null = new Set();
   for (const entry of listed.entries.toSorted((a, b) => a.name.localeCompare(b.name))) {
     if (entry.kind !== "file" || !/\.ya?ml$/.test(entry.name)) continue;
     const file = relative(project.root, join(dir, entry.name));
-    if (project.owns && !project.owns(file)) continue;
+    const owned = !project.owns || project.owns(file);
     const path = `${WORKFLOWS}/${entry.name}`;
-    const text = await project.read(file);
+    const text = owned ? await project.read(file) : await project.readQuietly(file);
     const refs = text === null ? null : workflowRefs(text);
+    if (refs) for (const name of refs.secrets) named?.add(name);
+    else named = null;
+    if (!owned) continue;
     if (refs) workflows.push({ file, path, refs });
     else if (text !== null) project.unknown(`the secrets ${path} uses`, "it isn't valid YAML");
   }
-  return workflows;
+  return { workflows, named };
 }
 
 async function lookUp(
@@ -120,6 +127,7 @@ async function lookUp(
   host: WorkflowHost,
   top: string | null,
   workflows: Workflow[],
+  named: ReadonlySet<string> | null,
 ): Promise<Discovered> {
   for (const workflow of workflows)
     if (workflow.refs.hidesUses)
@@ -188,7 +196,7 @@ async function lookUp(
     keypinPins: workflows.flatMap((w) =>
       w.refs.keypin.map((version) => ({ file: w.path, version })),
     ),
-    needs: (view) => needsOf(github, workflows, view),
+    needs: (view) => needsOf(github, workflows, view, named),
   };
 }
 

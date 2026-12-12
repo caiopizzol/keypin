@@ -227,8 +227,12 @@ export class CloudflareIssuer implements Issuer {
       );
     if (held === id) throw new RevokeRefused("it's the token the vault holds");
     const admin = await this.#request("GET", "/verify");
-    if (admin.status === 200 && objectField(admin.body, "result").id === id)
-      throw new RevokeRefused("it's the admin token keypin signs in with");
+    const adminId = objectField(admin.body, "result").id;
+    if (admin.status !== 200 || typeof adminId !== "string")
+      throw new Error(
+        `keypin can't tell whether token ${this.label(id)} is the admin token: ${returned("GET", `${this.#base()}/verify`, admin)}`,
+      );
+    if (adminId === id) throw new RevokeRefused("it's the admin token keypin signs in with");
     const deleted = await this.#request("DELETE", `/${encodeURIComponent(id)}`);
     if (deleted.status === 404) return "already gone";
     if (deleted.status === 401 || deleted.status === 403)

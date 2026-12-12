@@ -496,6 +496,21 @@ describe("keypin check on a whole project", () => {
     },
   );
 
+  test("a map whose only secret is read from the shell declares a key, so check passes", async () => {
+    const run = setup({
+      files: {
+        [MAP]: `[project]\nname = "billing"\nrevision = "1.0"\n\n[profiles.dev]\nPORT = { description = "port", providers = ["env"], default = "8080" }\n\n[profiles.prod]\n`,
+        [`${ROOT}/.env`]: null,
+        [`${ROOT}/.env.example`]: null,
+        [`${ROOT}/wrangler.toml`]: null,
+        [`${ROOT}/.github/workflows/deploy.yml`]: null,
+      },
+    });
+    expect(await cli(["check", "--json"], run.deps)).toBe(0);
+    expect(json(run.stdout.text).problems).toEqual([]);
+    expect(run.vault).toEqual([]);
+  });
+
   test("a Worker secret that production reads from the shell is still missing from the Worker", async () => {
     const map = PUBLISHED.replace(
       `vault = "onepassword://my.1password.com@Private"`,

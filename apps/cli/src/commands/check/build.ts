@@ -153,6 +153,7 @@ export async function build(
   }
   const map = parsed.map;
   if (!map.keys.length) {
+    if (map.local.length) return done(gapsOf(map));
     const empty = `${found.file} declares no keys yet; declare them with secretspec add, and add the TOML below for production`;
     report.problems.push(empty);
     return done(gapsOf(map), empty);

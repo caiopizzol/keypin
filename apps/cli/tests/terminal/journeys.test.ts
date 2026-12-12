@@ -73,6 +73,19 @@ describe("keypin in a real terminal", () => {
   );
 
   test(
+    "check skips a key read from the shell, and doesn't ask to import it from .env",
+    async () => {
+      const result = await drive({ scenario: "local-env", args: ["check"] });
+      expect(result.exit).toBe(0);
+      expect(result.screen).toContain("Everything checks out.");
+      expect(result.screen).not.toContain("DATABASE_URL");
+      expect(result.effects).toEqual([]);
+      clean(result);
+    },
+    SLOW,
+  );
+
+  test(
     "publish to Supabase Edge Function secrets says functions read it with no redeploy",
     async () => {
       const result = await drive({

@@ -185,10 +185,16 @@ export function findGaps(
     const other = caveat === null ? "" : `; these commands ${caveat}`;
     const names = file.names.filter(isVariableName);
     const key = (name: string) => keys?.keys.find((k) => k.name === name);
-    const unmapped = names.filter((name) => !ignoring(name) && !key(name));
+    const readsLocally = (name: string, profile: Environment | null) =>
+      keys?.local.some(
+        (each) => each.name === name && (profile === null || each.profile === profile),
+      );
+    const unmapped = names.filter(
+      (name) => !ignoring(name) && !key(name) && !readsLocally(name, null),
+    );
     const elsewhere = names.filter((name) => {
       const found = key(name);
-      return found !== undefined && !found.environments[env];
+      return found !== undefined && !found.environments[env] && !readsLocally(name, env);
     });
     local.push({ file: file.path, tracked: file.tracked, unmapped, elsewhere });
     if (file.tracked)

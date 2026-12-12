@@ -43,7 +43,7 @@ export function readSecretspec(
   const fail = (where: string, message: string) => errors.push(`${file}: ${where}${message}`);
   const profiles = readProfiles(data, vaults, fail);
   if (!profiles) return { ok: false, errors };
-  const { environments, project } = profiles;
+  const { environments, project, local } = profiles;
   const context = { environments, kinds, issuers, vaults };
   const tool = isRecord(data.tool) ? data.tool.keypin : undefined;
   const { keys, ignore, scanFiles } = readTool(tool, profiles, context, fail);
@@ -52,7 +52,7 @@ export function readSecretspec(
   pairedKeys(keys, environments, { kinds, vaults }, fail);
   return errors.length
     ? { ok: false, errors }
-    : { ok: true, map: { file, project, environments, ignore, scanFiles, keys } };
+    : { ok: true, map: { file, project, environments, ignore, scanFiles, keys, local } };
 }
 
 function tomlProblem(error: unknown): string {

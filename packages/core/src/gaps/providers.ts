@@ -1,6 +1,7 @@
 import { parse as parseToml } from "smol-toml";
 import type { Environment } from "../contracts";
 import type { VaultKinds } from "../login";
+import { isLocal } from "../map/secretspec";
 import { isRecord } from "../record";
 
 const DEFAULT = "default";
@@ -44,15 +45,16 @@ export function providerLines(
       if (secret.composed !== undefined || secret.from !== undefined) continue;
       const [first] = chainOf(profile, secret);
       if (first === undefined) unpinned = true;
-      else used.push(first);
+      else if (!isLocal(named, first)) used.push(first);
     }
   }
   for (const profile of profiles) if (chainOf(profile, {})[0] === undefined) unpinned = true;
 
   const missing = [...new Set(used)].filter((alias) => !alias.includes("://") && !named[alias]);
-  const alias = defined[0] ?? missing[0] ?? creates.secretspec.provider;
+  const vault = defined.find((name) => !isLocal(named, name));
+  const alias = vault ?? missing[0] ?? creates.secretspec.provider;
   const entries = missing.map((name) => `${name} = ${JSON.stringify(uri)}`);
-  if (unpinned && !defined.length && !missing.length)
+  if (unpinned && vault === undefined && !missing.length)
     entries.push(`${alias} = ${JSON.stringify(uri)}`);
   const blocks: string[][] = [];
   const existing: string[] = [];

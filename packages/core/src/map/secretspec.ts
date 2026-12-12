@@ -3,13 +3,14 @@ import type { Environment, KeyRef } from "../contracts";
 import type { VaultRules } from "../login";
 import { isRecord } from "../record";
 import { TOOL_FIELDS } from "./key";
-import { isEnvironmentName, VARIABLE_NAME } from "./keys-map";
+import { isEnvironmentName, type LocalKey, VARIABLE_NAME } from "./keys-map";
 import { PLACEHOLDER, type Table } from "./table";
 
 export const SECRETSPEC_FILE = "secretspec.toml";
 
 const DEFAULT = "default";
 const SCHEME = /^([a-z][a-z0-9.-]*)(?:\+[a-z0-9.-]+)?:\/\//i;
+const LOCAL = /^(?:env|dotenv)(?::|$)/i;
 
 interface Declared {
   readonly profile: Environment;
@@ -22,6 +23,7 @@ export interface Profiles {
   readonly environments: readonly Environment[];
   readonly declared: readonly Declared[];
   readonly derived: ReadonlySet<string>;
+  readonly local: readonly LocalKey[];
   readonly unplaced: ReadonlySet<string>;
 }
 
@@ -75,6 +77,7 @@ export function readProfiles(
   const base = table(profiles[DEFAULT]);
   const declared: Declared[] = [];
   const derived = new Set<string>();
+  const local: LocalKey[] = [];
   const unplaced = new Set<string>();
   const reported = new Set<string>();
   for (const profile of environments) {
@@ -130,11 +133,12 @@ export function readProfiles(
           fail(where, problem);
         },
       );
-      if (ref) declared.push({ profile, name: key, ref });
+      if (ref === "local") local.push({ profile, name: key });
+      else if (ref) declared.push({ profile, name: key, ref });
       else unplaced.add(`${profile} ${key}`);
     }
   }
-  return { project: name, environments, declared, derived, unplaced };
+  return { project: name, environments, declared, derived, local, unplaced };
 }
 
 interface Located {
@@ -150,7 +154,7 @@ function locate(
   { data, project, profile, key, providers, refs }: Located,
   vaults: readonly VaultRules[],
   fail: (message: string) => void,
-): KeyRef | undefined {
+): KeyRef | "local" | undefined {
   const [first] = providers ?? [];
   if (first === undefined) {
     fail(
@@ -158,6 +162,7 @@ function locate(
     );
     return undefined;
   }
+  if (isLocal(table(data.providers), first)) return "local";
   const named = provider(table(data.providers), first);
   if (named === null) {
     fail(
@@ -208,6 +213,10 @@ function locate(
     return undefined;
   }
   return found;
+}
+
+export function isLocal(providers: Table, entry: string): boolean {
+  return LOCAL.test(provider(providers, entry)?.uri ?? entry);
 }
 
 function provider(providers: Table, entry: string): { uri: string; template: boolean } | null {

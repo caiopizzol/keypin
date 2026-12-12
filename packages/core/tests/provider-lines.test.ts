@@ -33,6 +33,14 @@ describe("the [providers] and [defaults] lines check prints", () => {
     });
   });
 
+  test("a secret read from the shell needs no vault, so its alias isn't the project's default", () => {
+    const text = `${PROJECT}\n[providers]\nshell = "env://"\n\n[profiles.default]\nPORT = { description = "port", providers = ["shell"] }\nHOST = { description = "host", providers = ["env"] }\nAPI_KEY = { description = "API" }\n`;
+    expect(providerLines(text, [], VAULT_KINDS)).toEqual({
+      toml: `[providers]\nonepassword = ${URI}\n\n[defaults]\nproviders = ["onepassword"]\n`,
+      existing: ["[providers]"],
+    });
+  });
+
   test("a file whose secrets and profiles all name a provider needs nothing", () => {
     const text = `${PROJECT}\n[providers]\nacme = "onepassword://Acme"\n\n[defaults]\nproviders = ["acme"]\n\n[profiles.default]\nAPI_KEY = { description = "API" }\n`;
     expect(providerLines(text, ["default", "production"], VAULT_KINDS)).toBeNull();

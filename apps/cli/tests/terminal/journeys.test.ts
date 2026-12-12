@@ -352,6 +352,23 @@ describe("keypin in a real terminal", () => {
   );
 
   test(
+    "check with a Secret Manager publisher that can only read the secret names the role to grant",
+    async () => {
+      const result = await drive({ scenario: "secret-manager-read-only", args: ["check"] });
+      expect(result.exit).toBe(1);
+      expect(result.screen).toContain(
+        `  ${SECRET_MANAGER_PUBLISHER} can't add versions to the secret stripe-key in project acme-prod.`,
+      );
+      expect(result.screen).toContain(
+        "Secret Manager Secret Version Adder role (roles/secretmanager.secretVersionAdder) on the secret",
+      );
+      expect(result.effects).toEqual([]);
+      clean(result);
+    },
+    SLOW,
+  );
+
+  test(
     "check without KEYPIN_FLY_API_TOKEN says how to sign in to Fly.io",
     async () => {
       const result = await drive({ scenario: "fly-no-token", args: ["check"] });

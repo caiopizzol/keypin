@@ -297,6 +297,7 @@ const secretManager = run.secretManager
         account: GCLOUD_ACCOUNT,
       },
       projects: { "acme-prod": { number: "481537286014", secrets: { "stripe-key": ["old"] } } },
+      canAdd: !run.secretManager.readOnly,
     })
   : null;
 if (run.secretManager) signInToGoogle(run.secretManager.signIn);

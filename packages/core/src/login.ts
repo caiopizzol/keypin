@@ -89,7 +89,7 @@ export interface VaultKind<
 export type VaultKinds = readonly VaultKind[];
 
 export function sentence(text: string): string {
-  const first = /^(?!keypin\b|gh\b|wrangler\b)[a-z]+\b(?![./:])/.test(text)
+  const first = /^(?!keypin\b|gh\b|wrangler\b)[a-z]+\b(?![./:@])/.test(text)
     ? `${text[0]?.toUpperCase()}${text.slice(1)}`
     : text;
   return /[.:]$/.test(first) ? first : `${first}.`;

@@ -52,7 +52,10 @@ export interface Scenario {
   cloudflareTokens?: { tokens: FakeToken[]; loseCreated?: boolean };
   google?: { keys: FakeGoogleKey[]; pendingPolls?: number };
   googleIam?: { accounts: FakeIamAccount[]; policy?: string; loseCreated?: boolean };
-  secretManager?: { signIn: "key file" | "gcloud" | "gcloud not logged in" | "no gcloud" };
+  secretManager?: {
+    signIn: "key file" | "gcloud" | "gcloud not logged in" | "no gcloud";
+    readOnly?: true;
+  };
   openrouter?: { keys: FakeOpenRouterKey[] };
   elevenlabs?: { keys: FakeElevenLabsKey[] };
   aws?: { keys: FakeAwsKey[]; unready?: number; loseCreated?: boolean };
@@ -1634,6 +1637,12 @@ jobs:
       "ready, but STRIPE_KEY publishes to a Google Cloud Secret Manager secret, signed in with a key file",
     files: { "secretspec.toml": SECRET_MANAGER_MAP },
     secretManager: { signIn: "key file" },
+  },
+  "secret-manager-read-only": {
+    ...ready,
+    about: "secret-manager, but the publisher can read the secret and can't add versions to it",
+    files: { "secretspec.toml": SECRET_MANAGER_MAP },
+    secretManager: { signIn: "key file", readOnly: true },
   },
   "secret-manager-gcloud": {
     ...ready,

@@ -22,13 +22,12 @@ Cloud Run can't read. It never disables or destroys a version, and leaves the se
 
 ## Sign in
 
-Set `KEYPIN_GOOGLE_CREDENTIALS` to the path of one of these files, or to the file's JSON:
+keypin signs in as the account `gcloud auth print-access-token` uses: your `gcloud auth login`, or the service
+account gcloud finds where it runs, such as on Compute Engine or in GitHub Actions. Install the
+[Google Cloud CLI](https://cloud.google.com/sdk/docs/install) first.
 
-- A service account's JSON key.
-- A workload identity federation config that reads its token from a file or a URL, with or without service account
-  impersonation, such as the one `gcloud iam workload-identity-pools create-cred-config` writes.
-
-keypin doesn't read `GOOGLE_APPLICATION_CREDENTIALS` or the gcloud login.
+To sign in with a service account key instead, set `KEYPIN_GOOGLE_CREDENTIALS` to the path of its JSON key file, or
+to the file's JSON.
 
 ## Permissions
 
@@ -43,16 +42,16 @@ A job that runs keypin, such as [scheduled rotation](../../guides/scheduled-rota
 `id-token: write` under `permissions`, and this step after checkout:
 
 ```yaml
-- id: google
-  uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+- uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
   with:
     workload_identity_provider: projects/123456789/locations/global/workloadIdentityPools/github/providers/acme
     service_account: keypin@acme-prod.iam.gserviceaccount.com
 ```
 
-A checkout after it would delete the file it writes. In the step that runs keypin, set
-`KEYPIN_GOOGLE_CREDENTIALS: ${{ steps.google.outputs.credentials_file_path }}` under `env`. The pool's principal
-needs the Workload Identity User role (`roles/iam.workloadIdentityUser`) on the service account.
+It points gcloud at the file it writes, so a checkout after it would sign keypin out. GitHub's Ubuntu runners have
+gcloud; on other runners, add [google-github-actions/setup-gcloud](https://github.com/google-github-actions/setup-gcloud)
+after it. The pool's principal needs the Workload Identity User role (`roles/iam.workloadIdentityUser`) on the
+service account.
 
 ## Running services
 

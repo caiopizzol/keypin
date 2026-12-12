@@ -111,7 +111,7 @@ secret = "api-token"
   one environment instead of `*`. A new variable is also hidden. GitLab can't hide a variable that already exists,
   so keypin masks it and leaves its other settings, such as protected, alone. GitLab masks only a value of 8 or more
   characters without spaces or line breaks, and keypin won't write any other. The next pipeline uses the new value.
-- **Google Cloud:** Secret Manager secrets, with a service account key or a workload identity federation config in
+- **Google Cloud:** Secret Manager secrets, as the gcloud login or a service account key in
   `KEYPIN_GOOGLE_CREDENTIALS`. See [Google Cloud Secret Manager](../integrations/destinations/google-secret-manager.md).
 
 ## Steps

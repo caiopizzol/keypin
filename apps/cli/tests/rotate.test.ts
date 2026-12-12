@@ -915,11 +915,28 @@ describe("keypin rotate, before revoking the old key", () => {
 
   test("--approve-revoke says Vercel needs a redeploy, then revokes without asking", async () => {
     const before = await waitingToRevoke(ON_VERCEL);
-    const approve = setup(before);
+    const approve = setup({ ...before, terminal: false });
     expect(await cli(["rotate", "--approve-revoke"], approve.deps)).toBe(0);
     expect(approve.asked).toEqual([]);
     expect(approve.issuer.log).toContain("revoke key-1");
     expect(approve.stderr.text).toContain(`${REDEPLOY}ok     Resend  revoked key-1\n`);
+  });
+
+  test("a new rotation names each host once, after its writes and before it asks", async () => {
+    const map = ON_VERCEL.replace(
+      '{ to = "github-actions", repo = "acme/mailer" },\n',
+      '{ to = "vercel-project", team = "acme", project = "admin", environment = "production" },\n' +
+        '{ to = "railway-service", project = "1d01c0c0-4554-4747-93b8-34ce3448ab95", environment = "production", service = "api" },\n',
+    );
+    const disk = memoryFiles({ "/work/billing/secretspec.toml": map });
+    const first = setup({ disk, answers: ["y"] });
+    expect(await first.run()).toBe(0);
+    const again = setup({ disk, vault: first.vault, answers: ["y", "n"] });
+    expect(await again.run()).toBe(0);
+    expect(again.asked.at(-1)).toBe("Revoke the old key at Resend? [y/N] ");
+    expect(again.stderr.text).toContain(
+      `secretspec.toml.\n${REDEPLOY}Railway uses the new value only from the service's next deploy; deploy it to use it.\nThe old key key-1 still works.`,
+    );
   });
 
   test("a key published only to GitHub Actions gets no note", async () => {

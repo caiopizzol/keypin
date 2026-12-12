@@ -18,7 +18,13 @@ export const workflowDiscovery: Discovery<WorkflowHost> = {
   async scan(project, host) {
     const top = (await host.git(project.root, ["rev-parse", "--show-toplevel"]))?.trim() || null;
     const { workflows, named } = await readWorkflows(project, top);
-    return { finish: () => lookUp(project, host, top, workflows, named) };
+    const shared = !project.owns && workflows.length > 0 && (await sharesRepo(project, host, top));
+    const notes = shared
+      ? [
+          "another project shares this repo, so check read every workflow; list the ones this project uses in [tool.keypin] scan_files",
+        ]
+      : [];
+    return { finish: () => lookUp(project, host, top, workflows, { named, notes }) };
   },
   async readers(project, host, profile) {
     const top = (await host.git(project.root, ["rev-parse", "--show-toplevel"]))?.trim() || null;
@@ -88,6 +94,26 @@ async function runsIn(project: ProjectReader, root: string, folder: string): Pro
   return true;
 }
 
+async function sharesRepo(
+  project: ProjectReader,
+  host: WorkflowHost,
+  top: string | null,
+): Promise<boolean> {
+  const folder = top === null ? "" : relative(top, project.root);
+  if (top === null || !folder || folder.startsWith("..") || isAbsolute(folder)) return false;
+  const listed = await host.git(top, [
+    "ls-files",
+    "-z",
+    "--cached",
+    "--others",
+    "--exclude-standard",
+    "--",
+    ":(glob)**/secretspec.toml",
+  ]);
+  const own = `${folder}/secretspec.toml`;
+  return (listed ?? "").split("\0").some((path) => path && path !== own);
+}
+
 const WORKFLOWS = ".github/workflows";
 
 async function readWorkflows(
@@ -127,7 +153,7 @@ async function lookUp(
   host: WorkflowHost,
   top: string | null,
   workflows: Workflow[],
-  named: ReadonlySet<string> | null,
+  repo: { named: ReadonlySet<string> | null; notes: string[] },
 ): Promise<Discovered> {
   for (const workflow of workflows)
     if (workflow.refs.hidesUses)
@@ -196,7 +222,10 @@ async function lookUp(
     keypinPins: workflows.flatMap((w) =>
       w.refs.keypin.map((version) => ({ file: w.path, version })),
     ),
-    needs: (view) => needsOf(github, workflows, view, named),
+    needs: (view) => {
+      const found = needsOf(github, workflows, view, repo.named);
+      return { ...found, notes: [...repo.notes, ...found.notes] };
+    },
   };
 }
 

@@ -151,8 +151,10 @@ function setup(options: Setup = {}) {
     deps: {
       git: async (_folder, args) => {
         reached.push(`git ${args.join(" ")}`);
+        const exact = git[args.join(" ")];
+        if (exact !== undefined) return exact;
         if (args[0] === "ls-files") return git["ls-files"] ?? "";
-        return git[args.join(" ")] ?? null;
+        return null;
       },
       githubSecrets: async (repo, login) => {
         reached.push(`github ${repo} as ${login}`);
@@ -2597,6 +2599,43 @@ jobs:
     expect(await cli(["check", "--json"], run.deps)).toBe(1);
     expect(json(run.stdout.text).problems).toContain(
       `scan_files ".github/workflows/billing.yml" matches no wrangler config or workflow; fix or remove it`,
+    );
+  });
+});
+
+describe("keypin check in a monorepo, without scan_files", () => {
+  const TOP = "/work";
+  const PROJECTS = "ls-files -z --cached --others --exclude-standard -- :(glob)**/secretspec.toml";
+  const NOTE =
+    "another project shares this repo, so check read every workflow; list the ones this project uses in [tool.keypin] scan_files";
+  const WORKFLOW = (name: string) =>
+    `on: push\njobs:\n  deploy:\n    runs-on: ubuntu-latest\n    steps:\n      - run: deploy\n        env:\n          ${name}: \${{ secrets.${name} }}\n`;
+  const checked = async (projects: string, top = TOP) => {
+    const run = setup({
+      files: {
+        [`${ROOT}/.github/workflows/deploy.yml`]: null,
+        [`${ROOT}/wrangler.toml`]: null,
+        [`${top}/.github/workflows/billing.yml`]: WORKFLOW("BILLING_KEY"),
+        [`${top}/.github/workflows/web.yml`]: WORKFLOW("WEB_TOKEN"),
+      },
+      git: { "rev-parse --show-toplevel": `${top}\n`, [PROJECTS]: projects },
+    });
+    for (const folder of [`${top}/.github`, `${top}/.github/workflows`])
+      run.disk.folders.add(folder);
+    await cli(["check"], run.deps);
+    return run.stdout.text;
+  };
+
+  test("reads every workflow and suggests scan_files when another project shares the repo", async () => {
+    const out = await checked("billing/secretspec.toml\0web/secretspec.toml\0");
+    expect(out).toContain("WEB_TOKEN");
+    expect(out.split(NOTE)).toHaveLength(2);
+  });
+
+  test("doesn't suggest scan_files to the only project in the repo, or one at the root", async () => {
+    expect(await checked("billing/secretspec.toml\0")).not.toContain("scan_files");
+    expect(await checked("secretspec.toml\0web/secretspec.toml\0", ROOT)).not.toContain(
+      "scan_files",
     );
   });
 });

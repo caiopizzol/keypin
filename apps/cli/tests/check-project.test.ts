@@ -430,6 +430,137 @@ describe("keypin check on a whole project", () => {
     expect(json(run.stdout.text).problems).toEqual([]);
   });
 
+  test("a key read from the shell needs no vault, and its .env line isn't a key to import", async () => {
+    const map = PUBLISHED.replace(
+      `vault = "onepassword://my.1password.com@Private"`,
+      `$&\nshell = "env://"`,
+    )
+      .replace(
+        /^DATABASE_URL = .*$/m,
+        `DATABASE_URL = { description = "DATABASE_URL", providers = ["shell"] }`,
+      )
+      .replace(`[tool.keypin.dev.DATABASE_URL]\nrotate_every = "90d"\n`, "")
+      .replace(
+        "[profiles.prod.STRIPE_API_KEY]",
+        `[profiles.prod.DATABASE_URL]\ndescription = "DATABASE_URL"\nref = { item = "billing dev database url", field = "password" }\n\n$&`,
+      );
+    const run = setup({
+      files: {
+        [MAP]: map,
+        [`${ROOT}/.env`]: `DATABASE_URL=${SENTINEL}\n`,
+        [`${ROOT}/.env.example`]: null,
+      },
+      github: { ok: true, secrets: [{ name: "STRIPE_API_KEY", updatedAt: null }] },
+      worker: { ok: true, secrets: [{ name: "RESEND_API_KEY", updatedAt: null }] },
+    });
+    expect(await cli(["check", "--json"], run.deps)).toBe(0);
+    const report = json(run.stdout.text);
+    expect(report.problems).toEqual([]);
+    expect(report.local).toEqual([{ file: ".env", tracked: false, unmapped: [], elsewhere: [] }]);
+    expect(report.notes).not.toContainEqual(expect.stringContaining("DATABASE_URL"));
+  });
+
+  test("a .env key that only production reads from the shell is declared, but not in the .env file's profile", async () => {
+    const map = PUBLISHED.replace(
+      `vault = "onepassword://my.1password.com@Private"`,
+      `$&\nshell = "env://"`,
+    )
+      .replace(/^DATABASE_URL = .*\n/m, "")
+      .replace(`[tool.keypin.dev.DATABASE_URL]\nrotate_every = "90d"\n`, "")
+      .replace(
+        "[profiles.prod.STRIPE_API_KEY]",
+        `[profiles.prod.DATABASE_URL]\ndescription = "DATABASE_URL"\nproviders = ["shell"]\n\n$&`,
+      );
+    const run = setup({
+      files: {
+        [MAP]: map,
+        [`${ROOT}/.env`]: `DATABASE_URL=${SENTINEL}\n`,
+        [`${ROOT}/.env.example`]: null,
+      },
+      github: { ok: true, secrets: [{ name: "STRIPE_API_KEY", updatedAt: null }] },
+      worker: { ok: true, secrets: [{ name: "RESEND_API_KEY", updatedAt: null }] },
+    });
+    expect(await cli(["check", "--json"], run.deps)).toBe(1);
+    const report = json(run.stdout.text);
+    expect(report.local).toEqual([
+      { file: ".env", tracked: false, unmapped: [], elsewhere: ["DATABASE_URL"] },
+    ]);
+  });
+
+  test.each([
+    [["STRIPE_API_KEY", "DATABASE_URL"], []],
+    [
+      ["STRIPE_API_KEY"],
+      [
+        "DATABASE_URL: .github/workflows/deploy.yml uses it; acme/billing doesn't have it, and [profiles.prod] reads it from the environment or a .env file, so no vault holds it for keypin to publish; set it there yourself",
+      ],
+    ],
+  ])(
+    "a workflow secret that production reads from the shell gets no TOML to publish it, and repo secrets %j",
+    async (held, problems) => {
+      const workflow = `${ROOT}/.github/workflows/deploy.yml`;
+      const run = setup({
+        files: {
+          [MAP]: PUBLISHED.replace(
+            `vault = "onepassword://my.1password.com@Private"`,
+            `$&\nshell = "env://"`,
+          ).replace(
+            "[profiles.prod.STRIPE_API_KEY]",
+            `[profiles.prod.DATABASE_URL]\ndescription = "DATABASE_URL"\nproviders = ["shell"]\n\n$&`,
+          ),
+          [workflow]: (PROJECT[workflow] ?? "").replace(
+            "TOKEN:",
+            "DATABASE_URL: ${{ secrets.DATABASE_URL }}\n          TOKEN:",
+          ),
+        },
+        github: { ok: true, secrets: held.map((name) => ({ name, updatedAt: null })) },
+        worker: { ok: true, secrets: [{ name: "RESEND_API_KEY", updatedAt: null }] },
+      });
+      expect(await cli(["check", "--json"], run.deps)).toBe(problems.length ? 1 : 0);
+      const report = json(run.stdout.text);
+      expect(report.problems).toEqual(problems);
+      expect(report.add).toBeNull();
+    },
+  );
+
+  test("a map whose only secret is read from the shell declares a key, so check passes", async () => {
+    const run = setup({
+      files: {
+        [MAP]: `[project]\nname = "billing"\nrevision = "1.0"\n\n[profiles.dev]\nPORT = { description = "port", providers = ["env"], default = "8080" }\n\n[profiles.prod]\n`,
+        [`${ROOT}/.env`]: null,
+        [`${ROOT}/.env.example`]: null,
+        [`${ROOT}/wrangler.toml`]: null,
+        [`${ROOT}/.github/workflows/deploy.yml`]: null,
+      },
+    });
+    expect(await cli(["check", "--json"], run.deps)).toBe(0);
+    expect(json(run.stdout.text).problems).toEqual([]);
+    expect(run.vault).toEqual([]);
+  });
+
+  test("a Worker secret that production reads from the shell is still missing from the Worker", async () => {
+    const map = PUBLISHED.replace(
+      `vault = "onepassword://my.1password.com@Private"`,
+      `$&\nshell = "env://"`,
+    )
+      .replace(
+        `ref = { item = "billing prod resend api key", field = "password" }`,
+        `providers = ["shell"]`,
+      )
+      .replace(/\[tool\.keypin\.prod\.RESEND_API_KEY\]\npublish = .*\n/, "");
+    const run = setup({
+      files: { [MAP]: map },
+      github: { ok: true, secrets: [{ name: "STRIPE_API_KEY", updatedAt: null }] },
+      worker: { ok: true, secrets: [] },
+    });
+    expect(await cli(["check", "--json"], run.deps)).toBe(1);
+    const report = json(run.stdout.text);
+    expect(report.problems).toEqual([
+      "RESEND_API_KEY: wrangler.toml requires it; the Worker billing-worker doesn't have it, and [profiles.prod] reads it from the environment or a .env file, so no vault holds it for keypin to publish; set it there yourself",
+    ]);
+    expect(report.add).toBeNull();
+  });
+
   test("the TOML to add, pasted unfilled, fails with one line per <...> until replaced", async () => {
     const first = setup({ files: { [MAP]: TEMPLATE, [`${ROOT}/.env`]: null } });
     await cli(["check"], first.deps);

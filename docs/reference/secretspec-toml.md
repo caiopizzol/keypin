@@ -65,7 +65,9 @@ you name, as secretspec does. Each vault's page has its URI and both addresses:
 | [AWS Secrets Manager](../integrations/vaults/aws-secrets-manager.md) | `awssm://<region>`                  |
 
 keypin doesn't read a secret's `refs`, a provider's `ref` template, or `[project]` `extends` yet. It skips a secret
-with `from` or `composed`: no vault holds it, so there's nothing to publish or rotate.
+with `from` or `composed`, and one whose providers start with `env` or `dotenv` and list no vault from the table above:
+no vault holds it, so there's nothing to publish or rotate. When such a list names one of those vaults later, keypin
+uses that vault.
 
 ## [tool.keypin]
 

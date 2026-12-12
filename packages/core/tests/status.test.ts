@@ -31,6 +31,7 @@ function status(rotation: Rotation | null, overrides: Partial<StatusInput> = {})
       environments: ["dev", "prod"],
       ignore: [],
       scanFiles: null,
+      local: [],
       keys: [{ ...KEY, rotateEvery }],
     },
   };
@@ -146,6 +147,7 @@ describe("status", () => {
         environments: ["prod"],
         ignore: [],
         scanFiles: null,
+        local: [],
         keys: [issued],
       },
     };
@@ -219,6 +221,7 @@ describe("status", () => {
         environments: ["dev", "prod"],
         ignore: [],
         scanFiles: null,
+        local: [],
         keys: [{ ...KEY, rotateEvery: null }],
       },
     };
@@ -254,6 +257,7 @@ describe("status", () => {
         environments: ["dev", "prod", "staging"],
         ignore: [],
         scanFiles: null,
+        local: [],
         keys: [KEY],
       },
     };
@@ -344,6 +348,7 @@ describe("status", () => {
               environments: ["dev", "prod"],
               ignore: [],
               scanFiles: null,
+              local: [],
               keys: [],
             },
           },

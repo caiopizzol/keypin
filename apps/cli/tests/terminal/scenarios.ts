@@ -1671,6 +1671,21 @@ jobs:
     env: { KEYPIN_RAILWAY_TOKEN: "verify-railway-token-8b3d" },
   },
   cloudflare: cloudflareTokens,
+  "local-env": {
+    ...ready,
+    about: "ready, but dev reads DATABASE_URL from the shell (env://), and .env sets it",
+    files: {
+      ...ready.files,
+      "secretspec.toml": MAP.replace(
+        `vault = "onepassword://my.1password.com@Private"`,
+        `$&\nshell = "env://"`,
+      ).replace(
+        "[profiles.prod]\n",
+        `DATABASE_URL = { description = "DATABASE_URL", providers = ["shell"], default = "postgres://localhost/billing" }\n\n[profiles.prod]\n`,
+      ),
+      ".env": "DATABASE_URL=postgres://localhost/billing-verify\n",
+    },
+  },
   "cloudflare-global-key": {
     ...cloudflareTokens,
     about: "cloudflare, but the vault holds a Global API Key, not an API token",

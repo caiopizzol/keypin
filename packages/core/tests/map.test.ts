@@ -81,6 +81,7 @@ issuer = { kind = "resend", admin = "op://Acme/resend admin/credential", permiss
           },
         },
       ],
+      local: [],
     });
   });
 
@@ -165,6 +166,105 @@ DATABASE_URL = { description = "url", composed = "postgres://app:\${DB_PASSWORD}
         `${MAP_FILE}: [tool.keypin.default.DATABASE_URL]: DATABASE_URL is derived from other secrets, so no vault holds it for keypin to publish or rotate`,
       ],
     );
+  });
+
+  test("a secret read from the shell has no vault item in that profile, so keypin leaves it out there", () => {
+    const text = `${HEAD.replace("[defaults]", `shell = "env://"\n\n[defaults]`)}
+[profiles.default.defaults]
+providers = ["shell"]
+
+[profiles.default]
+DATABASE_URL = { description = "url", default = "postgres://localhost/app" }
+
+[profiles.production.defaults]
+inherit = false
+
+[profiles.production]
+DATABASE_URL = { description = "url" }
+`;
+    const result = read(text);
+    assert(result.ok, JSON.stringify(result));
+    expect(result.map.keys.map((key) => [key.name, Object.keys(key.environments)])).toEqual([
+      ["DATABASE_URL", ["production"]],
+    ]);
+    expect(result.map.local).toEqual([{ profile: "default", name: "DATABASE_URL" }]);
+    expect(errorsOf(`${text}\n[tool.keypin.default.DATABASE_URL]\nrotate_every = "90d"\n`)).toEqual(
+      [
+        `${MAP_FILE}: [tool.keypin.default.DATABASE_URL]: [profiles.default] reads DATABASE_URL from the environment or a .env file, so no vault holds it for keypin to publish or rotate`,
+      ],
+    );
+  });
+
+  test.each(["env://", "env", "dotenv://.env.local", "dotenv:.env", "dotenv"])(
+    "a secret read only from %s is local",
+    (provider) => {
+      const result = read(
+        `${HEAD}\n[profiles.default]\nPORT = { description = "port", providers = ["${provider}"] }\n`,
+      );
+      assert(result.ok, JSON.stringify(result));
+      expect(result.map.keys).toEqual([]);
+      expect(result.map.local).toEqual([{ profile: "default", name: "PORT" }]);
+    },
+  );
+
+  test.each(["env://", "env", "dotenv://.env.local", "dotenv:.env", "dotenv"])(
+    "a secret read from %s first falls back to the vault after it, so keypin reads that vault",
+    (provider) => {
+      const text = `${HEAD.replace("[defaults]", `shell = "env://"\n\n[defaults]`)}\n[profiles.default]\nPORT = { description = "port", providers = ["${provider}", "shell", "acme"] }\n`;
+      const result = read(text);
+      assert(result.ok, JSON.stringify(result));
+      expect(result.map.local).toEqual([]);
+      expect(refOf(text, "PORT", "default")).toEqual(
+        item("secretspec/web/default/PORT", { field: "value", fallback: "password" }),
+      );
+    },
+  );
+
+  test("an undefined provider after the shell fails, rather than making the secret local", () => {
+    expect(
+      errorsOf(
+        `${HEAD}\n[profiles.default]\nPORT = { description = "port", providers = ["env", "dotenv", "acmee"] }\n`,
+      ),
+    ).toEqual([
+      `${MAP_FILE}: [profiles.default] PORT: provider "acmee" isn't under [providers] in secretspec.toml, so CI and the console can't find its vault; define it there`,
+    ]);
+  });
+
+  test("a secret read from the shell first, then from the keyring, is local", () => {
+    const result = read(
+      `${HEAD}\n[profiles.default]\nPORT = { description = "port", providers = ["env", "keyring://"] }\n`,
+    );
+    assert(result.ok, JSON.stringify(result));
+    expect(result.map.local).toEqual([{ profile: "default", name: "PORT" }]);
+  });
+
+  test("a profile inherits a local secret's providers, and its own providers make it a vault secret", () => {
+    const result = read(`${HEAD}
+[profiles.default]
+A = { description = "a", providers = ["env"] }
+B = { description = "b", providers = ["env"] }
+
+[profiles.production]
+B = { providers = ["acme"] }
+`);
+    assert(result.ok, JSON.stringify(result));
+    expect(result.map.keys.map((key) => [key.name, Object.keys(key.environments)])).toEqual([
+      ["B", ["production"]],
+    ]);
+    expect(result.map.local).toEqual([
+      { profile: "default", name: "A" },
+      { profile: "default", name: "B" },
+      { profile: "production", name: "A" },
+    ]);
+  });
+
+  test("a default value doesn't make a vault secret local", () => {
+    const result = read(
+      `${HEAD}\n[profiles.default]\nDATABASE_URL = { description = "url", default = "postgres://localhost/app" }\n`,
+    );
+    assert(result.ok, JSON.stringify(result));
+    expect(result.map.keys.map((key) => key.name)).toEqual(["DATABASE_URL"]);
+    expect(result.map.local).toEqual([]);
   });
 
   test.each([

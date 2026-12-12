@@ -39,6 +39,14 @@ export function findGaps(
     if (hit) ignored.add(name.toUpperCase());
     return hit;
   };
+  const readsLocally = (
+    name: string,
+    profile: Environment | null,
+    matches = (key: string) => key === name,
+  ) =>
+    keys?.local.some(
+      (each) => matches(each.name) && (profile === null || each.profile === profile),
+    );
   const need = (name: string, place: Place, usedBy: string) => {
     if (!isVariableName(name)) return;
     if (ignoring(name)) return;
@@ -58,9 +66,15 @@ export function findGaps(
       null;
     const mapped = mappedIn(keys, key, place);
     const holds = place.holds(name);
+    const profile = proposedIn(place, environment);
+    const local =
+      mapped === null && readsLocally(name, profile, (each) => place.matches(each, name))
+        ? profile
+        : null;
     return {
       place,
       key,
+      local,
       need: {
         name,
         to: place.to,
@@ -68,7 +82,7 @@ export function findGaps(
         usedBy,
         mapped,
         holds,
-        ok: mapped !== null && holds !== false,
+        ok: (mapped !== null || local !== null) && holds !== false,
       },
     };
   };
@@ -97,7 +111,9 @@ export function findGaps(
 
   const elsewhere = (found: Found) =>
     found.place.onlyFrom ? mappedIn(keys, found.key, found.place, []) : null;
-  const missing = needs.filter((n) => n.need.mapped === null && elsewhere(n) === null);
+  const missing = needs.filter(
+    (n) => n.need.mapped === null && n.local === null && elsewhere(n) === null,
+  );
   const mapText = map?.text ?? "";
   const add = tomlToAdd(missing, keys, environment, mapText);
 
@@ -147,6 +163,13 @@ export function findGaps(
       fix({ kind: "publish", text: `${why}; run ${command}`, key: name, why, command });
       continue;
     }
+    if (found.local !== null) {
+      const reads = `[profiles.${found.local}] reads it from the environment or a .env file, so no vault holds it for keypin to publish`;
+      problems.push(
+        `${n.name}: ${uses}; ${place.label} doesn't have it${place.aside?.(n.name) ?? ""}, and ${reads}; set it there yourself`,
+      );
+      continue;
+    }
     const held =
       n.holds === true
         ? `${place.label} has it, but secretspec.toml doesn't publish it there`
@@ -185,11 +208,11 @@ export function findGaps(
     const other = caveat === null ? "" : `; these commands ${caveat}`;
     const names = file.names.filter(isVariableName);
     const key = (name: string) => keys?.keys.find((k) => k.name === name);
-    const unmapped = names.filter((name) => !ignoring(name) && !key(name));
-    const elsewhere = names.filter((name) => {
-      const found = key(name);
-      return found !== undefined && !found.environments[env];
-    });
+    const declared = (name: string) => key(name) !== undefined || readsLocally(name, null);
+    const unmapped = names.filter((name) => !ignoring(name) && !declared(name));
+    const elsewhere = names.filter(
+      (name) => declared(name) && !key(name)?.environments[env] && !readsLocally(name, env),
+    );
     local.push({ file: file.path, tracked: file.tracked, unmapped, elsewhere });
     if (file.tracked)
       fix({

@@ -17,6 +17,11 @@ export interface KeyEntry {
   environments: Partial<Record<Environment, EnvEntry>>;
 }
 
+export interface LocalKey {
+  readonly profile: Environment;
+  readonly name: KeyId;
+}
+
 export interface KeysMap {
   file: string;
   project: string;
@@ -24,6 +29,7 @@ export interface KeysMap {
   ignore: readonly string[];
   scanFiles: readonly string[] | null;
   keys: KeyEntry[];
+  local: readonly LocalKey[];
 }
 
 export function ignores(ignore: readonly string[], name: string): boolean {

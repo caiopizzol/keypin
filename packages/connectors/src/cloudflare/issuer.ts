@@ -86,9 +86,8 @@ export class CloudflareIssuer implements Issuer {
       };
 
     const verified = await this.#request("GET", "/verify", undefined, current);
-    const id = objectField(verified.body, "result").id;
-    if (verified.status !== 200 || typeof id !== "string")
-      return { ok: false, facts, ...this.#unverified(verified) };
+    const id = idOf(verified);
+    if (id === null) return { ok: false, facts, ...this.#unverified(verified) };
     if (currentId !== null && currentId !== id)
       return {
         ok: false,
@@ -154,7 +153,7 @@ export class CloudflareIssuer implements Issuer {
   async checkAdmin(): Promise<Expiry | null> {
     const verified = await this.#request("GET", "/verify");
     const result = objectField(verified.body, "result");
-    if (verified.status !== 200 || typeof result.id !== "string")
+    if (idOf(verified) === null)
       throw new Error(
         `Cloudflare doesn't accept the admin token (${returned("GET", `${this.#base()}/verify`, verified)}): ${this.#adminFix()}`,
       );
@@ -220,15 +219,15 @@ export class CloudflareIssuer implements Issuer {
       throw new Error("refusing to delete a Cloudflare token: checkAccount hasn't passed");
     if (!(await this.has(id))) return "already gone";
     const verified = await this.#request("GET", "/verify", undefined, current);
-    const held = objectField(verified.body, "result").id;
-    if (verified.status !== 200 || typeof held !== "string")
+    const held = idOf(verified);
+    if (held === null)
       throw new RevokeRefused(
         "Cloudflare doesn't accept the vault's token, so keypin can't tell which token it is",
       );
     if (held === id) throw new RevokeRefused("it's the token the vault holds");
     const admin = await this.#request("GET", "/verify");
-    const adminId = objectField(admin.body, "result").id;
-    if (admin.status !== 200 || typeof adminId !== "string")
+    const adminId = idOf(admin);
+    if (adminId === null)
       throw new Error(
         `keypin can't tell whether token ${this.label(id)} is the admin token: ${returned("GET", `${this.#base()}/verify`, admin)}`,
       );
@@ -341,4 +340,9 @@ export class CloudflareIssuer implements Issuer {
     const key = as ?? (await this.#adminKey());
     return call(this.#fetch, key.reveal(), method, `${this.#base()}${rest}`, body);
   }
+}
+
+function idOf(reply: Reply): string | null {
+  const id = objectField(reply.body, "result").id;
+  return reply.status === 200 && typeof id === "string" && id.trim() ? id : null;
 }

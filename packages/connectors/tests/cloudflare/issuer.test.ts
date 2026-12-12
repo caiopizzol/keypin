@@ -540,6 +540,8 @@ describe("revoke", () => {
   test.each([
     [503, { success: false, errors: [], result: null }],
     [200, { success: true, errors: [], result: {} }],
+    [200, { success: true, errors: [], result: { id: "" } }],
+    [200, { success: true, errors: [], result: { id: "  " } }],
   ])(
     "deletes nothing when the admin token's verify answers HTTP %i without its ID",
     async (status, body) => {

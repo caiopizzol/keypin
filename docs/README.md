@@ -56,6 +56,10 @@ Write a key from your vault to CI and hosting, or move it there from a `.env` fi
 - [Doppler](integrations/vaults/doppler.md)
 - [AWS Secrets Manager](integrations/vaults/aws-secrets-manager.md)
 
+### Destinations
+
+- [Google Cloud Secret Manager](integrations/destinations/google-secret-manager.md)
+
 ## Reference
 
 - [secretspec.toml](reference/secretspec-toml.md)

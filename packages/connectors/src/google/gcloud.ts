@@ -1,4 +1,6 @@
 import { execFile } from "node:child_process";
+import { accessSync, constants } from "node:fs";
+import { delimiter, join } from "node:path";
 import { type Fetch, parseObject, withoutSignIn } from "@keypin/core";
 import { CREDENTIALS_VARIABLE, type GoogleLogin, type Refusal, type Token } from "./auth";
 
@@ -29,17 +31,23 @@ export function gcloudRunner(
   env: Readonly<Record<string, string | undefined>>,
   signIn: readonly string[],
 ): RunGcloud {
-  const kept = { ...withoutSignIn(env, signIn), CLOUDSDK_CORE_DISABLE_PROMPTS: "1" };
-  return (args, timeout) =>
-    new Promise((resolve) => {
+  const kept: Record<string, string> = {
+    ...withoutSignIn(env, signIn),
+    CLOUDSDK_CORE_DISABLE_PROMPTS: "1",
+  };
+  return (args, timeout) => {
+    const found = findGcloud(kept.PATH ?? "");
+    if (!found)
+      return Promise.resolve({ ok: false, missing: true, timedOut: false, stdout: "", stderr: "" });
+    return new Promise((resolve) => {
       const child = execFile(
-        "gcloud",
+        found,
         [...args],
         { env: kept, timeout, killSignal: "SIGKILL", maxBuffer: 1024 * 1024 },
         (error, stdout, stderr) => {
           resolve({
             ok: !error,
-            missing: error?.code === "ENOENT",
+            missing: false,
             timedOut: Boolean(error?.killed),
             stdout: String(stdout),
             stderr: String(stderr),
@@ -48,6 +56,21 @@ export function gcloudRunner(
       );
       child.stdin?.end();
     });
+  };
+}
+
+function findGcloud(path: string): string | null {
+  for (const dir of path.split(delimiter)) {
+    if (!dir) continue;
+    const candidate = join(dir, "gcloud");
+    try {
+      accessSync(candidate, constants.X_OK);
+      return candidate;
+    } catch {
+      continue;
+    }
+  }
+  return null;
 }
 
 export async function gcloudToken(

@@ -1,5 +1,4 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignoreDependencies": ["vite"],
-  "ignoreBinaries": ["gcloud"]
+  "ignoreDependencies": ["vite"]
 }

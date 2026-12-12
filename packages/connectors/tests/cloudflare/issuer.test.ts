@@ -85,6 +85,27 @@ function expectNoSecret(...seen: unknown[]) {
   for (const secret of [ADMIN, PREFIX, VAULT]) expect(text).not.toContain(secret);
 }
 
+const ADMIN_ID = "ad".repeat(16);
+const USER_VERIFY = "/client/v4/user/tokens/verify";
+
+function adminVerifiesAt(path: string | null, served: Fetch, expires?: string): Fetch {
+  return async (url, init) => {
+    const asked = new URL(url).pathname;
+    if (init.headers.Authorization !== `Bearer ${ADMIN}` || !asked.endsWith("/verify"))
+      return served(url, init);
+    const result = { id: ADMIN_ID, status: "active", ...(expires ? { expires_on: expires } : {}) };
+    return asked === path
+      ? new Response(JSON.stringify({ success: true, errors: [], result }))
+      : new Response(
+          JSON.stringify({
+            success: false,
+            errors: [{ code: 1000, message: "Invalid API Token" }],
+          }),
+          { status: 401 },
+        );
+  };
+}
+
 describe("checkAccount", () => {
   test("finds the vault's token with verify, then reads it with the admin token", async () => {
     const { issuer, requests } = cloudflare();
@@ -524,7 +545,6 @@ describe("revoke", () => {
   });
 
   test("refuses the admin token, and deletes nothing", async () => {
-    const ADMIN_ID = "ad".repeat(16);
     const { issuer, requests, effects } = cloudflare([
       OLD,
       { id: ADMIN_ID, name: "keypin admin", value: ADMIN, policies: [POLICY] },
@@ -564,6 +584,54 @@ describe("revoke", () => {
       expectNoSecret(failed);
     },
   );
+
+  describe("for an account issuer", () => {
+    const value = "cfat_vaultsentinelvaultsentinel000000000_2f4b";
+    const next = "cfat_nextsentinelnextsentinel0000000000_8a2d";
+    const account = (adminAt: string | null) => {
+      const requests: string[] = [];
+      const effects: string[] = [];
+      const served = tokensFetch({
+        admin: ADMIN,
+        account: ACCOUNT,
+        valuePrefix: "cfat_issuedsentinel_",
+        world: memoryTokens([
+          { ...OLD, value },
+          { ...NEW, value: next },
+        ]),
+        effect: (line) => void effects.push(line),
+      });
+      const issuer = withFetch(async (url, init) => {
+        requests.push(`${init.method} ${new URL(url).pathname}`);
+        return adminVerifiesAt(adminAt, served)(url, init);
+      }, ACCOUNT);
+      return { issuer, requests, effects };
+    };
+
+    test("a user API token admin is identified at the user verify, then the old token is deleted", async () => {
+      const { issuer, requests, effects } = account(USER_VERIFY);
+      assert((await issuer.checkAccount(NEW_ID, new Secret(next))).ok);
+      expect(await issuer.revoke(OLD_ID, new Secret(next))).toBe("revoked");
+      expect(requests.slice(-3)).toEqual([
+        `GET /client/v4/accounts/${ACCOUNT}/tokens/verify`,
+        `GET ${USER_VERIFY}`,
+        `DELETE /client/v4/accounts/${ACCOUNT}/tokens/${OLD_ID}`,
+      ]);
+      expect(effects).toEqual([`cloudflare delete token ${OLD_ID}`]);
+    });
+
+    test("an admin neither verify accepts deletes nothing, and names the account verify", async () => {
+      const { issuer, requests, effects } = account(null);
+      assert((await issuer.checkAccount(NEW_ID, new Secret(next))).ok);
+      const failed = await issuer.revoke(OLD_ID, new Secret(next)).catch((e: unknown) => e);
+      assert(failed instanceof Error && !(failed instanceof RevokeRefused));
+      expect(failed.message).toBe(
+        `keypin can't tell whether token ${OLD_ID} is the admin token: Cloudflare GET /accounts/${ACCOUNT}/tokens/verify returned HTTP 401, codes 1000`,
+      );
+      expect(requests.at(-1)).toBe(`GET ${USER_VERIFY}`);
+      expect(effects).toEqual([]);
+    });
+  });
 
   test("a token the admin token can't see is already gone, with no delete", async () => {
     const { issuer, requests } = cloudflare();
@@ -637,6 +705,17 @@ describe("what a rotation depends on", () => {
     expect(requests.map((r) => [r.method, r.path, r.auth])).toEqual([
       ["GET", "/client/v4/user/tokens/verify", `Bearer ${ADMIN}`],
     ]);
+  });
+
+  test("an account issuer reads a user API token admin's expiry at the user verify", async () => {
+    const paths: string[] = [];
+    const served = adminVerifiesAt(USER_VERIFY, answering({}), "2026-12-01T00:00:00Z");
+    const issuer = withFetch(async (url, init) => {
+      paths.push(new URL(url).pathname);
+      return served(url, init);
+    }, ACCOUNT);
+    expect(await issuer.checkAdmin()).toMatchObject({ at: "2026-12-01T00:00:00Z" });
+    expect(paths).toEqual([`/client/v4/accounts/${ACCOUNT}/tokens/verify`, USER_VERIFY]);
   });
 
   test("an admin token without an expiry has none, and one Cloudflare refuses fails", async () => {

@@ -26,6 +26,7 @@ const ACCOUNT_TOKENS = "https://dash.cloudflare.com/?to=/:account/api-tokens";
 const CREATE_DOCS = "https://developers.cloudflare.com/fundamentals/api/how-to/create-via-api/";
 const ACCOUNT_ID = /^[0-9a-f]{32}$/;
 const BROAD = /\badmin\b|API Tokens (?:Write|Edit)/i;
+const USER_VERIFY = "/user/tokens/verify";
 
 export interface CloudflareIssuerOptions {
   admin: () => Promise<Secret>;
@@ -151,7 +152,7 @@ export class CloudflareIssuer implements Issuer {
   }
 
   async checkAdmin(): Promise<Expiry | null> {
-    const verified = await this.#request("GET", "/verify");
+    const verified = await this.#verifyAdmin();
     const result = objectField(verified.body, "result");
     if (idOf(verified) === null)
       throw new Error(
@@ -225,7 +226,7 @@ export class CloudflareIssuer implements Issuer {
         "Cloudflare doesn't accept the vault's token, so keypin can't tell which token it is",
       );
     if (held === id) throw new RevokeRefused("it's the token the vault holds");
-    const admin = await this.#request("GET", "/verify");
+    const admin = await this.#verifyAdmin();
     const adminId = idOf(admin);
     if (adminId === null)
       throw new Error(
@@ -329,6 +330,13 @@ export class CloudflareIssuer implements Issuer {
 
   #base(): string {
     return this.#account === null ? "/user/tokens" : `/accounts/${this.#account}/tokens`;
+  }
+
+  async #verifyAdmin(): Promise<Reply> {
+    const reply = await this.#request("GET", "/verify");
+    if (this.#account === null || idOf(reply) !== null) return reply;
+    const user = await call(this.#fetch, (await this.#adminKey()).reveal(), "GET", USER_VERIFY);
+    return idOf(user) === null ? reply : user;
   }
 
   #adminKey(): Promise<Secret> {

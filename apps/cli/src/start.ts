@@ -37,7 +37,11 @@ import {
   sshHostname,
 } from "@keypin/connectors/github";
 import { gitlabGroup, gitlabProject } from "@keypin/connectors/gitlab";
-import { googleIssuer, googleServiceAccountIssuer } from "@keypin/connectors/google";
+import {
+  googleIssuer,
+  googleSecretManager,
+  googleServiceAccountIssuer,
+} from "@keypin/connectors/google";
 import { atlasIssuer } from "@keypin/connectors/mongodb-atlas";
 import { neonIssuer } from "@keypin/connectors/neon";
 import { netlifyProject } from "@keypin/connectors/netlify";
@@ -107,6 +111,7 @@ export const destinations = [
   flyApp,
   gitlabProject,
   gitlabGroup,
+  googleSecretManager,
 ];
 export const vaults = [
   infisicalVault,

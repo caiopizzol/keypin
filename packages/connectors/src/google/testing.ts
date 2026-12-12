@@ -4,6 +4,12 @@ import { refuse, reply, token } from "./testing-auth";
 
 export { fakePrivateKey, serviceAccountJson } from "./testing-auth";
 export {
+  FAKE_OIDC_URL,
+  type FakeFederation,
+  type FakeSecretManager,
+  secretManagerFetch,
+} from "./testing-secret-manager";
+export {
   type FakeIam,
   type FakeIamAccount,
   type FakeIamKey,

@@ -129,6 +129,11 @@ const FLY_MAP = MAP.replace(
   '{ to = "fly-app", app = "billing-api" }',
 );
 
+const SECRET_MANAGER_MAP = MAP.replace(
+  '{ to = "github-actions", repo = "acme/billing" }',
+  '{ to = "google-secret-manager", project = "acme-prod", secret = "stripe-key" }',
+);
+
 const GITLAB_MAP = MAP.replace(
   '{ to = "github-actions", repo = "acme/billing" }',
   '{ to = "gitlab-project", project = "acme/billing" }',
@@ -1612,6 +1617,27 @@ jobs:
         check: {
           reason:
             "keypin signs in to Fly.io with KEYPIN_FLY_API_TOKEN, which isn't set. Create a deploy token for the app with fly tokens create deploy -a <app>, or an org token with fly tokens create org (https://fly.io/tokens), and set KEYPIN_FLY_API_TOKEN; keypin doesn't read the fly login",
+          publisher: "unknown",
+          destinationAccount: null,
+        },
+      },
+    },
+  },
+  "secret-manager": {
+    ...ready,
+    about: "ready, but STRIPE_KEY publishes to a Google Cloud Secret Manager secret",
+    files: { "secretspec.toml": SECRET_MANAGER_MAP },
+    env: { KEYPIN_GOOGLE_CREDENTIALS: "/keys/publisher.json" },
+  },
+  "secret-manager-no-credentials": {
+    ...ready,
+    about: "secret-manager, but KEYPIN_GOOGLE_CREDENTIALS isn't set",
+    files: { "secretspec.toml": SECRET_MANAGER_MAP },
+    places: {
+      "google-secret-manager:acme-prod/stripe-key": {
+        check: {
+          reason:
+            "keypin signs in to Google Cloud with KEYPIN_GOOGLE_CREDENTIALS, which isn't set. Set it to the path of a service account's JSON key file or of a workload identity federation config, such as the one google-github-actions/auth writes; keypin doesn't read the gcloud login",
           publisher: "unknown",
           destinationAccount: null,
         },

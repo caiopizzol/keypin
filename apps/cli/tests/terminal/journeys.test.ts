@@ -297,6 +297,42 @@ describe("keypin in a real terminal", () => {
   );
 
   test(
+    "publish to Secret Manager says Cloud Run needs a new revision",
+    async () => {
+      const result = await drive({
+        scenario: "secret-manager",
+        args: ["publish", "STRIPE_KEY"],
+        answers: ["y"],
+      });
+      expect(result.exit).toBe(0);
+      expect(result.screen).toContain(
+        "  + Google Cloud  acme-prod/stripe-key  first write  needs approval",
+      );
+      expect(result.screen).toContain(
+        "    Cloud Run sets environment variables from it when an instance starts, and a pinned version stays pinned; deploy a new revision to use the new version",
+      );
+      expect(result.effects).toEqual([
+        "destination write google-secret-manager:acme-prod/stripe-key STRIPE_KEY (23 chars)",
+      ]);
+      clean(result);
+    },
+    SLOW,
+  );
+
+  test(
+    "check without KEYPIN_GOOGLE_CREDENTIALS says how to sign in to Google Cloud",
+    async () => {
+      const result = await drive({ scenario: "secret-manager-no-credentials", args: ["check"] });
+      expect(result.exit).toBe(1);
+      expect(result.screen).toContain("1 Sign in to Google Cloud");
+      expect(result.screen).toContain("KEYPIN_GOOGLE_CREDENTIALS, which isn't set");
+      expect(result.effects).toEqual([]);
+      clean(result);
+    },
+    SLOW,
+  );
+
+  test(
     "check without KEYPIN_FLY_API_TOKEN says how to sign in to Fly.io",
     async () => {
       const result = await drive({ scenario: "fly-no-token", args: ["check"] });

@@ -238,6 +238,9 @@ function named(policies: unknown[], tokens: readonly FakeToken[]): unknown[] {
   );
 }
 
+const LISTS_BUCKETS =
+  /"id":"(?:b4992e1108244f5d8bfbd5744320c2e1|bf7481a1826f439697cb59a20b22293e)"/;
+
 const R2_AUTH =
   /^AWS4-HMAC-SHA256 Credential=([0-9a-f]+)\/(\d{8})\/auto\/s3\/aws4_request, SignedHeaders=([a-z0-9;-]+), Signature=([0-9a-f]{64})$/;
 
@@ -274,7 +277,7 @@ async function r2Reply(
     ),
   );
   if (expected.signature !== auth[4]) return error(403, "SignatureDoesNotMatch");
-  const listsBuckets = /"Workers R2 Storage (?:Read|Write)"/.test(JSON.stringify(token.policies));
+  const listsBuckets = LISTS_BUCKETS.test(JSON.stringify(token.policies));
   if (r2.denies || (at.pathname === "/" && !listsBuckets)) return error(403, "AccessDenied");
   return new Response("<ListBucketResult><KeyCount>0</KeyCount></ListBucketResult>", {
     status: 200,

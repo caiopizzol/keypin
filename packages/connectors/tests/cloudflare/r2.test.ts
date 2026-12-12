@@ -237,6 +237,16 @@ describe("checkAccount for R2 credentials", () => {
     const { issuer, s3 } = r2([{ ...OLD, policies: [unnamed] }]);
     assert((await issuer.checkAccount(OLD_ID, new Secret(SECRET))).ok);
     expect(s3).toEqual([`GET ${HOST}/ci-images?list-type=2&max-keys=1`]);
+    const everyBucket = {
+      ...bucketPolicy("x"),
+      resources: {
+        [`com.cloudflare.api.account.${ACCOUNT}`]: { "com.cloudflare.edge.r2.bucket.*": "*" },
+      },
+      permission_groups: [{ id: "bf7481a1826f439697cb59a20b22293e" }],
+    };
+    const all = r2([{ ...OLD, policies: [everyBucket] }]);
+    assert((await all.issuer.checkAccount(OLD_ID, new Secret(SECRET))).ok);
+    expect(all.s3).toEqual([`GET ${HOST}/`]);
   });
 
   test("an expired or disabled token is refused before R2 is asked", async () => {

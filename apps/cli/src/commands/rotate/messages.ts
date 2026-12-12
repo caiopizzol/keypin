@@ -1,5 +1,6 @@
 import {
   destinationId,
+  type EnvEntry,
   formatReference,
   type Issued,
   type Issuer,
@@ -7,6 +8,9 @@ import {
   kindOf,
   placeId,
   type PlanStep,
+  type RemovedDestination,
+  type RotationFile,
+  sentence,
   vaultName,
   shellWord,
 } from "@keypin/core";
@@ -17,19 +21,33 @@ import { type Checked, type PlanRow, publishRows } from "../../publishing";
 import { type Pair, type Job, type Context, terminalArgs } from "./job";
 
 export function waitsNotice(
-  { deps, out, envArgs, environment }: Pick<Context, "deps" | "out" | "envArgs" | "environment">,
+  {
+    map,
+    committed,
+    deps,
+    out,
+    envArgs,
+    environment,
+  }: Pick<Context, "map" | "committed" | "deps" | "out" | "envArgs" | "environment">,
   keyId: string,
 ): void {
   const args = [keyId, ...envArgs, "--approve-revoke"];
   const local = ["keypin", "rotate", ...args].map(shellWord).join(" ");
+  const entry = map.keys.find((key) => key.name === keyId)?.environments[environment];
+  const notes = entry ? redeployNotes(deps, entry, writtenTo(committed, keyId, environment)) : [];
   const warned = deps.warnRunner(
     "An old key waits for approval",
-    `The old ${keyId} (${environment}) still works. Once nothing uses it, run this in a checkout with the latest .keypin/rotation.json: ${local}`,
+    [
+      `The old ${keyId} (${environment}) still works.`,
+      ...notes,
+      `Once nothing uses it, run this in a checkout with the latest .keypin/rotation.json: ${local}`,
+    ].join(" "),
   );
-  if (!warned)
-    out.line(
-      `Once nothing uses the old ${keyId} (${environment}), run:\n  ${commandLine(deps, "rotate", args)}`,
-    );
+  if (warned) return;
+  for (const note of notes) out.line(note);
+  out.line(
+    `Once nothing uses the old ${keyId} (${environment}), run:\n  ${commandLine(deps, "rotate", args)}`,
+  );
 }
 
 export function shortLifetime(
@@ -106,6 +124,34 @@ export function reached({ entry, deps }: Job): string {
   const listed = entry.publish.length;
   if (!listed) return `the new key is in ${vault}.`;
   return `the new key is in ${vault} and the ${listed === 1 ? "destination" : `${listed} destinations`} in secretspec.toml.`;
+}
+
+function writtenTo(committed: RotationFile | null, keyId: string, environment: string): string[] {
+  return (committed?.published ?? [])
+    .filter((write) => write.key === keyId && write.environment === environment)
+    .map((write) => write.destination);
+}
+
+function redeployNotes(deps: Deps, entry: EnvEntry, written: readonly string[]): string[] {
+  const kinds = [
+    ...entry.publish.map((target) => target.to),
+    ...written.map((id) => id.split(":")[0]),
+  ];
+  const notes = kinds.flatMap(
+    (to) => deps.destinations.find((kind) => kind.kind === to)?.revokeNote ?? [],
+  );
+  return [...new Set(notes)].map(sentence);
+}
+
+export function revokeNotes(
+  { key, owner, entry, committed, deps, out }: Job,
+  removed: readonly RemovedDestination[],
+): void {
+  const written = [
+    ...writtenTo(committed, key.name, owner.environment),
+    ...removed.map((r) => r.destinationId),
+  ];
+  for (const note of redeployNotes(deps, entry, written)) out.line(note);
 }
 
 export function oldStays({ out }: Job, issuer: Issuer, issued: Issued): void {

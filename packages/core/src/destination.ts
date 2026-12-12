@@ -39,6 +39,7 @@ export interface DestinationKind<
   login(target: T, publisher: P): string;
   readonly signInVariables?: readonly string[];
   readonly writeNote?: string;
+  readonly revokeNote?: string;
   publisher?(host: H, folder: string): Promise<PublisherPart<P>>;
   prerequisites?(project: LoginProject<T>, host: H): Promise<readonly Prerequisite[]>;
   discovery?: Discovery<H>;

@@ -396,6 +396,14 @@ const RESEND_UNPROVEN = {
   old: { id: "re-older", generation: "0000000000000000", revoked: true },
 };
 
+const RESEND_ISSUED = {
+  ...RESEND_UNPROVEN,
+  proof: {
+    new: "2558b6fcd9af2fa7b53e1dc5bc2a4c9d19837fae6b2522466a4899f2541ad091",
+    old: "19c15a4f7624779f65331f25314583f1c70ae2935dcf1857f40c30d5520b8891",
+  },
+};
+
 const resend: Scenario = {
   ...ready,
   about:
@@ -422,15 +430,7 @@ const resend: Scenario = {
       ),
     ],
     operations: [],
-    issued: [
-      {
-        ...RESEND_UNPROVEN,
-        proof: {
-          new: "2558b6fcd9af2fa7b53e1dc5bc2a4c9d19837fae6b2522466a4899f2541ad091",
-          old: "19c15a4f7624779f65331f25314583f1c70ae2935dcf1857f40c30d5520b8891",
-        },
-      },
-    ],
+    issued: [RESEND_ISSUED],
   },
   resend: { keys: ["re-old"] },
 };
@@ -1518,6 +1518,31 @@ jobs:
     ...resend,
     about: "resend, but an older keypin recorded key re-old without a proof",
     state: { ...resend.state, issued: [RESEND_UNPROVEN] },
+  },
+  "resend-vercel-waiting": {
+    ...resend,
+    about:
+      "resend, but acme/mailer and a Vercel project hold key re-old, and the old key re-older waits to be revoked",
+    files: {
+      "secretspec.toml": RESEND_MAP.replace(
+        '{ to = "cloudflare-worker", account = "11111111111111111111111111111111", worker = "mailer" }',
+        '{ to = "vercel-project", team = "acme", project = "mailer", environment = "production" }',
+      ),
+    },
+    env: { KEYPIN_VERCEL_TOKEN: "verify-vercel-token-8c2f" },
+    state: {
+      ...resend.state,
+      receipts: [
+        resendReceipt("github-actions:acme/mailer:RESEND_API_KEY", "acme", RESEND_OLD_GENERATION),
+        resendReceipt(
+          "vercel-project:mailer/production:RESEND_API_KEY",
+          "acme",
+          RESEND_OLD_GENERATION,
+        ),
+      ],
+      issued: [{ ...RESEND_ISSUED, old: { ...RESEND_ISSUED.old, revoked: false } }],
+    },
+    resend: { keys: ["re-older", "re-old"] },
   },
   "resend-worker-down": {
     ...resend,

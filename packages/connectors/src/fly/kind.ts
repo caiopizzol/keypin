@@ -33,6 +33,7 @@ export const flyApp: DestinationKind<FlyTarget, FlyPublisher, FlyHost> = {
   login: () => `the token in ${TOKEN_VARIABLE}`,
   signInVariables: [TOKEN_VARIABLE],
   writeNote: STAGED,
+  revokeNote: STAGED,
   publisher: async (host) => ({ fields: { signInEnv: host.env } }),
   prerequisites: async ({ targets }, host) => (targets.length ? prerequisites(host.env) : []),
   connect: ({ app, org }, { signInEnv }) =>

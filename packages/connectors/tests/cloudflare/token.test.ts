@@ -263,12 +263,12 @@ printf '%s' '${OAUTH}'
     expect(error).toMatchObject({
       kind: "no-wrangler",
       advice: {
-        install: "in the project (npm i -D wrangler)",
+        install: "install wrangler in the project (npm i -D wrangler)",
         login: `cd ${bare} && npx wrangler login`,
       },
     });
     expect(String(error)).toContain(
-      `install it in the project (npm i -D wrangler) and run cd ${bare} && npx wrangler login`,
+      `install wrangler in the project (npm i -D wrangler) and run cd ${bare} && npx wrangler login`,
     );
   });
 
@@ -285,7 +285,52 @@ printf '%s' '${OAUTH}'
     );
     expect(error).toMatchObject({
       kind: "no-wrangler",
-      advice: { install: `in the project (${command})`, login: `cd ${root} && ${login}` },
+      advice: {
+        install: `install wrangler in the project (${command})`,
+        login: `cd ${root} && ${login}`,
+      },
+    });
+  });
+
+  test("with wrangler in package.json but no node_modules, says to install the dependencies", async () => {
+    const root = await folder();
+    await writeFile(join(root, "bun.lock"), "");
+    await writeFile(join(root, "package.json"), '{"devDependencies":{"wrangler":"^4.57.0"}}');
+    const error = await failure(
+      cloudflareSignIn({ signIn: SIGN_IN, env: { PATH: "" }, folder: root }).token(),
+    );
+    expect(error).toMatchObject({
+      kind: "no-wrangler",
+      advice: {
+        install: "install the project's dependencies (bun install)",
+        login: `cd ${root} && bunx wrangler login`,
+      },
+    });
+    expect(String(error)).toContain(
+      `install the project's dependencies (bun install) and run cd ${root} && bunx wrangler login`,
+    );
+  });
+
+  test("with wrangler in a Worker's own package.json, says to install the dependencies", async () => {
+    const root = await folder();
+    await writeFile(join(root, "package.json"), "{}");
+    await config(root, "labs/apps/site");
+    await config(root, "labs/apps/api");
+    await writeFile(join(root, "labs", "pnpm-lock.yaml"), "");
+    await writeFile(join(root, "labs", "package.json"), "{}");
+    await writeFile(
+      join(root, "labs", "apps", "site", "package.json"),
+      '{"dependencies":{"wrangler":"4.57.0"}}',
+    );
+    const error = await failure(
+      cloudflareSignIn({ signIn: SIGN_IN, env: { PATH: "" }, folder: root }).token(),
+    );
+    const labs = join(root, "labs");
+    expect(error).toMatchObject({
+      advice: {
+        install: `install the project's dependencies (cd ${labs} && pnpm install)`,
+        login: `cd ${labs} && pnpm exec wrangler login`,
+      },
     });
   });
 
@@ -310,7 +355,7 @@ printf '%s' '${OAUTH}'
     );
     expect(error).toMatchObject({
       advice: {
-        install: "in labs (pnpm add -D wrangler)",
+        install: "install wrangler in labs (pnpm add -D wrangler)",
         login: `cd ${join(root, "labs")} && pnpm exec wrangler login`,
       },
     });
@@ -318,7 +363,9 @@ printf '%s' '${OAUTH}'
     const again = await failure(
       cloudflareSignIn({ signIn: SIGN_IN, env: { PATH: "" }, folder: root }).token(),
     );
-    expect(again).toMatchObject({ advice: { install: "in labs (pnpm add -D -w wrangler)" } });
+    expect(again).toMatchObject({
+      advice: { install: "install wrangler in labs (pnpm add -D -w wrangler)" },
+    });
   });
 
   test("a wrangler without auth token says which version to upgrade to", async () => {

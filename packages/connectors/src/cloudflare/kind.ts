@@ -32,13 +32,9 @@ async function signInPrerequisites(signIn: CloudflareSignIn): Promise<Prerequisi
         {
           ...step,
           status: "not installed",
-          fix: `install wrangler ${failed.advice.install}, then run ${failed.advice.login}, or set ${API_TOKEN_VARIABLE}`,
+          fix: `${failed.advice.install}, then run ${failed.advice.login}, or set ${API_TOKEN_VARIABLE}`,
           title: "Install wrangler and sign in to Cloudflare",
-          body: [
-            `Install wrangler ${failed.advice.install}, then run:`,
-            `  ${failed.advice.login}`,
-            or,
-          ],
+          body: [sentence(`${failed.advice.install}, then run:`), `  ${failed.advice.login}`, or],
         },
       ];
     if (kind === "not-logged-in")

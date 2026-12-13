@@ -82,7 +82,7 @@ async function oauthToken(options: SignInOptions): Promise<string> {
   if (!found.length) {
     const advice = await installAdvice(options.folder, configs);
     throw new CloudflareSignInFailed(
-      `keypin can't find wrangler in the project's node_modules or on PATH; install it ${advice.install} and run ${advice.login}, or set ${API_TOKEN_VARIABLE}`,
+      `keypin can't find wrangler in the project's node_modules or on PATH; ${advice.install} and run ${advice.login}, or set ${API_TOKEN_VARIABLE}`,
       "no-wrangler",
       advice,
     );

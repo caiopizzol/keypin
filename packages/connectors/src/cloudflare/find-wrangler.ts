@@ -1,6 +1,6 @@
-import { access, constants, readdir } from "node:fs/promises";
+import { access, constants, readdir, readFile } from "node:fs/promises";
 import { delimiter, dirname, join, relative, resolve, sep } from "node:path";
-import { shellWord } from "@keypin/core";
+import { isRecord, shellWord } from "@keypin/core";
 import { WRANGLER_FILES } from "./wrangler";
 
 export interface InstallAdvice {
@@ -10,21 +10,31 @@ export interface InstallAdvice {
 
 interface Manager {
   readonly add: string;
+  readonly install: string;
   readonly run: string;
 }
 
-const NPM: Manager = { add: "npm i -D wrangler", run: "npx wrangler" };
-const PNPM: Manager = { add: "pnpm add -D wrangler", run: "pnpm exec wrangler" };
-const BUN: Manager = { add: "bun add -d wrangler", run: "bunx wrangler" };
+const NPM: Manager = { add: "npm i -D wrangler", install: "npm install", run: "npx wrangler" };
+const PNPM: Manager = {
+  add: "pnpm add -D wrangler",
+  install: "pnpm install",
+  run: "pnpm exec wrangler",
+};
+const BUN: Manager = { add: "bun add -d wrangler", install: "bun install", run: "bunx wrangler" };
+const YARN: Manager = {
+  add: "yarn add -D wrangler",
+  install: "yarn install",
+  run: "yarn wrangler",
+};
 
 export const INSTALL_IN_PROJECT: InstallAdvice = {
-  install: `in the project (${NPM.add})`,
+  install: `install wrangler in the project (${NPM.add})`,
   login: `${NPM.run} login`,
 };
 
 const LOCKFILES: readonly (readonly [string, Manager])[] = [
   ["pnpm-lock.yaml", PNPM],
-  ["yarn.lock", { add: "yarn add -D wrangler", run: "yarn wrangler" }],
+  ["yarn.lock", YARN],
   ["bun.lock", BUN],
   ["bun.lockb", BUN],
   ["package-lock.json", NPM],
@@ -72,11 +82,23 @@ export async function installAdvice(
 ): Promise<InstallAdvice> {
   let at = shared(configs) ?? folder;
   while (at !== folder && !(await exists(join(at, "package.json")))) at = dirname(at);
+  const declaring = await listingWrangler([
+    ...configs.flatMap((config) => upTo(config, folder)),
+    ...upTo(at, folder),
+  ]);
+  if (declaring !== null) {
+    const manager = await lockfileManager(declaring);
+    const cd = `cd ${shellWord(declaring)} && `;
+    return {
+      install: `install the project's dependencies (${declaring === folder ? "" : cd}${manager.install})`,
+      login: `${cd}${manager.run} login`,
+    };
+  }
   const manager = await lockfileManager(at);
   const workspace = manager === PNPM && (await exists(join(at, "pnpm-workspace.yaml")));
   const where = at === folder ? null : relative(folder, at);
   return {
-    install: `in ${where ?? "the project"} (${workspace ? "pnpm add -D -w wrangler" : manager.add})`,
+    install: `install wrangler in ${where ?? "the project"} (${workspace ? "pnpm add -D -w wrangler" : manager.add})`,
     login: `cd ${shellWord(at)} && ${manager.run} login`,
   };
 }
@@ -86,6 +108,27 @@ async function lockfileManager(from: string): Promise<Manager> {
     for (const [lockfile, manager] of LOCKFILES)
       if (await exists(join(dir, lockfile))) return manager;
     if (dirname(dir) === dir) return NPM;
+  }
+}
+
+async function listingWrangler(dirs: readonly string[]): Promise<string | null> {
+  for (const dir of new Set(dirs)) {
+    const parsed = await readFile(join(dir, "package.json"), "utf8")
+      .then((text): unknown => JSON.parse(text))
+      .catch(() => null);
+    if (!isRecord(parsed)) continue;
+    const { dependencies, devDependencies } = parsed;
+    if ([dependencies, devDependencies].some((deps) => isRecord(deps) && "wrangler" in deps))
+      return dir;
+  }
+  return null;
+}
+
+function upTo(from: string, to: string): string[] {
+  const found: string[] = [];
+  for (let dir = from; ; dir = dirname(dir)) {
+    found.push(dir);
+    if (dir === to || dirname(dir) === dir) return found;
   }
 }
 

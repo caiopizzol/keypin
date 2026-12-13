@@ -62,6 +62,7 @@ export interface FoundNeed {
 
 export interface MapView {
   readonly publishEnvironment: Environment;
+  readonly targets: readonly PublishTarget[];
   publishes(name: string, place: Place): boolean;
   ignores(name: string): boolean;
   declares(name: string, profile: Environment): boolean;

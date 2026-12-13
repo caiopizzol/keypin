@@ -787,6 +787,40 @@ jobs:
     expect(run.stdout.text).not.toContain("LOCAL_KEY");
   });
 
+  test("a Worker whose wrangler config has no account_id gets the account secretspec.toml already publishes it to", async () => {
+    const run = setup({
+      files: {
+        [MAP]: PUBLISHED,
+        [`${ROOT}/.env`]: null,
+        [`${ROOT}/wrangler.toml`]: `name = "billing-worker"\n\n[secrets]\nrequired = ["RESEND_API_KEY", "EXTRA_KEY"]\n`,
+      },
+      github: { ok: true, secrets: [{ name: "STRIPE_API_KEY", updatedAt: null }] },
+    });
+    expect(await cli(["check", "--json"], run.deps)).toBe(1);
+    const { add } = json(run.stdout.text);
+    expect(add).toContain(
+      `publish = [{ to = "cloudflare-worker", account = "${ACCOUNT}", worker = "billing-worker" }]`,
+    );
+    expect(add).not.toContain("<Cloudflare account ID>");
+  });
+
+  test("a Worker with no account_id in one wrangler config gets the account another config names for it", async () => {
+    const run = setup({
+      files: {
+        [MAP]: NO_STRIPE,
+        [`${ROOT}/.env`]: null,
+        [`${ROOT}/wrangler.toml`]: `name = "billing-worker"\n\n[secrets]\nrequired = ["EXTRA_KEY"]\n`,
+        [`${ROOT}/api/wrangler.toml`]: `name = "billing-worker"\naccount_id = "${ACCOUNT}"\n`,
+      },
+    });
+    expect(await cli(["check", "--json"], run.deps)).toBe(1);
+    const { add } = json(run.stdout.text);
+    expect(add).toContain(
+      `publish = [{ to = "cloudflare-worker", account = "${ACCOUNT}", worker = "billing-worker" }]`,
+    );
+    expect(add).not.toContain("<Cloudflare account ID>");
+  });
+
   test("a mapped secret the place doesn't have yet says to publish it", async () => {
     const run = setup({ files: { [MAP]: PUBLISHED, [`${ROOT}/.env`]: null } });
     expect(await run.record("mapped-secret-not-published", ["check", "--json"])).toBe(1);

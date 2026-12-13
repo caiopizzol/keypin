@@ -89,6 +89,9 @@ export function findGaps(
 
   const view = {
     publishEnvironment: environment,
+    targets: (keys?.keys ?? []).flatMap((k) =>
+      Object.values(k.environments).flatMap((e) => e?.publish ?? []),
+    ),
     publishes: (name: string, place: Place) =>
       (keys?.keys ?? []).some(
         (k) => place.matches(k.name, name) && mappedIn(keys, k, place) !== null,

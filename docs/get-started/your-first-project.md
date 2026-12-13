@@ -1,61 +1,40 @@
 # Your first project
 
-`secretspec init` writes `secretspec.toml`, and `keypin check` reports what the project uses and what to do next.
+This page takes one project from `secretspec init` to its first publish. Run each command in the project's root
+folder.
 
-## Declare the keys
+1. `secretspec init` declares each name in `.env`. Delete the ones that aren't keys, such as `PORT`.
 
-In the project's root folder:
+   ```sh
+   secretspec init
+   ```
 
-```sh
-secretspec init
-```
+2. Run `keypin check` and do its steps in order. Run it again after each change.
 
-It declares each name in `.env` under `[profiles.default]`, with no values. Delete the ones that aren't keys, such as
-`PORT`. See secretspec's [quick start](https://secretspec.dev/quick-start/).
+   ```sh
+   keypin check
+   ```
 
-## Check the project
+3. Once `secretspec.toml` names your vault, copy the values in `.env` into it and run your app with them. For
+   `wrangler dev`, see [Troubleshooting](../reference/troubleshooting.md#wrangler-dev).
 
-```sh
-keypin check
-```
+   ```sh
+   secretspec import dotenv:.env
+   secretspec run -- npm run dev
+   ```
 
-`check` reads env files, wrangler configs and GitHub Actions workflows. It looks up each key's vault item, not its
-value, and the secret names at each destination. It writes nothing, and adds the project to `keypin status`.
+4. Save each production value in your vault. A secret that is only in GitHub or Cloudflare can't be read back, so
+   make a new key at the provider for it.
 
-Here `secretspec init` declared the two keys `.env` sets, a workflow uses `STRIPE_API_KEY` and the Worker requires
-`RESEND_API_KEY`:
+   ```sh
+   secretspec set STRIPE_API_KEY --profile production
+   ```
 
-```
-billing /work/billing · read 1 env file, 1 wrangler config, 1 workflow; GitHub acme/billing
-3 things to do, in this order:
-1 Sign in to Cloudflare
-    wrangler login
-  Or set KEYPIN_CLOUDFLARE_API_TOKEN to a Cloudflare API token.
-2 Fix /work/billing/secretspec.toml
-  /work/billing/secretspec.toml: [profiles.default] DATABASE_URL: names no provider in secretspec.toml, so CI and the console can't find its vault; add providers = ["..."] to it, or set [defaults] providers
-  /work/billing/secretspec.toml: [profiles.default] RESEND_API_KEY: names no provider in secretspec.toml, so CI and the console can't find its vault; add providers = ["..."] to it, or set [defaults] providers
-3 Name the vault in secretspec.toml
-  A secret's provider in secretspec.toml names its vault, so secretspec, CI and the console find it there.
-  Replace each <...> with the real value; keypin rejects a secretspec.toml that still has one:
+5. Add the TOML `keypin check` prints to `secretspec.toml`, then publish and answer `y`.
 
-[providers]
-onepassword = "onepassword://<vault>"
+   ```sh
+   keypin publish --all
+   ```
 
-[defaults]
-providers = ["onepassword"]
-
-  Then run keypin check again.
-```
-
-Do the steps in order:
-
-1. Sign in, and set up your vault's app ([1Password](../integrations/vaults/1password.md)); you do these, not keypin.
-2. Add the `[providers]` and `[defaults]` lines, with your 1Password vault's name in place of `<vault>`. To name
-   the account too, write `onepassword://<sign-in address>@<vault>`. Other vaults have their own URI; see
-   [secretspec.toml](../reference/secretspec-toml.md#where-each-value-lives). Add an empty `[profiles.production]`
-   too: keypin publishes from it.
-3. Move the keys in `.env`: [Run your app locally](run-your-app-locally.md).
-4. Add the production keys: [Ship to production](ship-to-production.md).
-
-A `Not checked:` line means `check` couldn't read something: it's unverified, not missing. Run `keypin check` again
-after each change; it exits 0 when everything checks out.
+To rotate a key, see [Rotating a key](../guides/rotating-a-key.md) and
+[Scheduled rotation](../guides/scheduled-rotation.md).

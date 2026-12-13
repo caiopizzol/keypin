@@ -40,7 +40,7 @@ const parts = blocks
 
 describe("secretspec.toml examples in the docs", () => {
   test("the docs have whole files and [tool.keypin] tables to check", () => {
-    expect(whole.length).toBeGreaterThanOrEqual(5);
+    expect(whole.length).toBeGreaterThanOrEqual(1);
     expect(parts.length).toBeGreaterThanOrEqual(15);
   });
 

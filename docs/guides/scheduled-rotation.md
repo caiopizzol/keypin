@@ -7,15 +7,13 @@ another vault, see [Other vaults](#other-vaults).
 ## Setup
 
 1. Move each key and its issuer's `admin` item into a vault for this project alone, as
-   [Service accounts](service-accounts.md) says, and point `[providers]` and each `admin` reference in
-   `secretspec.toml` at it. In a shared vault, this repository's token would reach other projects' keys.
+   [Service accounts](service-accounts.md) says.
 2. In Settings → Environments, create the environment `rotation`, and limit its deployment branches to the default
-   branch. A private repository on GitHub Free has no environment secrets. There, save steps 3 and 4's secrets and
-   variable in the repository instead of `rotation`, and delete `environment:` from the workflow, `--env rotation`
-   from the command below, and `environment = "rotation"` from step 7's publish targets.
-3. Create a service account with write access to that vault, and save its token as the secret
-   `OP_SERVICE_ACCOUNT_TOKEN` in `rotation`. By default, only 1Password owners and administrators can create one;
-   anyone else needs them to
+   branch. A private repository on GitHub Free has no environment secrets: save the secrets and variable in the
+   repository, and delete `environment:` from the workflow, `--env rotation` from the command below, and
+   `environment = "rotation"` from the publish targets.
+3. Create a service account and save its token in `rotation`. By default, only 1Password owners and administrators can
+   create one; anyone else needs them to
    [grant access](https://www.1password.dev/service-accounts/manage-service-accounts#manage-who-can-create-service-accounts).
    1Password shows the token only once; this saves it without printing it:
 
@@ -24,24 +22,20 @@ another vault, see [Other vaults](#other-vaults).
      gh secret set OP_SERVICE_ACCOUNT_TOKEN --env rotation -R acme/web
    ```
 
-   1Password allows `--expires-in` only under 90 days, and keypin can't read when it ends, so
-   [set a reminder](service-accounts.md#expiry) to replace the token before then. Without `--expires-in`, the token
-   keeps write access to the vault until you delete it. Admin keys stay in the vault, not in repo secrets.
+   1Password allows `--expires-in` only under 90 days. Without it, the token keeps write access until you delete it.
+   [Set a reminder](service-accounts.md#expiry) to replace it.
 
 4. [Register a GitHub App](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app)
    with no webhook and the repository permission Secrets set to Read and write, and install it on this repository
    only. Keys published to an environment also need Environments set to Read and write. In `rotation`, save its
-   Client ID as the variable `KEYPIN_APP_CLIENT_ID` and a private key it generates as the secret
-   `KEYPIN_APP_PRIVATE_KEY`. The workflow's own `GITHUB_TOKEN` can't write secrets.
+   Client ID and a private key it generates under the names the workflow reads. The workflow's own `GITHUB_TOKEN`
+   can't write secrets.
 5. Add the workflow below as `.github/workflows/rotate-keys.yml`, pinned to the keypin version you run on your
-   laptop, 0.46.0 or later: earlier versions refuse an App's token. It runs daily at 06:17 UTC; change the
-   [schedule](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
-   to run at other times.
-6. Every run, manual ones too, pushes `.keypin/` to the default branch with the workflow's `GITHUB_TOKEN`, which a
-   rule requiring a pull request or a status check rejects. Keep the branch free of such a rule, or keep `.keypin/` on
+   laptop, 0.46.0 or later: earlier versions refuse an App's token.
+6. Every run pushes `.keypin/` to the default branch with the workflow's `GITHUB_TOKEN`, which a rule requiring a pull
+   request or a status check rejects. Keep the branch free of such a rule, or keep `.keypin/` on
    [a branch of its own](#a-protected-default-branch).
-7. `keypin check` asks for the workflow's two secrets. The simple way is to
-   [ignore](../reference/secretspec-toml.md#toolkeypin) them:
+7. `keypin check` asks for the workflow's two secrets. [Ignore](../reference/secretspec-toml.md#toolkeypin) them:
 
    ```toml
    [tool.keypin]
@@ -50,11 +44,9 @@ another vault, see [Other vaults](#other-vaults).
 
    Or declare them in a profile no app runs with, so `keypin publish --all --profile rotation` writes them and
    `keypin status` shows when they're due. `inherit = false` keeps other profiles' keys out of it, not their vault:
-   keep these two in a vault the service account can't read, through a provider of their own (`bootstrap` below,
-   added to your `[providers]`), or it can read `KEYPIN_APP_PRIVATE_KEY`. In step 3, pipe the token to
-   `secretspec set OP_SERVICE_ACCOUNT_TOKEN --profile rotation`, and give each item a
-   [rotated date](../integrations/vaults/1password.md#rotated-date). Without a `production` profile, put this one
-   above the last, which `publish` and `rotate` use.
+   keep these two in a vault the service account can't read, through a provider of their own, or it can read
+   `KEYPIN_APP_PRIVATE_KEY`. In step 3, pipe the token to `secretspec set OP_SERVICE_ACCOUNT_TOKEN --profile rotation`,
+   and give each item a [rotated date](../integrations/vaults/1password.md#rotated-date).
 
    ```toml
    [providers]
@@ -75,11 +67,7 @@ another vault, see [Other vaults](#other-vaults).
    publish = [{ to = "github-actions", repo = "acme/web", environment = "rotation" }]
    ```
 
-8. A runner starts with no receipts, so a first write would wait for approval. From your laptop, publish each key,
-   run `keypin rotate --due`, and commit `.keypin/`. It asks before it rotates a key that's due: answer `n` to only
-   record what you published.
-9. Run the workflow with **check setup** checked. `keypin rotate --check` changes nothing, and fails with the next step
-   if a key, an admin key, the GitHub App or a receipt isn't ready. It can't see the App's Secrets permission
+8. Run the workflow with **check setup** checked. `keypin rotate --check` can't see the App's Secrets permission
    without writing a secret, so check that one yourself.
 
 ```yaml
@@ -158,9 +146,8 @@ jobs:
 ## A protected default branch
 
 When a rule on the default branch rejects the workflow's push, keep `.keypin/` on a branch no rule covers, such as
-`keypin/state`.
-
-In the workflow, add `STATE_BRANCH` to the job, restore `.keypin/` after checkout, and replace the last step:
+`keypin/state`. In the workflow, add `STATE_BRANCH` to the job, restore `.keypin/` after checkout, and replace the
+last step:
 
 ```yaml
 jobs:
@@ -188,7 +175,7 @@ jobs:
           git push origin "HEAD:refs/heads/$STATE_BRANCH"
 ```
 
-In step 8, push `.keypin/` to that branch in place of committing it to the default branch:
+Push the first `.keypin/` to that branch in place of the default branch:
 
 ```sh
 git switch -c keypin/state
@@ -205,38 +192,20 @@ fails to push rather than overwrite yours.
 
 ## Other vaults
 
-With Infisical or AWS Secrets Manager, the job signs in to the vault with GitHub Actions OIDC, so the repo stores no
-vault token. Set up the identity or role on the vault's page
+With Infisical or AWS Secrets Manager, the job signs in with GitHub Actions OIDC, so the repo stores no vault token.
+Set up the identity or role on the vault's page
 ([Infisical](../integrations/vaults/infisical.md#signing-in-from-github-actions),
 [AWS Secrets Manager](../integrations/vaults/aws-secrets-manager.md#signing-in-from-github-actions)), with write
-access to the keys and their admin keys. Because the job sets `environment: rotation`, its OIDC subject ends in
-`:environment:rotation`, not the branch, so trust that subject. In the workflow, add `id-token: write` under
-`permissions`, and set `KEYPIN_INFISICAL_IDENTITY_ID` or `KEYPIN_AWS_ROLE_ARN` in place of `KEYPIN_1PASSWORD` and
-`OP_SERVICE_ACCOUNT_TOKEN`, which then needn't be ignored. With Bitwarden Secrets Manager, save `BWS_ACCESS_TOKEN` as
-an Actions secret, set it in their place, and ignore it instead.
-
-Doppler keeps no rotated date, so scheduled rotation never rotates a Doppler key; see
-[Doppler](../integrations/vaults/doppler.md#rotated-date).
+access to the keys and their admin keys. Because the job sets `environment: rotation`, trust the OIDC subject that
+ends in `:environment:rotation`, not the branch. With Bitwarden Secrets Manager, save `BWS_ACCESS_TOKEN` as an
+Actions secret, set it in place of the 1Password variables, and ignore it instead.
 
 ## Runs
 
-`rotate --due` rotates each key that is due and has an `issuer`, and says why it skips the others. Without a
-terminal, `--yes` approves only routine writes, as in [publishing](publishing.md#steps). It exits 0 when no one needs
-to act, even while an old key waits for approval; 3 while a key is due and its old key still waits, every run until
-someone approves (`--check` too); and 1 when something failed, or a key's rotated date is missing or couldn't be read.
-
-Every run also checks the credentials it uses, on days nothing is due too. It fails when a Cloudflare admin token
-expires within 7 days of the key's next due date. A [service account](service-accounts.md#expiry)'s expiry can't be read.
-
 GitHub emails a failed scheduled run only to the account that last changed the `schedule` or re-enabled the workflow,
-and only if it turned on Actions [notifications](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs).
-To approve, run the workflow with **approve revoke** checked, and a key to approve only that one. keypin never
-revokes the Resend key a first rotation replaces: once nothing uses it, delete it at Resend yourself.
+and only if it turned on Actions
+[notifications](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs).
 
-Each run pushes `.keypin/rotation.json` and `.keypin/status.json` ([Files and state](../reference/files-and-state.md)).
-Neither holds a value, but `rotation.json` holds each key's provider ID, which can name a project or service account.
-In a public repository, anyone can see which keys exist and when an old one still works. Anyone who can push
-`.keypin/` can change those IDs, so keypin signs each rotation with the new key's value and revokes an old key only
-when that signature matches the vault's value and the provider confirms it isn't the vault's key. A rotation with no
-signature, such as one an older keypin recorded, isn't revoked: delete its old key yourself, then run `keypin rotate
-<KEY>` in a terminal to record it.
+Each run pushes `.keypin/rotation.json` and `.keypin/status.json`. Neither holds a value, but `rotation.json` holds
+each key's provider ID, which can name a project or service account. In a public repository, anyone can see which
+keys exist and when an old one still works.

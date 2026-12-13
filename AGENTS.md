@@ -9,8 +9,6 @@ README and `skills/keypin/SKILL.md` stay short. Before adding a line, ask whethe
 
 - Add only what someone needs to do the next step or avoid a mistake.
 - Don't explain what an error message or `--help` already tells the reader.
-- Leave edge cases to `docs/` or to the error message.
-- When you add a line, look for one to remove. A change should rarely grow the file.
 
 Pages in `docs/` are minimal, clean and concise: one job each, for someone building with keypin, with only what
 that job needs. Remove the rest, and link instead of repeating.

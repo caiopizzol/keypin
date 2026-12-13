@@ -76,6 +76,23 @@ describe("listRepoSecrets", () => {
     ]);
   });
 
+  test("a renamed repo's refused read still names the repo by its current name", async () => {
+    const fake = fakeFetch([
+      { status: 403, body: { message: "Forbidden" }, redirected: true },
+      { status: 200, body: { full_name: "acme/billing" }, redirected: true },
+    ]);
+    const read = await listRepoSecrets({
+      repo: "acme/old-billing",
+      token: async () => TOKEN,
+      fetch: fake.fetch,
+    });
+    expect(read).toEqual({
+      ok: false,
+      reason: "HTTP 403: the login isn't allowed to list acme/old-billing's secrets",
+      repo: "acme/billing",
+    });
+  });
+
   test("reads an environment's secrets, with its name escaped", async () => {
     const fake = fakeFetch([{ status: 200, body: { total_count: 1, secrets: [secret(1)] } }]);
     const read = await listRepoSecrets({

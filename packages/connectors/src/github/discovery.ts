@@ -165,6 +165,7 @@ async function lookUp(
   const origin = top ? await githubOrigin(host, project.root) : null;
   const github: Repo = {
     repo: null,
+    formerly: null,
     read: null,
     organization: null,
     environments: [],
@@ -180,8 +181,9 @@ async function lookUp(
       login = await configuredLogin(host, project);
       const read = await reading(origin.repo);
       github.read = read;
-      const repo = read.ok && "repo" in read ? read.repo : origin.repo;
+      const repo = "repo" in read ? read.repo : origin.repo;
       github.repo = repo;
+      if (repo.toLowerCase() !== origin.repo.toLowerCase()) github.formerly = origin.repo;
       if (!read.ok)
         project.unknown(
           `the Actions secrets of ${repo}`,

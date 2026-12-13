@@ -850,6 +850,72 @@ repo = "acme/billing"
     expect(run.stdout.text).not.toContain("acme/old-billing");
   });
 
+  test("a map that still publishes to a renamed repo's old name covers it", async () => {
+    const run = setup({
+      files: {
+        [MAP]: PUBLISHED.replace('repo = "acme/billing"', 'repo = "acme/old-billing"'),
+        [`${ROOT}/.env`]: null,
+      },
+      git: { "remote get-url origin": "git@github.com:acme/old-billing.git\n" },
+      github: {
+        ok: true,
+        secrets: [{ name: "STRIPE_API_KEY", updatedAt: null }],
+        repo: "acme/billing",
+      },
+      worker: { ok: true, secrets: [{ name: "RESEND_API_KEY", updatedAt: null }] },
+    });
+    expect(await cli(["check"], run.deps)).toBe(0);
+    expect(run.stdout.text).not.toContain("STRIPE_API_KEY");
+  });
+
+  test("a renamed repo's organization and environment secrets are read under its current name", async () => {
+    const reads: string[] = [];
+    const run = setup({
+      files: {
+        [MAP]: PUBLISHED,
+        [`${ROOT}/.env`]: null,
+        [`${ROOT}/.github/workflows/deploy.yml`]: `
+on: push
+jobs:
+  deploy:
+    environment: production
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo \${{ secrets.STRIPE_API_KEY }}
+`,
+      },
+      git: { "remote get-url origin": "git@github.com:acme/old-billing.git\n" },
+      deps: {
+        githubSecrets: async (repo, _login, environment) => {
+          reads.push(`${repo} ${environment ?? "repo"}`);
+          return environment === undefined
+            ? { ok: true, secrets: [], repo: "acme/billing" }
+            : { ok: true, secrets: [] };
+        },
+        organizationSecrets: async (repo) => {
+          reads.push(`${repo} organization`);
+          return { ok: true, secrets: [] };
+        },
+      },
+    });
+    await cli(["check"], run.deps);
+    expect(reads).toEqual([
+      "acme/old-billing repo",
+      "acme/billing organization",
+      "acme/billing production",
+    ]);
+  });
+
+  test("a renamed repo whose secrets can't be read still goes by its current name", async () => {
+    const run = setup({
+      files: { [MAP]: PUBLISHED, [`${ROOT}/.env`]: null },
+      git: { "remote get-url origin": "git@github.com:acme/old-billing.git\n" },
+      github: { ok: false, reason: "HTTP 403: no access", repo: "acme/billing" },
+    });
+    await cli(["check"], run.deps);
+    expect(run.stdout.text + run.stderr.text).not.toContain("acme/old-billing");
+  });
+
   test("a key whose prod table is inline gets an entry for its publish list instead", async () => {
     const map = `[project]
 name = "billing"

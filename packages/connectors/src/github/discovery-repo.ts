@@ -16,6 +16,7 @@ export interface Workflow {
 
 export interface Repo {
   repo: string | null;
+  formerly: string | null;
   read: StoreRead | null;
   organization: StoreRead | null;
   environments: { name: string; read: StoreRead }[];

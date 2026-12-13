@@ -4,8 +4,9 @@ keypin reads and rotates keys in [Infisical](https://infisical.com) projects. `c
 `rotate` work.
 
 keypin signs in as a machine identity, with
-[Universal Auth](https://infisical.com/docs/documentation/platform/identities/universal-auth) or an access token.
-secretspec reads `INFISICAL_CLIENT_ID` and `INFISICAL_CLIENT_SECRET` instead; only `INFISICAL_TOKEN` works for both.
+[Universal Auth](https://infisical.com/docs/documentation/platform/identities/universal-auth) in
+`INFISICAL_UNIVERSAL_AUTH_CLIENT_ID` and `INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET`, or an access token. secretspec reads
+`INFISICAL_CLIENT_ID` and `INFISICAL_CLIENT_SECRET` instead; only `INFISICAL_TOKEN` works for both.
 Add the identity to each project keypin reads, with read access to its environments. `keypin rotate` also needs
 write access. keypin doesn't create folders, so a secret's folder must exist before keypin first saves to it. The
 provider is in [secretspec.toml](../../reference/secretspec-toml.md).

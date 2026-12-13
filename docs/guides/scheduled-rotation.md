@@ -175,7 +175,7 @@ jobs:
           git push origin "HEAD:refs/heads/$STATE_BRANCH"
 ```
 
-Push the first `.keypin/` to that branch in place of the default branch:
+When `keypin rotate --check` asks you to commit `.keypin/`, push it to that branch in place of the default branch:
 
 ```sh
 git switch -c keypin/state

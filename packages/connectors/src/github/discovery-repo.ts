@@ -1,9 +1,9 @@
-import type { StoreRead } from "@keypin/core";
+import type { RepoRead, StoreRead } from "@keypin/core";
 import type { WorkflowRefs } from "./workflows";
 
 export interface WorkflowHost {
   git(folder: string, args: readonly string[]): Promise<string | null>;
-  githubSecrets(repo: string, login: string | null, environment?: string): Promise<StoreRead>;
+  githubSecrets(repo: string, login: string | null, environment?: string): Promise<RepoRead>;
   organizationSecrets(repo: string, login: string | null): Promise<StoreRead>;
   sshHostname(destination: string): Promise<string | null>;
 }

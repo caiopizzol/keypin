@@ -5,16 +5,24 @@ import { listRepoSecrets } from "../../src/github/index";
 const TOKEN = "token-sentinel-41b2";
 
 function fakeFetch(
-  replies: { status: number; body?: unknown; headers?: Record<string, string> }[],
+  replies: {
+    status: number;
+    body?: unknown;
+    headers?: Record<string, string>;
+    redirected?: boolean;
+  }[],
 ) {
   const requests: { method: string; url: string }[] = [];
   const fetch: Fetch = async (url, init) => {
     requests.push({ method: init.method, url });
     const reply = replies.shift() ?? { status: 500 };
-    return new Response(reply.body === undefined ? null : JSON.stringify(reply.body), {
+    const response = new Response(reply.body === undefined ? null : JSON.stringify(reply.body), {
       status: reply.status,
       headers: "headers" in reply ? reply.headers : undefined,
     });
+    return reply.redirected
+      ? Object.defineProperty(response, "redirected", { value: true })
+      : response;
   };
   return { fetch, requests };
 }
@@ -42,6 +50,30 @@ describe("listRepoSecrets", () => {
     expect(fake.requests[1]?.url).toBe(
       "https://api.github.com/repos/acme/billing/actions/secrets?per_page=100&page=2",
     );
+  });
+
+  test("a renamed repo's read follows GitHub's redirect and names the repo by its current name", async () => {
+    const fake = fakeFetch([
+      { status: 200, body: { total_count: 1, secrets: [secret(1)] }, redirected: true },
+      { status: 200, body: { full_name: "acme/billing" }, redirected: true },
+    ]);
+    const read = await listRepoSecrets({
+      repo: "acme/old-billing",
+      token: async () => TOKEN,
+      fetch: fake.fetch,
+    });
+    expect(read).toEqual({
+      ok: true,
+      secrets: [{ name: "KEY_1", updatedAt: "2026-11-01T00:00:00Z" }],
+      repo: "acme/billing",
+    });
+    expect(fake.requests).toEqual([
+      {
+        method: "GET",
+        url: "https://api.github.com/repos/acme/old-billing/actions/secrets?per_page=100&page=1",
+      },
+      { method: "GET", url: "https://api.github.com/repos/acme/old-billing" },
+    ]);
   });
 
   test("reads an environment's secrets, with its name escaped", async () => {

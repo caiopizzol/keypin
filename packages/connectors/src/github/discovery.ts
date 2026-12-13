@@ -180,28 +180,30 @@ async function lookUp(
       login = await configuredLogin(host, project);
       const read = await reading(origin.repo);
       github.read = read;
+      const repo = read.ok && "repo" in read ? read.repo : origin.repo;
+      github.repo = repo;
       if (!read.ok)
         project.unknown(
-          `the Actions secrets of ${origin.repo}`,
+          `the Actions secrets of ${repo}`,
           `as ${describeLogin(login)}: ${read.reason}`,
         );
       else {
         const shared = await host
-          .organizationSecrets(origin.repo, login)
+          .organizationSecrets(repo, login)
           .catch((error: unknown) => ({ ok: false as const, reason: messageOf(error) }));
         github.organization = shared;
         if (!shared.ok)
           project.unknown(
-            `the organization secrets shared with ${origin.repo}`,
+            `the organization secrets shared with ${repo}`,
             `as ${describeLogin(login)}: ${shared.reason}`,
           );
       }
       for (const name of jobEnvironments(workflows)) {
-        const read = await reading(origin.repo, name);
+        const read = await reading(repo, name);
         github.environments.push({ name, read });
         if (!read.ok)
           project.unknown(
-            `the secrets of the environment ${name} in ${origin.repo}`,
+            `the secrets of the environment ${name} in ${repo}`,
             `as ${describeLogin(login)}: ${read.reason}`,
           );
       }

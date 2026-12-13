@@ -1,7 +1,13 @@
 import { assert, describe, expect, test } from "vite-plus/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { isRecord, readSecretspec, SignInFailed, type StoreRead } from "@keypin/core";
+import {
+  isRecord,
+  readSecretspec,
+  type RepoRead,
+  SignInFailed,
+  type StoreRead,
+} from "@keypin/core";
 import { CloudflareReader } from "@keypin/connectors/cloudflare";
 import { fakeSignIn } from "@keypin/connectors/cloudflare/testing";
 import { cli } from "../src/cli";
@@ -106,7 +112,7 @@ const NO_STRIPE = PUBLISHED.replace(/\[profiles\.prod\.STRIPE_API_KEY\][^[]*/, "
 interface Setup {
   files?: Record<string, string | null>;
   git?: Record<string, string | null>;
-  github?: StoreRead | Error;
+  github?: RepoRead | Error;
   worker?: StoreRead | Error;
   deps?: Partial<Deps>;
   values?: Record<string, string>;
@@ -128,7 +134,7 @@ function setup(options: Setup = {}) {
     ...options.git,
   };
   const reached: string[] = [];
-  const answer = (reply: StoreRead | Error | undefined, fallback: StoreRead) => {
+  const answer = (reply: RepoRead | Error | undefined, fallback: StoreRead) => {
     if (reply instanceof Error) throw reply;
     return reply ?? fallback;
   };
@@ -217,7 +223,7 @@ function setup(options: Setup = {}) {
   };
 }
 
-function replied(reply: StoreRead | Error | undefined) {
+function replied(reply: RepoRead | Error | undefined) {
   return reply instanceof Error ? { thrown: reply.message } : reply;
 }
 
@@ -827,6 +833,21 @@ repo = "acme/billing"
     await cli(["check"], escaped.deps);
     expect(escaped.stdout.text).not.toContain("\u0085");
     expect(escaped.stdout.text.split("\n")[0]).toMatch(/^acme\\u0085billing \/work\/billing · /);
+  });
+
+  test("a renamed repo the git remote still names is the repo secretspec.toml publishes to", async () => {
+    const run = setup({
+      files: { [MAP]: PUBLISHED, [`${ROOT}/.env`]: null },
+      git: { "remote get-url origin": "git@github.com:acme/old-billing.git\n" },
+      github: {
+        ok: true,
+        secrets: [{ name: "STRIPE_API_KEY", updatedAt: null }],
+        repo: "acme/billing",
+      },
+      worker: { ok: true, secrets: [{ name: "RESEND_API_KEY", updatedAt: null }] },
+    });
+    expect(await run.record("renamed-repo", ["check"])).toBe(0);
+    expect(run.stdout.text).not.toContain("acme/old-billing");
   });
 
   test("a key whose prod table is inline gets an entry for its publish list instead", async () => {

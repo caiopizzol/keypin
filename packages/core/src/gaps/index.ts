@@ -227,14 +227,21 @@ export function findGaps(
     const copies = onRun ? missing : [];
     const elsewhere = missing.filter((name) => !copies.includes(name));
     for (const name of copies) {
-      const declaring = [
-        ...Object.entries(key(name)?.environments ?? {}).flatMap(([at, e]) => (e ? [at] : [])),
-        ...(keys?.local ?? []).flatMap((each) => (each.name === name ? [each.profile] : [])),
-      ];
+      const vaulted = Object.entries(key(name)?.environments ?? {}).flatMap(([at, e]) =>
+        e ? [at] : [],
+      );
+      const shell = (keys?.local ?? []).flatMap((each) =>
+        each.name === name ? [each.profile] : [],
+      );
+      const declaring = [...vaulted, ...shell];
       const one = declaring.length === 1;
       const profile = one ? declaring[0] : "<profile>";
+      const where = `${file.path} holds a value for ${name}, which secretspec.toml declares only in ${one ? "profile" : "profiles"} ${declaring.join(" and ")}`;
+      const run = `secretspec run --profile ${profile}`;
       problems.push(
-        `${file.path} holds a value for ${name}, which secretspec.toml declares only in ${one ? "profile" : "profiles"} ${declaring.join(" and ")}; to use ${one ? `the ${profile}` : "a profile's"} value, run the command with secretspec run --profile ${profile}`,
+        vaulted.length
+          ? `${where}; to use ${one ? `the ${profile}` : "a profile's"} value, run the command with ${run}`
+          : `${where}, which ${one ? "reads" : "read"} it from the environment or a .env file; set the ${one ? profile : "profile's"} value there, then run the command with ${run}`,
       );
     }
     if (file.tracked)

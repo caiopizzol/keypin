@@ -402,9 +402,9 @@ describe("keypin check on a whole project", () => {
       github: { ok: true, secrets: [{ name: "STRIPE_API_KEY", updatedAt: null }] },
       worker: { ok: true, secrets: [{ name: "RESEND_API_KEY", updatedAt: null }] },
     });
-    await cli(["check"], run.deps);
+    expect(await run.record("env-file-value-of-shell-profile", ["check"])).toBe(1);
     expect(run.stdout.text).toContain(
-      ".env holds a value for SESSION_SECRET, which secretspec.toml declares only in profile prod;",
+      ".env holds a value for SESSION_SECRET, which secretspec.toml declares only in profile prod, which reads it from the environment or a .env file; set the prod value there, then run the command with secretspec run --profile prod.",
     );
     expect(run.stdout.text).not.toContain("secretspec add SESSION_SECRET");
   });

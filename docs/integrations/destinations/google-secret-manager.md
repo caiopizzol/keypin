@@ -17,7 +17,7 @@ If an organization policy needs other locations or your own encryption key, crea
 user-managed replication first; otherwise keypin creates it with automatic replication. keypin never disables or
 destroys a version.
 
-keypin signs in as gcloud's account. On a Compute Engine VM, that's the VM's service account, which needs the
+keypin signs in as gcloud's account. When that's a Compute Engine VM's service account, the VM needs the
 `cloud-platform` access scope.
 
 ## Signing in from GitHub Actions

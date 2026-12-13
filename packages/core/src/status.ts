@@ -8,6 +8,7 @@ import type { Registry } from "./registry";
 import { ownedBy } from "./state";
 import { addDays, type Day } from "./days";
 import type { Generation } from "./secret";
+import { shellWord } from "./shell";
 
 const DUE_SOON_DAYS = 14;
 
@@ -85,7 +86,7 @@ export function buildStatus(input: StatusInput): Status {
         kind: "no-folder",
         severity: "problem",
         project,
-        message: `${project} no longer exists; run keypin unregister ${project}`,
+        message: `${project} no longer exists; run keypin unregister ${shellWord(project)}`,
       });
       continue;
     }

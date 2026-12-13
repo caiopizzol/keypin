@@ -98,10 +98,7 @@ export async function status(args: string[], deps: Deps): Promise<number> {
         kinds: deps.destinations,
         vaults: deps.vaults,
         out,
-        name: (project) => {
-          const map = maps.get(project);
-          return map?.ok ? map.map.project : basename(project);
-        },
+        name: nameOf(registry.projects, maps),
         publish: command("publish"),
         rotate: command("rotate"),
         rotates: (row) => row.issuer !== null && row.destinations.length > 0,
@@ -212,6 +209,24 @@ interface Context {
   publish: (row: StatusRow) => string;
   rotate: (row: StatusRow) => string;
   rotates: (row: StatusRow) => boolean;
+}
+
+function nameOf(
+  projects: readonly string[],
+  maps: ReadonlyMap<string, MapResult>,
+): (project: string) => string {
+  const named = (project: string) => {
+    const map = maps.get(project);
+    return map?.ok ? map.map.project : basename(project);
+  };
+  return (project) => {
+    const name = named(project);
+    const shared = projects.filter((other) => named(other) === name).length > 1;
+    return (shared ? basename(project) : name).replace(
+      /\p{Cc}/gu,
+      (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`,
+    );
+  };
 }
 
 function render(result: Status, projects: readonly string[], context: Context): string {

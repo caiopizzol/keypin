@@ -224,6 +224,36 @@ describe("keypin status", () => {
     expect(stdout.text).toContain("\n  web SESSION_SECRET (prod): ");
   });
 
+  test("two folders with one project name keep their folder names, and a name can't add a line", async () => {
+    const files = memoryFiles({
+      [REGISTRY]: registryWith("/work/web", "/work/1a2b3c4d", "/work/billing"),
+      "/work/web/secretspec.toml": WEB_MAP,
+      "/work/1a2b3c4d/secretspec.toml": WEB_MAP,
+      "/work/billing/secretspec.toml": BILLING_MAP.replace(
+        'name = "billing"',
+        'name = "bill\\ning"',
+      ),
+    });
+    files.folders.add("/work/1a2b3c4d");
+    const { deps, stdout } = fakeDeps({
+      disk: files,
+      backend: fakeVault({ metadata: METADATA }).vault,
+    });
+    await cli(["status"], deps);
+    expect(stdout.text).toContain("\n  web SESSION_SECRET (prod): ");
+    expect(stdout.text).toContain("\n  1a2b3c4d SESSION_SECRET (prod): ");
+    expect(stdout.text).toContain("\nbill\\u000aing /work/billing\n");
+  });
+
+  test("the unregister to run quotes a folder with a space", async () => {
+    const files = memoryFiles({ [REGISTRY]: registryWith("/work/old tree") });
+    const { deps, stdout } = fakeDeps({ disk: files });
+    expect(await cli(["status"], deps)).toBe(1);
+    expect(stdout.text).toContain(
+      "  /work/old tree no longer exists; run keypin unregister '/work/old tree'\n",
+    );
+  });
+
   test("a project with no keys yet is a problem that points at check", async () => {
     for (const map of [
       TEMPLATE,

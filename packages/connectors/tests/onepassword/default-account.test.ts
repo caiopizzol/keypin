@@ -7,13 +7,25 @@ const ID = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const USER = "ZYXWVUTSRQPONMLKJIHGFEDCBA";
 const config = (body: Record<string, unknown>) => (path: string) =>
   path === `${HOME}/.config/op/config` ? JSON.stringify(body) : null;
+const appSignIn = config({ latest_signin: "", system_auth_latest_signin: USER, accounts: [] });
+const unlisted = async () => {
+  throw new Error("op account list ran");
+};
+const opList = (output: string | null) => {
+  const ran: string[] = [];
+  const list = async () => {
+    ran.push("op account list");
+    return output;
+  };
+  return { ran, list };
+};
 
 describe("the default 1Password account, for a provider that names none", () => {
-  test("OP_ACCOUNT comes first, as for the 1Password CLI", () => {
-    expect(defaultAccount({ OP_ACCOUNT: " acme " }, config({}), HOME)).toBe("acme");
+  test("OP_ACCOUNT comes first, as for the 1Password CLI", async () => {
+    expect(await defaultAccount({ OP_ACCOUNT: " acme " }, config({}), HOME, unlisted)).toBe("acme");
   });
 
-  test("then the account of the user the 1Password app signed the CLI in as last", () => {
+  test("then the account of the user the 1Password app signed the CLI in as last", async () => {
     const read = config({
       latest_signin: "",
       system_auth_latest_signin: USER,
@@ -22,29 +34,45 @@ describe("the default 1Password account, for a provider that names none", () => 
         { shorthand: "my", accountUUID: ID, url: "https://my.1password.com", userUUID: USER },
       ],
     });
-    expect(defaultAccount({}, read, HOME)).toBe(ID);
+    expect(await defaultAccount({}, read, HOME, unlisted)).toBe(ID);
   });
 
-  test("a user the config doesn't map to an account can't sign in, and says what it tried", async () => {
-    const read = config({ latest_signin: "", system_auth_latest_signin: USER, accounts: [] });
-    const asked: string[] = [];
-    const connect = withDefaultAccount(
-      async (account) => {
-        asked.push(account);
-        throw new Error("stop");
-      },
-      () => defaultAccount({}, read, HOME),
+  test("a user the config doesn't list is looked up with op account list", async () => {
+    const { ran, list } = opList(
+      JSON.stringify([
+        { url: "other.1password.com", user_uuid: "Y", account_uuid: "X" },
+        { url: "my.1password.com", user_uuid: USER, account_uuid: ID },
+      ]),
     );
-    const refused = await connect("").catch((error: unknown) => error);
-    expect(asked).toEqual([]);
-    expect(refused).toBeInstanceOf(SignInFailed);
-    expect(refused).toMatchObject({
-      message: `secretspec.toml's onepassword:// provider names no account, and the 1Password app last signed the CLI in as user ${USER}, which ${HOME}/.config/op/config doesn't map to an account; set OP_ACCOUNT, or write onepassword://<sign-in address>@<vault>`,
-      reason: { kind: "unknown-account" },
-    });
+    expect(await defaultAccount({}, appSignIn, HOME, list)).toBe(ID);
+    expect(ran).toEqual(["op account list"]);
   });
 
-  test("then the CLI's last sign-in, by its account ID", () => {
+  test("a user neither the config nor op maps to an account can't sign in, and says what it tried", async () => {
+    for (const output of [
+      null,
+      "not json",
+      JSON.stringify([{ user_uuid: "Y", account_uuid: "X" }]),
+    ]) {
+      const asked: string[] = [];
+      const connect = withDefaultAccount(
+        async (account) => {
+          asked.push(account);
+          throw new Error("stop");
+        },
+        () => defaultAccount({}, appSignIn, HOME, opList(output).list),
+      );
+      const refused = await connect("").catch((error: unknown) => error);
+      expect(asked).toEqual([]);
+      expect(refused).toBeInstanceOf(SignInFailed);
+      expect(refused).toMatchObject({
+        message: `secretspec.toml's onepassword:// provider names no account, and the 1Password app last signed the CLI in as user ${USER}, which neither ${HOME}/.config/op/config nor op account list maps to an account; set OP_ACCOUNT, or write onepassword://<sign-in address>@<vault>`,
+        reason: { kind: "unknown-account" },
+      });
+    }
+  });
+
+  test("then the CLI's last sign-in, by its account ID", async () => {
     const read = config({
       latest_signin: "my",
       accounts: [
@@ -52,17 +80,17 @@ describe("the default 1Password account, for a provider that names none", () => 
         { shorthand: "my", accountUUID: ID },
       ],
     });
-    expect(defaultAccount({}, read, HOME)).toBe(ID);
+    expect(await defaultAccount({}, read, HOME, unlisted)).toBe(ID);
   });
 
-  test("OP_CONFIG_DIR moves the config, and no config means no account", () => {
+  test("OP_CONFIG_DIR moves the config, and no config means no account", async () => {
     const read = (path: string) =>
       path === "/etc/op/config"
         ? JSON.stringify({ latest_signin: "my", accounts: [{ shorthand: "my", accountUUID: ID }] })
         : null;
-    expect(defaultAccount({ OP_CONFIG_DIR: "/etc/op" }, read, HOME)).toBe(ID);
-    expect(defaultAccount({}, () => null, HOME)).toBeNull();
-    expect(defaultAccount({}, () => "not json", HOME)).toBeNull();
+    expect(await defaultAccount({ OP_CONFIG_DIR: "/etc/op" }, read, HOME, unlisted)).toBe(ID);
+    expect(await defaultAccount({}, () => null, HOME, unlisted)).toBeNull();
+    expect(await defaultAccount({}, () => "not json", HOME, unlisted)).toBeNull();
   });
 
   test("an account in the URI is used as it is, and no account anywhere can't sign in", async () => {
@@ -72,7 +100,7 @@ describe("the default 1Password account, for a provider that names none", () => 
         asked.push(account);
         throw new Error("stop");
       },
-      () => null,
+      async () => null,
     );
     await expect(connect("my.1password.com")).rejects.toThrow("stop");
     expect(asked).toEqual(["my.1password.com"]);
@@ -89,7 +117,7 @@ describe("the default 1Password account, for a provider that names none", () => 
         asked.push(account);
         throw new Error("stop");
       },
-      () => ID,
+      async () => ID,
     );
     await expect(connect("")).rejects.toThrow("stop");
     expect(asked).toEqual([ID]);

@@ -2,15 +2,12 @@
 
 ## Introduction
 
-- [What keypin is](introduction/what-keypin-is.md)
 - [How it works](introduction/how-it-works.md)
 - [Install](introduction/install.md)
 
 ## Get started
 
 - [Your first project](get-started/your-first-project.md)
-- [Run your app locally](get-started/run-your-app-locally.md)
-- [Ship to production](get-started/ship-to-production.md)
 
 ## Guides
 
@@ -36,8 +33,7 @@ Rotate every key that is due in your own GitHub Actions, with approval before th
 
 ### See every key across projects
 
-`keypin status` lists every project's keys and when each is due. The [console](https://keypin.dev/console/) shows
-what's overdue in each repo you share, and what to rotate next.
+The [console](https://keypin.dev/console/) shows what's overdue in each repo you share, and what to rotate next.
 
 ### Publish a key
 
@@ -64,4 +60,3 @@ Write a key from your vault to CI and hosting, or move it there from a `.env` fi
 
 - [secretspec.toml](reference/secretspec-toml.md)
 - [Troubleshooting](reference/troubleshooting.md)
-- [Files and state](reference/files-and-state.md)

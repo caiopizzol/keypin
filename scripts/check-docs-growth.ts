@@ -54,7 +54,7 @@ if (import.meta.main) {
     process.exitCode = 1;
   } else if (problems.length > 0 && override === null) {
     process.stderr.write(
-      `${problems.join("\n")} (limit ${LIMIT} per PR).\nAGENTS.md: when you add a line, remove one; move details to docs/ or leave them to the error message. If the growth is needed, add a "Docs-Growth: <reason>" trailer to a commit in this PR. See docs/development.md#guardrails.\n`,
+      `${problems.join("\n")} (limit ${LIMIT} per PR).\nWhen you add a line, remove one; move details to docs/ or leave them to the error message. If the growth is needed, add a "Docs-Growth: <reason>" trailer to a commit in this PR.\n`,
     );
     process.exitCode = 1;
   }

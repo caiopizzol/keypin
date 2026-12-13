@@ -17,16 +17,12 @@ the app with them (`secretspec run`).
 - When a command waits for 1Password, tell the user to approve it. Never set `KEYPIN_1PASSWORD`,
   `OP_SERVICE_ACCOUNT_TOKEN` or another vault's credentials.
 - Add `--reason "<why>"` to every `secretspec` command you run.
-- Put keypin's fields only in `[tool.keypin]` tables.
 - Run `keypin --help` first, and use only what it lists.
 
 ## Set up
 
 1. No `secretspec.toml`: the user runs `secretspec init`.
-2. Run `keypin check --json`, and again after each change. It writes nothing and prints no value.
-   - `prerequisites`: tools and logins the user sets up, not you.
-   - `problems`: each says what to run or add. Exit 0 means nothing to fix.
-   - `unknown`: unverified, never missing.
+2. Run `keypin check --json`. Its `prerequisites` are tools and logins the user sets up, not you.
 3. Ask the user in one message: which names in `local` are secrets, which vault to use, which profiles they use
    besides `default` and `production`, and whether each production secret is in the vault. A secret only in GitHub
    or Cloudflare can't be read back: the user makes a new key and saves it with `secretspec set`.
@@ -37,22 +33,15 @@ the app with them (`secretspec run`).
 6. Once the user has run them, or right away if there are none, run `keypin check --json` again and, with their
    agreement, add only that run's `add` TOML. Ask for every `<...>` in one list.
 
-## Publish
+## Publish and rotate
 
-1. Run `keypin publish --all --plan` (or `keypin publish NAME --plan`) and show the plan. It writes nothing.
-2. Exit 3: give the user the printed command to run in a terminal. Exit 0: nothing to write. Exit 1: show the
-   problem.
-3. Use `--yes` only when the user asks and the plan says it's routine.
-
-## Rotate
-
+- Use `--yes` only when the user asks and the plan says it's routine.
 - With an `issuer`: run `keypin rotate NAME --plan`, show the plan, and give the user the printed command.
 - Without one: the user makes a new value at the provider and saves it with `secretspec set` (or in the vault, for a
   `ref` secretspec only reads, such as AWS Secrets Manager's), with today's rotated date. Then publish it, and remind
   them to revoke the old key.
 - Before an old key is revoked, ask the user to confirm nothing still uses it. A published secret isn't proof a
   deployment picked it up.
-- `keypin status --json` lists every project's keys and when each is due.
 
 Details: [How it works](https://github.com/caiopizzol/keypin/blob/main/docs/introduction/how-it-works.md),
 [secretspec.toml](https://github.com/caiopizzol/keypin/blob/main/docs/reference/secretspec-toml.md),

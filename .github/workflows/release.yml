@@ -73,7 +73,7 @@ jobs:
             esac
           done
           if [ -n "$missing" ]; then
-            echo "::error::Not on npm yet:$missing. Trusted publishing can't create a package, so nothing was published. Publish a first version of each by hand and add release.yml as its trusted publisher (docs/development.md, Releases), then re-run this workflow."
+            echo "::error::Not on npm yet:$missing. Trusted publishing can't create a package, so nothing was published. Publish a first version of each by hand and add release.yml as its trusted publisher, then re-run this workflow."
             exit 1
           fi
 

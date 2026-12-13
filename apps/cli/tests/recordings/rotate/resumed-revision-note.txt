@@ -219,7 +219,7 @@ ok     GitHub        acme/mailer           as acme, account acme
 Resuming: keypin created key key-2 at Resend on 2026-11-09T12:00:00.000Z, and 1Password holds it.
 
 Rotated RESEND_API_KEY (prod): the new key is in 1Password and the 2 destinations in secretspec.toml.
-Cloud Run reads a secret in an environment variable when an instance starts; deploy a new revision, move traffic to it, and name the new version if the service pins one.
+Cloud Run services that read the secret as an environment variable need a new revision with traffic moved to it, naming the new version if they pin one; a file mounted at latest updates on its own.
 The old key key-1 still works. Revoke it once nothing uses it.
 To revoke it later, run this in a terminal:
   cd /work/billing && /opt/bun/bin/bun --no-env-file /home/me/keypin/apps/cli/src/main.ts rotate RESEND_API_KEY

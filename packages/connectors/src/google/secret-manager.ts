@@ -16,7 +16,7 @@ const EDITOR = "Secret Manager Editor role (roles/secretmanager.editor)";
 const ADDER = "Secret Manager Secret Version Adder role (roles/secretmanager.secretVersionAdder)";
 const ADD = "secretmanager.versions.add";
 export const NEW_REVISION =
-  "Cloud Run reads a secret in an environment variable when an instance starts; deploy a new revision, move traffic to it, and name the new version if the service pins one";
+  "Cloud Run services that read the secret as an environment variable need a new revision with traffic moved to it, naming the new version if they pin one; a file mounted at latest updates on its own";
 
 export interface SecretManagerOptions {
   project: string;

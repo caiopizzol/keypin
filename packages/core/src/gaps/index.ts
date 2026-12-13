@@ -18,6 +18,7 @@ import { providerLines } from "./providers";
 import { tomlToAdd } from "./toml-to-add";
 
 const PUBLISH_PROFILE = "production";
+const PUBLIC = /^(VITE|NEXT_PUBLIC|PUBLIC|EXPO_PUBLIC)_/;
 
 export type { Fix, Gaps, LocalFile, Need, ProjectScan } from "./report";
 export { providerLines, type ProviderLines } from "./providers";
@@ -214,14 +215,31 @@ export function findGaps(
         ? `declare them in ${run}; if they're the values of another profile, add it to secretspec.toml and set SECRETSPEC_PROFILE=<name>`
         : null;
     const other = caveat === null ? "" : `; these commands ${caveat}`;
-    const names = file.names.filter(isVariableName);
+    const names = file.names.filter((name) => isVariableName(name) && !PUBLIC.test(name));
     const key = (name: string) => keys?.keys.find((k) => k.name === name);
     const declared = (name: string) => key(name) !== undefined || readsLocally(name, null);
     const unmapped = names.filter((name) => !ignoring(name) && !declared(name));
-    const elsewhere = names.filter(
+    const missing = names.filter(
       (name) => declared(name) && !key(name)?.environments[env] && !readsLocally(name, env),
     );
-    local.push({ file: file.path, tracked: file.tracked, unmapped, elsewhere });
+    local.push({ file: file.path, tracked: file.tracked, unmapped, elsewhere: missing });
+    const onRun = env === run && caveat === null;
+    const copies = onRun ? missing.filter((name) => key(name) !== undefined) : [];
+    const elsewhere = missing.filter((name) => !copies.includes(name));
+    if (copies.length) {
+      const declaring = [
+        ...new Set(
+          copies.flatMap((name) =>
+            Object.entries(key(name)?.environments ?? {}).flatMap(([at, e]) => (e ? [at] : [])),
+          ),
+        ),
+      ];
+      const one = declaring.length === 1;
+      const it = copies.length === 1 ? "it" : "them";
+      problems.push(
+        `${file.path} sets ${copies.join(", ")}, which secretspec.toml declares only in ${one ? "profile" : "profiles"} ${declaring.join(" and ")}, so ${file.path} holds a local copy; remove ${it} from ${file.path}, or read ${it} with secretspec run --profile ${one ? declaring[0] : "<profile>"}`,
+      );
+    }
     if (file.tracked)
       fix({
         kind: "tracked",

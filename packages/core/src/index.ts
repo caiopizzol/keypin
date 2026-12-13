@@ -126,6 +126,7 @@ export {
   writeStatusFile,
 } from "./status-file";
 export {
+  committedReceipts,
   deliveredTo,
   loadRotationFile,
   removedBehind,

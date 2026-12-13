@@ -2,6 +2,7 @@ import { basename, dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import {
   buildStatus,
+  committedReceipts,
   deliveredTo,
   type DestinationKinds,
   envFlag,
@@ -19,7 +20,6 @@ import {
   restoreIssued,
   rotates as rotationEntry,
   rotationRecord,
-  type Receipt,
   type RotationFile,
   type Status,
   type StatusRow,
@@ -112,7 +112,13 @@ export async function status(args: string[], deps: Deps): Promise<number> {
     registry,
     maps,
     gone,
-    receipts: [...state.receipts, ...committedReceipts(maps, rotations)],
+    receipts: [
+      ...state.receipts,
+      ...[...rotations].flatMap(([project, file]) => {
+        const result = maps.get(project);
+        return file && result?.ok ? committedReceipts(file, result.map) : [];
+      }),
+    ],
     metadata: (ref) => metadata.dates.get(refKey(ref)) ?? null,
     today,
   });
@@ -191,35 +197,6 @@ export async function writeStatus(deps: Deps, map: KeysMap, keepDates: boolean):
       : `${out.mark(true)} ${shown} has these dates already; left it as it is`,
   );
   return true;
-}
-
-function committedReceipts(
-  maps: ReadonlyMap<string, MapResult>,
-  rotations: ReadonlyMap<string, RotationFile | null>,
-): Receipt[] {
-  return [...rotations].flatMap(([project, file]) => {
-    const result = maps.get(project);
-    if (!file || !result?.ok) return [];
-    const { map } = result;
-    return file.published.flatMap((write): Receipt[] => {
-      const entry = rotationEntry(map, write.key, write.environment);
-      if (!entry) return [];
-      return [
-        {
-          keyId: write.key,
-          environment: write.environment,
-          mapFile: map.file,
-          source: entry.ref,
-          sourceIds: null,
-          destinationId: write.destination,
-          generation: write.generation,
-          account: { pinned: write.account, publisher: "unknown", destinationAccount: "unknown" },
-          at: write.at,
-          evidence: {},
-        },
-      ];
-    });
-  });
 }
 
 function refsOf(maps: readonly KeysMap[]): KeyRef[] {

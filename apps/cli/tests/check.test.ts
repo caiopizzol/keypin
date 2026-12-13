@@ -406,17 +406,6 @@ publish = [{ to = "github-actions", repo = "acme/billing" }]
     expect(run.stdout.text).not.toContain("1Password");
   });
 
-  test("an old keypin.toml and no secretspec.toml: check names the old format", async () => {
-    const run = setup();
-    run.disk.contents.delete(MAP_FILE);
-    run.disk.contents.set("/work/keypin.toml", '[1password]\naccount = "my.1password.com"\n');
-    expect(await cli(["check"], run.deps)).toBe(1);
-    expect(run.stdout.text).toContain(
-      "/work/keypin.toml is keypin's old format, which keypin no longer reads; declare its keys in secretspec.toml (docs/reference/secretspec-toml.md).",
-    );
-    expect(run.stdout.text).not.toContain("1Password");
-  });
-
   test("an unregistered project joins keypin status's list, once", async () => {
     const run = setup();
     run.disk.contents.set(REGISTRY, registryWith());

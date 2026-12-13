@@ -49,7 +49,7 @@ providers = ["onepassword"]
 
 Do the steps in order:
 
-1. Sign in; you do this, not keypin.
+1. Sign in, and set up your vault's app ([1Password](../integrations/vaults/1password.md)); you do these, not keypin.
 2. Add the `[providers]` and `[defaults]` lines, with your 1Password vault's name in place of `<vault>`. To name
    the account too, write `onepassword://<sign-in address>@<vault>`. Other vaults have their own URI; see
    [secretspec.toml](../reference/secretspec-toml.md#where-each-value-lives). Add an empty `[profiles.production]`

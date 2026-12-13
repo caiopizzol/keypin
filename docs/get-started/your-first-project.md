@@ -3,7 +3,8 @@
 This page takes one project from `secretspec init` to its first publish. Run each command in the project's root
 folder.
 
-1. `secretspec init` declares each name in `.env`. Delete the ones that aren't keys, such as `PORT`.
+1. `secretspec init` declares each name in `.env`. Delete the ones that aren't keys, such as `PORT`, and add an
+   empty `[profiles.production]`: keypin publishes from it.
 
    ```sh
    secretspec init
@@ -23,14 +24,14 @@ folder.
    secretspec run -- npm run dev
    ```
 
-4. Save each production value in your vault. A secret that is only in GitHub or Cloudflare can't be read back, so
-   make a new key at the provider for it.
+4. Add the TOML `keypin check` prints for your production keys, then save each value in your vault. A secret that is
+   only in GitHub or Cloudflare can't be read back, so make a new key at the provider for it.
 
    ```sh
    secretspec set STRIPE_API_KEY --profile production
    ```
 
-5. Add the TOML `keypin check` prints to `secretspec.toml`, then publish and answer `y`.
+5. Publish, and answer `y`.
 
    ```sh
    keypin publish --all

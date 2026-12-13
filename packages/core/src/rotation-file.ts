@@ -290,6 +290,27 @@ export async function restoreReceipts(input: {
   return restored.length ? { ...state, receipts: [...state.receipts, ...restored] } : state;
 }
 
+export function committedReceipts(file: RotationFile, map: KeysMap): Receipt[] {
+  return file.published.flatMap((write): Receipt[] => {
+    const entry = rotates(map, write.key, write.environment);
+    if (!entry) return [];
+    return [
+      {
+        keyId: write.key,
+        environment: write.environment,
+        mapFile: map.file,
+        source: entry.ref,
+        sourceIds: null,
+        destinationId: write.destination,
+        generation: write.generation,
+        account: { pinned: write.account, publisher: "unknown", destinationAccount: "unknown" },
+        at: write.at,
+        evidence: {},
+      },
+    ];
+  });
+}
+
 export function rotationRecord(
   file: RotationFile,
   map: KeysMap,

@@ -630,6 +630,28 @@ describe("keypin in a real terminal", () => {
   );
 
   test(
+    "status names the approval when a scheduled run's old key waits, and that command revokes it",
+    async () => {
+      const status = await drive({ scenario: "resend-scheduled-waiting", args: ["status"] });
+      const approve = "keypin rotate RESEND_API_KEY --approve-revoke in <sandbox>/billing.";
+      expect(status.screen).toContain(`waits for approval. Once nothing uses it, run ${approve}`);
+      expect(status.screen).not.toContain("Run keypin rotate");
+      expect(status.screen).toContain("✓ GitHub  ✓ Cloudflare");
+      expect(status.screen).not.toContain("no record of publishing");
+      const revoke = await drive({
+        scenario: "resend-scheduled-waiting",
+        args: ["rotate", "RESEND_API_KEY", "--approve-revoke"],
+        answers: ["y"],
+      });
+      expect(revoke.exit).toBe(0);
+      expect(revoke.effects).toEqual(["resend revoke re-older"]);
+      clean(status);
+      clean(revoke);
+    },
+    SLOW,
+  );
+
+  test(
     "check in an empty repository says to run secretspec init, and lists nothing",
     async () => {
       const result = await drive({ scenario: "fresh", args: ["check"] });

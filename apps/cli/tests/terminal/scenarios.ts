@@ -1676,6 +1676,47 @@ jobs:
     },
     resend: { keys: ["re-older", "re-old"] },
   },
+  "resend-scheduled-waiting": {
+    ...resend,
+    about:
+      "resend, but a scheduled run rotated it: only .keypin/rotation.json records key re-old, and the old key re-older waits to be revoked",
+    files: {
+      ...resend.files,
+      ".keypin/rotation.json": JSON.stringify({
+        version: 1,
+        issued: [
+          {
+            key: "RESEND_API_KEY",
+            environment: "prod",
+            issuer: "resend",
+            id: "re-old",
+            generation: RESEND_OLD_GENERATION,
+            at: RESEND_ISSUED.at,
+            old: { id: "re-older", generation: "0000000000000000", revoked: false },
+            proof: RESEND_ISSUED.proof,
+          },
+        ],
+        published: [
+          ["github-actions:acme/mailer:RESEND_API_KEY", "acme", "c247a1de5088b510"],
+          [
+            "cloudflare-worker:mailer:RESEND_API_KEY",
+            "11111111111111111111111111111111",
+            "a577fff36c1043a2",
+          ],
+        ].map(([destination, account, approved]) => ({
+          key: "RESEND_API_KEY",
+          environment: "prod",
+          destination,
+          account,
+          generation: RESEND_OLD_GENERATION,
+          at: RESEND_ISSUED.at,
+          approved,
+        })),
+      }),
+    },
+    state: { version: 5, receipts: [], operations: [], issued: [] },
+    resend: { keys: ["re-older", "re-old"] },
+  },
   "resend-worker-down": {
     ...resend,
     about: "resend, but the Cloudflare Worker rejects the write",

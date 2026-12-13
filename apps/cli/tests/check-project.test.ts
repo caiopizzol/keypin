@@ -928,6 +928,48 @@ jobs:
     );
   });
 
+  const heldByWorker = (publish: string) => {
+    const map = PUBLISHED.replace(
+      'publish = [{ to = "github-actions", repo = "acme/billing" }]',
+      publish,
+    );
+    return setup({
+      files: {
+        [MAP]: map,
+        [`${ROOT}/.env`]: null,
+        [`${ROOT}/wrangler.toml`]:
+          PROJECT[`${ROOT}/wrangler.toml`]?.replace(
+            'required = ["RESEND_API_KEY"]',
+            'required = ["RESEND_API_KEY", "STRIPE_API_KEY"]',
+          ) ?? null,
+      },
+      worker: {
+        ok: true,
+        secrets: [
+          { name: "RESEND_API_KEY", updatedAt: null },
+          { name: "STRIPE_API_KEY", updatedAt: null },
+        ],
+      },
+    });
+  };
+  const lineOf = (text: string, part: string) =>
+    text.split("\n").find((line) => line.includes(part)) ?? "";
+
+  test("an edit for a place that lacks a key leaves out a place that already has it", async () => {
+    const run = heldByWorker('publish = [{ to = "github-actions", repo = "acme/other" }]');
+    expect(await run.record("held-left-out-of-edit", ["check"])).toBe(1);
+    expect(lineOf(run.stdout.text, "acme/billing doesn't")).not.toContain("cloudflare-worker");
+  });
+
+  test("a held place's own edit keeps the missing place when it sets the whole publish list", async () => {
+    const run = heldByWorker("");
+    await cli(["check"], run.deps);
+    expect(lineOf(run.stdout.text, "acme/billing doesn't")).not.toContain("cloudflare-worker");
+    expect(lineOf(run.stdout.text, "already has it")).toContain(
+      'Set publish = [{ to = "github-actions", repo = "acme/billing" }, { to = "cloudflare-worker"',
+    );
+  });
+
   test("a key whose prod table is inline gets an entry for its publish list instead", async () => {
     const map = `[project]
 name = "billing"

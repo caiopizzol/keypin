@@ -157,6 +157,7 @@ export {
   type ProjectReader,
   type Scanned,
   type Slot,
+  type RepoRead,
   type StoreRead,
 } from "./discovery";
 export {

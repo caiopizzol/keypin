@@ -14,6 +14,8 @@ export type StoreRead =
   | { ok: true; secrets: { name: string; updatedAt: string | null }[] }
   | { ok: false; reason: string };
 
+export type RepoRead = StoreRead | (StoreRead & { repo: string });
+
 export interface ProjectReader {
   readonly root: string;
   readonly found: readonly string[];

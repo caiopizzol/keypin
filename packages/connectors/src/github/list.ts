@@ -1,4 +1,4 @@
-import { type Fetch, isRecord, type StoreRead } from "@keypin/core";
+import { type Fetch, isRecord, type RepoRead, type StoreRead } from "@keypin/core";
 import { secretsPath } from "./github";
 import { ssoFix } from "./refusal";
 
@@ -11,7 +11,7 @@ export async function listRepoSecrets(options: {
   organization?: boolean;
   token: () => Promise<string>;
   fetch?: Fetch;
-}): Promise<StoreRead> {
+}): Promise<RepoRead> {
   if (!REPO.test(options.repo))
     return {
       ok: false,
@@ -24,20 +24,31 @@ export async function listRepoSecrets(options: {
   } catch (error) {
     return { ok: false, reason: error instanceof Error ? error.message : "no GitHub token" };
   }
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    Accept: "application/vnd.github+json",
+    "X-GitHub-Api-Version": "2022-11-28",
+  };
+  let moved = false;
+  const read = await readPages(options, async (path) => {
+    const response = await fetch(`${API}${path}`, { method: "GET", headers });
+    moved ||= response.redirected;
+    return response;
+  });
+  const repo = moved ? await currentName(fetch, options.repo, headers) : null;
+  return repo === null ? read : { ...read, repo };
+}
+
+async function readPages(
+  options: { repo: string; environment?: string; organization?: boolean },
+  get: (path: string) => Promise<Response>,
+): Promise<StoreRead> {
   const secrets: { name: string; updatedAt: string | null }[] = [];
   for (let page = 1; ; page++) {
     const scope = options.organization
       ? `/repos/${options.repo}/actions/organization-secrets`
       : secretsPath(options.repo, options.environment);
-    const path = `${scope}?per_page=100&page=${page}`;
-    const response = await fetch(`${API}${path}`, {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-      },
-    });
+    const response = await get(`${scope}?per_page=100&page=${page}`);
     if (options.organization && page === 1 && response.status === 422) {
       await response.body?.cancel();
       return { ok: true, secrets: [] };
@@ -71,6 +82,21 @@ export async function listRepoSecrets(options: {
     }
     const total = isRecord(body) && typeof body.total_count === "number" ? body.total_count : 0;
     if (list.length < 100 || secrets.length >= total) return { ok: true, secrets };
+  }
+}
+
+async function currentName(
+  fetch: Fetch,
+  repo: string,
+  headers: Record<string, string>,
+): Promise<string | null> {
+  try {
+    const response = await fetch(`${API}/repos/${repo}`, { method: "GET", headers });
+    const body: unknown = await response.json().catch(() => null);
+    const name = isRecord(body) ? body.full_name : null;
+    return response.status === 200 && typeof name === "string" && REPO.test(name) ? name : null;
+  } catch {
+    return null;
   }
 }
 

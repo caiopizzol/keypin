@@ -6,6 +6,7 @@ import type {
   IssuerKinds,
   IssuerSpec,
   PublishTarget,
+  RepoRead,
   Secret,
   StoreRead,
   VaultBackend,
@@ -64,7 +65,7 @@ export interface Deps {
   isFolder(path: string): Promise<boolean>;
   listFolder(path: string): Promise<FolderEntry[]>;
   git(folder: string, args: readonly string[]): Promise<string | null>;
-  githubSecrets(repo: string, login: string | null, environment?: string): Promise<StoreRead>;
+  githubSecrets(repo: string, login: string | null, environment?: string): Promise<RepoRead>;
   organizationSecrets(repo: string, login: string | null): Promise<StoreRead>;
   sshHostname(destination: string): Promise<string | null>;
   workerSecrets(folder: string, account: string, worker: string): Promise<StoreRead>;

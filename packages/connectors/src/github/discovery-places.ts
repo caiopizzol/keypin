@@ -10,6 +10,9 @@ export function githubPlace(
   view: MapView,
 ): Place {
   const repo = github.repo;
+  const names = [repo, github.formerly].flatMap((name) =>
+    name === null ? [] : [name.toLowerCase()],
+  );
   const env = environment?.toLowerCase();
   const read =
     env === undefined
@@ -42,7 +45,7 @@ export function githubPlace(
     matches: (keyName, name) => keyName.toUpperCase() === name,
     covers: (target) =>
       target.to === "github-actions" &&
-      (repo === null || target.repo?.toLowerCase() === repo.toLowerCase()) &&
+      (repo === null || names.includes(target.repo?.toLowerCase() ?? "")) &&
       target.environment?.toLowerCase() === env,
     holds,
   };

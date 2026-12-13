@@ -2,8 +2,10 @@ import { basename, dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import {
   buildStatus,
+  deliveredTo,
   type DestinationKinds,
   envFlag,
+  issuedFor,
   kindOf,
   type KeyRef,
   type KeysMap,
@@ -14,7 +16,10 @@ import {
   messageOf,
   publishEnvironment,
   loadRotationFile,
+  restoreIssued,
+  rotates as rotationEntry,
   rotationRecord,
+  type RotationFile,
   type Status,
   type StatusRow,
   statusDates,
@@ -24,6 +29,7 @@ import {
   vaultKindOf,
   type VaultMetadata,
   vaultAccounts,
+  waitsForRevoke,
   writeStatusFile,
 } from "@keypin/core";
 import { type Deps, UsageError } from "../deps";
@@ -69,6 +75,33 @@ export async function status(args: string[], deps: Deps): Promise<number> {
     deps,
     refsOf([...maps.values()].flatMap((result) => (result.ok ? [result.map] : []))),
   );
+  const rotations = new Map<string, RotationFile | null>();
+  for (const [project, result] of maps) {
+    if (!result.ok) continue;
+    const file = join(project, ROTATION_FILE);
+    try {
+      rotations.set(project, await loadRotationFile(deps.files, file));
+    } catch (error) {
+      deps.stderr.write(`keypin: couldn't read ${file}: ${messageOf(error)}\n`);
+    }
+  }
+  const waits = (row: StatusRow) => {
+    const result = maps.get(row.project);
+    if (!result?.ok) return false;
+    const { map } = result;
+    const committed = rotations.get(row.project) ?? null;
+    const owner = { keyId: row.keyId, environment: row.environment, mapFile: map.file };
+    const issued = issuedFor(restoreIssued(state, committed, map), owner);
+    const entry = rotationEntry(map, row.keyId, row.environment);
+    return (
+      entry !== null &&
+      waitsForRevoke(issued) &&
+      !issued.held &&
+      entry.publish.every((target) =>
+        deliveredTo(committed, state.receipts, owner, target, issued.generation, deps.destinations),
+      )
+    );
+  };
 
   const today = localDay(deps.now());
   const result = buildStatus({
@@ -102,6 +135,7 @@ export async function status(args: string[], deps: Deps): Promise<number> {
         publish: command("publish"),
         rotate: command("rotate"),
         rotates: (row) => row.issuer !== null && row.destinations.length > 0,
+        waits,
       }),
     );
   }
@@ -209,6 +243,7 @@ interface Context {
   publish: (row: StatusRow) => string;
   rotate: (row: StatusRow) => string;
   rotates: (row: StatusRow) => boolean;
+  waits: (row: StatusRow) => boolean;
 }
 
 function nameOf(
@@ -312,6 +347,8 @@ function nextStep(problem: Problem, rows: readonly StatusRow[], context: Context
   if (!row) return null;
   const vault = vaultKindOf(context.vaults, row.ref.kind);
   if (problem.kind === "overdue" || problem.kind === "due-soon") {
+    if (context.rotates(row) && context.waits(row))
+      return `The old key from the last rotation waits for approval. Once nothing uses it, run ${context.rotate(row)} --approve-revoke in ${row.project}.`;
     if (context.rotates(row)) return `Run ${context.rotate(row)} in ${row.project}.`;
     const rotate = vault.newValueByHand;
     return row.destinations.length

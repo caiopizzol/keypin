@@ -403,7 +403,7 @@ rotate_every = "never"
     );
   });
 
-  function dueWithIssuer(deps: Partial<Deps> = {}) {
+  function dueWithIssuer(deps: Partial<Deps> = {}, more: Record<string, string> = {}) {
     const issuer = `issuer = { kind = "resend", admin = "op://Private/resend admin/password", permission = "full_access" }`;
     const files = memoryFiles({
       [REGISTRY]: registryWith("/work/web"),
@@ -411,6 +411,7 @@ rotate_every = "never"
         'worker = "web" }]',
         `worker = "web" }]\n${issuer}`,
       ),
+      ...more,
     });
     return fakeDeps({
       disk: files,
@@ -426,6 +427,43 @@ rotate_every = "never"
     expect(await cli(["status"], deps)).toBe(0);
     expect(stdout.text).toContain(
       "  web SESSION_SECRET (prod): is due 2026-11-15 (rotated 2026-05-19, every 180d)\n    Run keypin rotate SESSION_SECRET in /work/web.\n",
+    );
+  });
+
+  test("a due key whose old key waits for approval names the approval, not a rotate", async () => {
+    const generation = "aaaaaaaaaaaaaaaa";
+    const rotation = {
+      version: 1,
+      issued: [
+        {
+          key: "SESSION_SECRET",
+          environment: "prod",
+          issuer: "resend",
+          id: "re-new",
+          generation,
+          at: "2026-05-19T06:17:00Z",
+          old: { id: "re-old", generation: "bbbbbbbbbbbbbbbb", revoked: false },
+        },
+      ],
+      published: [
+        {
+          key: "SESSION_SECRET",
+          environment: "prod",
+          destination: "cloudflare-worker:web:SESSION_SECRET",
+          account: "11111111111111111111111111111111",
+          generation,
+          at: "2026-05-19T06:17:05Z",
+          approved: "cccccccccccccccc",
+        },
+      ],
+    };
+    const { deps, stdout } = dueWithIssuer(
+      {},
+      { "/work/web/.keypin/rotation.json": JSON.stringify(rotation) },
+    );
+    expect(await cli(["status"], deps)).toBe(0);
+    expect(stdout.text).toContain(
+      "  web SESSION_SECRET (prod): is due 2026-11-15 (rotated 2026-05-19, every 180d)\n    The old key from the last rotation waits for approval. Once nothing uses it, run keypin rotate SESSION_SECRET --approve-revoke in /work/web.\n",
     );
   });
 

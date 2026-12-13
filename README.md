@@ -26,6 +26,7 @@ The keypin CLI is free and open source. No account, no server, and it never stor
 keypin works with [secretspec](https://secretspec.dev/quick-start/), which you install too.
 
 ```sh
+npm install -g keypin
 cd ~/code/my-project
 secretspec init                 # declare the keys in secretspec.toml
 keypin check                    # what the project uses, what's missing, and what to add
@@ -34,8 +35,31 @@ keypin rotate RESEND_API_KEY    # make a new key at the provider, save it to you
 ```
 
 [Get started](https://github.com/caiopizzol/keypin/blob/main/docs/get-started/your-first-project.md) walks through
-each step. Want keypin to support another provider, destination or vault? Vote for it on the
-[roadmap](https://github.com/caiopizzol/keypin/issues/138).
+each step.
+
+<a name="what-is-keypin"></a>
+
+## Works with
+
+| Rotation                          | Destinations                | Vaults              |
+| --------------------------------- | --------------------------- | ------------------- |
+| Resend                            | GitHub Actions              | 1Password           |
+| Neon                              | Cloudflare Workers          | Infisical           |
+| OpenAI                            | Vercel projects             | Bitwarden           |
+| Supabase                          | Supabase Functions          | Doppler             |
+| Cloudflare API tokens and R2 keys | Netlify projects            | AWS Secrets Manager |
+| OpenRouter                        | Railway services            |                     |
+| Google Cloud API keys             | Convex deployments          |                     |
+| ElevenLabs                        | Fly.io apps                 |                     |
+| AWS IAM access keys               | GitLab CI/CD                |                     |
+| SendGrid                          | Google Cloud Secret Manager |                     |
+| Twilio API keys                   |                             |                     |
+| xAI                               |                             |                     |
+| Google Cloud service account keys |                             |                     |
+| MongoDB Atlas                     |                             |                     |
+| Secrets you generate              |                             |                     |
+
+Want another? Vote for it on the [roadmap](https://github.com/caiopizzol/keypin/issues/138).
 
 ## Use with an agent
 

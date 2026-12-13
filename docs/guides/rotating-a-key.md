@@ -36,7 +36,7 @@ CREATE ROLE app_b WITH LOGIN IN ROLE app PASSWORD '<password>';
 
 ```toml
 [profiles.production]
-DATABASE_URL = { description = "Database", ref = { item = "prod-db-connection" } }
+DATABASE_URL = { description = "Postgres connection string" }
 
 [tool.keypin.production.DATABASE_URL.issuer]
 kind = "neon"

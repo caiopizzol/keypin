@@ -5,7 +5,7 @@ other Google Cloud services read them.
 
 ```toml
 [profiles.production]
-STRIPE_KEY = { description = "Stripe test key" }
+STRIPE_KEY = { description = "Stripe live key" }
 
 [[tool.keypin.production.STRIPE_KEY.publish]]
 to = "google-secret-manager"

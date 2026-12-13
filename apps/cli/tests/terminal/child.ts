@@ -521,6 +521,7 @@ const supabase = supabaseFetch({
 
 const cloudflare = tokensFetch({
   admin: CLOUDFLARE_ADMIN,
+  ...(run.cloudflareTokens?.account === undefined ? {} : { account: run.cloudflareTokens.account }),
   valuePrefix: CLOUDFLARE_PREFIX,
   loseCreated: run.cloudflareTokens?.loseCreated ?? false,
   world: {
@@ -699,6 +700,7 @@ const atlas = atlasFetch({
 const issuerFetch: Record<string, Fetch> = {
   aws,
   cloudflare,
+  "cloudflare-r2": cloudflare,
   elevenlabs,
   google,
   "google-service-account": googleIam,

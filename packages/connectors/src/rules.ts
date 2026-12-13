@@ -1,7 +1,11 @@
 import type { IssuerRules, IssuerSpec } from "@keypin/core";
 import { awsIssuerRules, secretsManagerVaultRules } from "./aws/rules";
 import { bitwardenVaultRules } from "./bitwarden/rules";
-import { cloudflareIssuerRules, cloudflareWorkerRules } from "./cloudflare/rules";
+import {
+  cloudflareIssuerRules,
+  cloudflareR2IssuerRules,
+  cloudflareWorkerRules,
+} from "./cloudflare/rules";
 import { convexDeploymentRules } from "./convex/rules";
 import { dopplerVaultRules } from "./doppler/rules";
 import { elevenlabsIssuerRules } from "./elevenlabs/rules";
@@ -84,6 +88,7 @@ export const issuers = [
   openaiIssuerRules,
   supabaseIssuerRules,
   cloudflareIssuerRules,
+  cloudflareR2IssuerRules,
   openrouterIssuerRules,
   googleIssuerRules,
   googleServiceAccountIssuerRules,
@@ -101,6 +106,7 @@ export {
   awsIssuerRules,
   bitwardenVaultRules,
   cloudflareIssuerRules,
+  cloudflareR2IssuerRules,
   cloudflareWorkerRules,
   convexDeploymentRules,
   dopplerVaultRules,
@@ -130,7 +136,7 @@ export {
 };
 export type { AtlasSpec } from "./mongodb-atlas/rules";
 export type { AwsSpec } from "./aws/rules";
-export type { CloudflareTokenSpec } from "./cloudflare/rules";
+export type { CloudflareTokenSpec, R2CredentialsSpec } from "./cloudflare/rules";
 export type { ElevenLabsSpec } from "./elevenlabs/rules";
 export type { GoogleServiceAccountSpec, GoogleSpec } from "./google/rules";
 export type { NeonSpec } from "./neon/rules";

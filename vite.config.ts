@@ -184,7 +184,7 @@ export default defineConfig({
         rules: { "keypin/no-hand-copied-output": "error" },
       },
       {
-        files: ["packages/connectors/tests/aws/sigv4.test.ts"],
+        files: ["packages/core/tests/sigv4.test.ts"],
         rules: { "keypin/no-hand-copied-output": "off" },
       },
     ],

@@ -1,15 +1,17 @@
 import { describe, expect, test } from "vite-plus/test";
-import { signing } from "../../src/aws/sigv4";
+import { signing } from "../src/sigv4";
 
 const SUITE = "https://github.com/awslabs/aws-c-auth/tree/main/tests/aws-signing-test-suite/v4";
 const CREDENTIALS = { id: "AKIDEXAMPLE", secret: "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY" };
 const SCOPE = { region: "us-east-1", service: "service" };
 const AT = new Date("2015-08-30T12:36:00Z");
+const S3_EXAMPLES = "https://docs.aws.amazon.com/AmazonS3/latest/API/sig-v4-header-based-auth.html";
+const EMPTY = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 const BODY_HASH = "9095672bbd1f56dfc5b65f3e153adc8731a4a654192329106275f4c7b24d0b6e";
 
 describe(`AWS Signature Version 4, against AWS's test suite at ${SUITE}`, () => {
-  test("post-vanilla", () => {
-    const signed = signing(
+  test("post-vanilla", async () => {
+    const signed = await signing(
       { method: "POST", url: "https://example.amazonaws.com/", headers: {}, body: "" },
       CREDENTIALS,
       SCOPE,
@@ -27,8 +29,8 @@ describe(`AWS Signature Version 4, against AWS's test suite at ${SUITE}`, () => 
     expect(signed.headers["X-Amz-Date"]).toBe("20150830T123600Z");
   });
 
-  test("get-vanilla-query-order-key-case", () => {
-    const signed = signing(
+  test("get-vanilla-query-order-key-case", async () => {
+    const signed = await signing(
       {
         method: "GET",
         url: "https://example.amazonaws.com/?Param2=value2&Param1=value1",
@@ -45,8 +47,8 @@ describe(`AWS Signature Version 4, against AWS's test suite at ${SUITE}`, () => 
     );
   });
 
-  test("post-x-www-form-urlencoded", () => {
-    const signed = signing(
+  test("post-x-www-form-urlencoded", async () => {
+    const signed = await signing(
       {
         method: "POST",
         url: "https://example.amazonaws.com/",
@@ -69,8 +71,8 @@ describe(`AWS Signature Version 4, against AWS's test suite at ${SUITE}`, () => 
     );
   });
 
-  test("post-x-www-form-urlencoded-parameters", () => {
-    const signed = signing(
+  test("post-x-www-form-urlencoded-parameters", async () => {
+    const signed = await signing(
       {
         method: "POST",
         url: "https://example.amazonaws.com/",
@@ -90,10 +92,10 @@ describe(`AWS Signature Version 4, against AWS's test suite at ${SUITE}`, () => 
     );
   });
 
-  test("post-sts-header-before", () => {
+  test("post-sts-header-before", async () => {
     const token =
       "AQoDYXdzEPT//////////wEXAMPLEtc764bNrC9SAPBSM22wDOk4x4HIZ8j4FZTwdQWLWsKWHGBuFqwAeMicRXmxfpSPfIeoIYRqTflfKD8YUuwthAx7mSEI/qkPpKPi/kMcGdQrmGdeehM4IC1NtBmUpp2wUE8phUZampKsburEDy0KPkyQDYwT7WZ0wq5VSXDvp75YU9HFvlRd8Tx6q6fE8YQcHNVXAkiY9q6d+xo0rKwT38xVqr7ZD0u0iPPkUL64lIZbqBAz+scqKmlzm8FDrypNC9Yjc8fPOLn9FX9KSYvKTr4rvx3iSIlTJabIQwj2ICCR/oLxBA==";
-    const signed = signing(
+    const signed = await signing(
       { method: "POST", url: "https://example.amazonaws.com/", headers: {}, body: "" },
       { ...CREDENTIALS, token },
       SCOPE,
@@ -106,5 +108,32 @@ describe(`AWS Signature Version 4, against AWS's test suite at ${SUITE}`, () => 
       "85d96828115b5dc0cfc3bd16ad9e210dd772bbebba041836c64533a82be05ead",
     );
     expect(signed.headers["X-Amz-Security-Token"]).toBe(token);
+  });
+});
+
+describe(`S3's examples at ${S3_EXAMPLES}`, () => {
+  const s3 = (url: string, headers: Record<string, string>) =>
+    signing(
+      { method: "GET", url, headers: { ...headers, "x-amz-content-sha256": EMPTY }, body: "" },
+      { id: "AKIAIOSFODNN7EXAMPLE", secret: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY" },
+      { region: "us-east-1", service: "s3" },
+      new Date("2013-05-24T00:00:00Z"),
+    );
+
+  test("GET Object", async () => {
+    const signed = await s3("https://examplebucket.s3.amazonaws.com/test.txt", {
+      Range: "bytes=0-9",
+    });
+    expect(signed.signature).toBe(
+      "f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41",
+    );
+  });
+
+  test("GET Bucket (List Objects)", async () => {
+    const signed = await s3("https://examplebucket.s3.amazonaws.com/?prefix=J&max-keys=2", {});
+    expect(signed.canonicalRequest.split("\n")[2]).toBe("max-keys=2&prefix=J");
+    expect(signed.signature).toBe(
+      "34b48302e7b5fa45bde8084f4b7868a86f0a534bc59db6670ed5711ef69dc6f7",
+    );
   });
 });

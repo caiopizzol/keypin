@@ -1,5 +1,4 @@
-import { type Fetch, parseObject } from "@keypin/core";
-import { type Credentials, signing } from "./sigv4";
+import { type Credentials, type Fetch, parseObject, signing } from "@keypin/core";
 
 export const IAM = "https://iam.amazonaws.com/";
 export const STS = "https://sts.amazonaws.com/";
@@ -40,7 +39,7 @@ export async function query(
   const { version } = SERVICES[service];
   const url = region === undefined ? SERVICES[service].url : endpoint(service, region);
   const body = new URLSearchParams({ Action: action, Version: version, ...params }).toString();
-  const { headers } = signing(
+  const { headers } = await signing(
     {
       method: "POST",
       url,
@@ -88,7 +87,7 @@ export async function json(
 ): Promise<JsonReply> {
   const url = endpoint(service, region);
   const body = JSON.stringify(params);
-  const { headers } = signing(
+  const { headers } = await signing(
     {
       method: "POST",
       url,

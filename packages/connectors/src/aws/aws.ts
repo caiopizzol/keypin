@@ -6,6 +6,7 @@ import {
   NothingChanged,
   RevokeRefused,
   Secret,
+  type Credentials,
 } from "@keypin/core";
 import {
   ACCESS_KEY_ID,
@@ -15,7 +16,6 @@ import {
   TEMPORARY_KEY_ID,
 } from "./admin";
 import { members, query, type Reply, returned, type Service, text } from "./api";
-import type { Credentials } from "./sigv4";
 
 const USERS = "https://console.aws.amazon.com/iam/home#/users";
 const POLL_MS = 2000;

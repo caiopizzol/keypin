@@ -430,7 +430,7 @@ describe("create", () => {
     const check = await next.checkAccount(first.id, first.secret);
     assert(check.ok);
     expect(check.notes?.create).toBe(
-      "with the old token's 1 policy (e086da7e2179491d91ee5f35b3ca210a); expiring 90 days after it starts",
+      "with the old token's 1 policy (Workers Scripts Write); expiring 90 days after it starts",
     );
   });
 

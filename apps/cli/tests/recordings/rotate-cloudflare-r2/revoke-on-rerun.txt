@@ -1,0 +1,40 @@
+$ keypin rotate R2_SECRET_ACCESS_KEY
+exit 0
+
+--- given answers ---
+[
+  "y"
+]
+
+--- calls cloudflare ---
+cloudflare create token 0001eeeeeeeeeeeeeeeeeeeeeeeeeeee with [{"effect":"allow","resources":{"com.cloudflare.edge.r2.bucket.0123456789abcdef0123456789abcdef_default_site-images":"*"},"permission_groups":[{"id":"2efd5506f9c8494dacb1fa10a3e7d5b6"}]}]
+cloudflare delete token aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+--- calls r2 ---
+GET 0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com/site-images?list-type=2&max-keys=1
+GET 0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com/site-images?list-type=2&max-keys=1
+GET 0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com/site-images?list-type=2&max-keys=1
+GET 0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com/site-images?list-type=2&max-keys=1
+
+--- calls github ---
+github put acme/site R2_SECRET_ACCESS_KEY
+github put acme/site R2_ACCESS_KEY_ID
+
+--- calls asked ---
+Revoke the old key at Cloudflare? [y/N] 
+
+--- stdout ---
+
+--- stderr ---
+R2_SECRET_ACCESS_KEY prod  from op://Site/r2 secret access key/credential in 1Password account my.1password.com
+ok     Read the key and the admin key op://Site/cloudflare token maker/credential
+ok     Cloudflare  the vault holds R2 credentials of account API token "site-images-a1b2c3", with 1 policy
+ok     GitHub  acme/site  as acme-bot, account acme
+
+Resuming: keypin created key "site-images-a1b2c3" at Cloudflare on 2026-11-09T12:00:00.000Z, and 1Password holds it.
+
+Rotated R2_SECRET_ACCESS_KEY (prod): the new key is in 1Password and the destination in secretspec.toml.
+The old key aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa still works. Revoke it once nothing uses it.
+ok     Cloudflare  revoked aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+This rotation is recorded only on this machine: .keypin/rotation.json doesn't exist. For scheduled rotation, run keypin rotate --due and commit .keypin/.

@@ -1,5 +1,4 @@
-import { objectField, parseObject, type Secret } from "@keypin/core";
-import type { Credentials } from "./sigv4";
+import { objectField, parseObject, type Secret, type Credentials } from "@keypin/core";
 
 export const ACCESS_KEY_ID = /^AKIA[A-Z0-9]{16}$/;
 export const TEMPORARY_KEY_ID = /^ASIA[A-Z0-9]{16}$/;

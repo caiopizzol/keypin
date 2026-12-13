@@ -1,4 +1,5 @@
 import { describe } from "vite-plus/test";
+import { createHash } from "node:crypto";
 import { Secret } from "@keypin/core";
 import { destinationContract, issuerContract } from "@keypin/core/testing";
 import { CloudflareIssuer, WorkerSecretDestination } from "../../src/cloudflare/index";
@@ -62,6 +63,54 @@ describe("the issuer contract", () => {
       }),
       current: new Secret(VAULT),
       vaultId: "a".repeat(32),
+      effects,
+      failCreate: () => {
+        fake.failCreate = 500;
+      },
+    };
+  });
+});
+
+describe("the issuer contract for R2 credentials", () => {
+  issuerContract((sentinel) => {
+    const effects: string[] = [];
+    const admin = `cfat_${sentinel}`;
+    const fake: FakeTokens = {
+      admin,
+      account: ACCOUNT,
+      valuePrefix: `cfat_${sentinel}_`,
+      world: memoryTokens([
+        {
+          id: "a".repeat(32),
+          name: "images",
+          value: VAULT,
+          policies: [
+            {
+              effect: "allow",
+              resources: { [`com.cloudflare.edge.r2.bucket.${ACCOUNT}_default_images`]: "*" },
+              permission_groups: [
+                {
+                  id: "2efd5506f9c8494dacb1fa10a3e7d5b6",
+                  name: "Workers R2 Storage Bucket Item Write",
+                },
+              ],
+            },
+          ],
+        },
+      ]),
+      effect: (line) => void effects.push(line),
+    };
+    return {
+      issuer: new CloudflareIssuer({
+        admin: async () => new Secret(admin),
+        accountId: ACCOUNT,
+        r2: true,
+        fetch: tokensFetch(fake),
+      }),
+      current: new Secret(createHash("sha256").update(VAULT).digest("hex")),
+      currentId: "a".repeat(32),
+      vaultId: "a".repeat(32),
+      derivesSecret: true,
       effects,
       failCreate: () => {
         fake.failCreate = 500;

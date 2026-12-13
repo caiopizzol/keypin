@@ -1,0 +1,28 @@
+$ keypin rotate R2_SECRET_ACCESS_KEY
+exit 1
+
+--- given answers ---
+[
+  "y"
+]
+
+--- calls cloudflare ---
+
+--- calls r2 ---
+
+--- calls github ---
+
+--- calls asked ---
+
+--- stdout ---
+
+--- stderr ---
+ok     keypin status now lists /work/site
+R2_SECRET_ACCESS_KEY prod  from op://Site/r2 secret access key/credential in 1Password account my.1password.com
+ok     Read the key and the admin key op://Site/cloudflare token maker/credential
+FAILED Cloudflare  the vault doesn't hold an R2 secret access key
+    an R2 secret access key is the SHA-256 of the API token's value, 64 hex characters; the vault may hold the token itself
+    fix: put the Secret Access Key Cloudflare showed when it made the token in the vault, not the token
+ok     GitHub  acme/site  as acme-bot, account acme
+
+Stopped: an account check failed. Nothing was created and nothing was written.

@@ -95,7 +95,7 @@ export function secretsManagerFetch(fake: FakeSecretsManager, store: SecretsStor
       ...c,
       status: "Active" as const,
     }));
-    const checked = verify(url, init, service, region, keys);
+    const checked = await verify(url, init, service, region, keys);
     const account = "signer" in checked ? (checked.signer.account ?? fake.account) : "";
     if (service === "sts") {
       if ("refused" in checked) return stsError(checked.status, checked.refused, checked.message);

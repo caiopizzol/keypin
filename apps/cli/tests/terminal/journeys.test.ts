@@ -340,7 +340,7 @@ describe("keypin in a real terminal", () => {
         "  + Google Cloud  acme-prod/stripe-key  first write  needs approval",
       );
       expect(result.screen).toContain(
-        "    Cloud Run reads the secret when an instance starts; deploy a new revision, and name the new version if the service pins one",
+        "    Cloud Run reads a secret in an environment variable when an instance starts; deploy a new revision, move traffic to it, and name the new version if the service pins one",
       );
       expect(result.effects).toEqual(["google add version acme-prod/stripe-key"]);
       expect(result.raw).not.toContain(GCLOUD_TOKEN);
@@ -1776,7 +1776,7 @@ describe("keypin rotate in a real terminal", () => {
       });
       expect(result.exit).toBe(0);
       expect(result.screen).toContain(
-        "Cloud Run reads the secret when an instance starts; deploy a new revision, and name the new version if the service pins one.\nThe old key re-older still works. Revoke it once nothing uses it.\nRevoke the old key at Resend? [y/N] y\n",
+        "Cloud Run reads a secret in an environment variable when an instance starts; deploy a new revision, move traffic to it, and name the new version if the service pins one.\nThe old key re-older still works. Revoke it once nothing uses it.\nRevoke the old key at Resend? [y/N] y\n",
       );
       expect(result.effects).toEqual(["resend revoke re-older"]);
       clean(result);

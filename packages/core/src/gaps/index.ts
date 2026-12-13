@@ -170,17 +170,22 @@ export function findGaps(
       );
       continue;
     }
+    const edit = add.edits.get(`${n.name} ${place.id}`);
+    const unless =
+      edit === undefined
+        ? "leave it out of the TOML below unless it should hold the vault's value"
+        : "publish there only if it should hold the vault's value";
     const held =
       n.holds === true
-        ? `${place.label} has it set by hand, so publishing there would replace it; publish there only if it should hold the vault's value`
+        ? `${place.label} already has it, so publishing there would replace it; ${unless}`
         : n.holds === false
           ? `${place.label} doesn't have it${place.aside?.(n.name) ?? ""}, and secretspec.toml doesn't publish it there`
           : `secretspec.toml doesn't publish it to ${place.label}`;
     const why = `${n.name}: ${uses}; ${held}`;
-    const edit = add.edits.get(`${n.name} ${place.id}`);
+    const below = n.holds === true ? why : `${why}. Add the TOML below`;
     fix(
       edit === undefined
-        ? { kind: "add", text: `${why}. Add the TOML below`, why, key: key?.name ?? n.name }
+        ? { kind: "add", text: below, why, key: key?.name ?? n.name }
         : { kind: "edit", text: `${why}. ${edit}` },
     );
   }

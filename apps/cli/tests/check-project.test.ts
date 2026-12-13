@@ -922,9 +922,9 @@ jobs:
       files: { [MAP]: map, [`${ROOT}/.env`]: null },
       worker: { ok: true, secrets: [{ name: "RESEND_API_KEY", updatedAt: null }] },
     });
-    expect(await run.record("held-by-hand-declared", ["check"])).toBe(1);
+    expect(await run.record("held-published-elsewhere", ["check"])).toBe(1);
     expect(run.stdout.text).toContain(
-      "the Worker billing-worker has it set by hand, so publishing there would replace it",
+      "the Worker billing-worker already has it, so publishing there would replace it",
     );
   });
 
@@ -1847,7 +1847,7 @@ jobs:
     });
     expect(await cli(["check"], run.deps)).toBe(1);
     expect(run.stdout.text).toContain(
-      "  STRIPE_API_KEY: .github/workflows/deploy.yml uses it; acme/billing (environment production) has it set by hand, so publishing there would replace it; publish there only if it should hold the vault's value.\n" +
+      "  STRIPE_API_KEY: .github/workflows/deploy.yml uses it; acme/billing (environment production) already has it, so publishing there would replace it; leave it out of the TOML below unless it should hold the vault's value.\n" +
         "  STRIPE_API_KEY: .github/workflows/test.yml uses it; acme/billing doesn't have it, and secretspec.toml doesn't publish it there.\n",
     );
   });
@@ -1926,7 +1926,7 @@ jobs:
     });
     expect(await cli(["check"], run.deps)).toBe(1);
     expect(run.stdout.text).toContain(
-      "STRIPE_API_KEY: .github/workflows/deploy.yml uses it; acme/billing has it set by hand, so publishing there would replace it; publish there only if it should hold the vault's value.",
+      "STRIPE_API_KEY: .github/workflows/deploy.yml uses it; acme/billing already has it, so publishing there would replace it; leave it out of the TOML below unless it should hold the vault's value.",
     );
     expect(added(run.stdout.text)).not.toContain("environment =");
   });
@@ -2067,7 +2067,7 @@ publish = [{ to = "github-actions", repo = "acme/billing", environment = "produc
       "STRIPE_API_KEY: .github/workflows/deploy.yml uses it; acme/billing has it (org secret), which secretspec.toml doesn't publish",
     );
     expect(data.problems).toEqual([
-      "STRIPE_API_KEY: .github/workflows/deploy.yml uses it; acme/billing (environment production) has it set by hand, so publishing there would replace it; publish there only if it should hold the vault's value. Add the TOML below",
+      "STRIPE_API_KEY: .github/workflows/deploy.yml uses it; acme/billing (environment production) already has it, so publishing there would replace it; leave it out of the TOML below unless it should hold the vault's value",
     ]);
     expect(data.production).not.toContainEqual(
       expect.objectContaining({ name: "STRIPE_API_KEY", place: "acme/billing" }),
@@ -2315,7 +2315,7 @@ jobs:
       expect(run.stdout.text).toContain(
         flag.length
           ? '"place": "the Worker billing-worker",\n      "usedBy": [\n        "wrangler.toml"\n      ],\n      "mapped": null,\n      "holds": true'
-          : "RESEND_API_KEY: wrangler.toml requires it; the Worker billing-worker has it set by hand, so publishing there would replace it; publish there only if it should hold the vault's value.",
+          : "RESEND_API_KEY: wrangler.toml requires it; the Worker billing-worker already has it, so publishing there would replace it; leave it out of the TOML below unless it should hold the vault's value.",
       );
       expect(leaks(...run.everything())).toBe(false);
     }

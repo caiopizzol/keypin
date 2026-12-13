@@ -19,6 +19,7 @@ import {
   restoreIssued,
   rotates as rotationEntry,
   rotationRecord,
+  type Receipt,
   type RotationFile,
   type Status,
   type StatusRow,
@@ -97,6 +98,7 @@ export async function status(args: string[], deps: Deps): Promise<number> {
       entry !== null &&
       waitsForRevoke(issued) &&
       !issued.held &&
+      issued.issuer === entry.issuer?.kind &&
       entry.publish.every((target) =>
         deliveredTo(committed, state.receipts, owner, target, issued.generation, deps.destinations),
       )
@@ -110,7 +112,7 @@ export async function status(args: string[], deps: Deps): Promise<number> {
     registry,
     maps,
     gone,
-    receipts: state.receipts,
+    receipts: [...state.receipts, ...committedReceipts(maps, rotations)],
     metadata: (ref) => metadata.dates.get(refKey(ref)) ?? null,
     today,
   });
@@ -189,6 +191,35 @@ export async function writeStatus(deps: Deps, map: KeysMap, keepDates: boolean):
       : `${out.mark(true)} ${shown} has these dates already; left it as it is`,
   );
   return true;
+}
+
+function committedReceipts(
+  maps: ReadonlyMap<string, MapResult>,
+  rotations: ReadonlyMap<string, RotationFile | null>,
+): Receipt[] {
+  return [...rotations].flatMap(([project, file]) => {
+    const result = maps.get(project);
+    if (!file || !result?.ok) return [];
+    const { map } = result;
+    return file.published.flatMap((write): Receipt[] => {
+      const entry = rotationEntry(map, write.key, write.environment);
+      if (!entry) return [];
+      return [
+        {
+          keyId: write.key,
+          environment: write.environment,
+          mapFile: map.file,
+          source: entry.ref,
+          sourceIds: null,
+          destinationId: write.destination,
+          generation: write.generation,
+          account: { pinned: write.account, publisher: "unknown", destinationAccount: "unknown" },
+          at: write.at,
+          evidence: {},
+        },
+      ];
+    });
+  });
 }
 
 function refsOf(maps: readonly KeysMap[]): KeyRef[] {
@@ -347,8 +378,8 @@ function nextStep(problem: Problem, rows: readonly StatusRow[], context: Context
   if (!row) return null;
   const vault = vaultKindOf(context.vaults, row.ref.kind);
   if (problem.kind === "overdue" || problem.kind === "due-soon") {
-    if (context.rotates(row) && context.waits(row))
-      return `The old key from the last rotation waits for approval. Once nothing uses it, run ${context.rotate(row)} --approve-revoke in ${row.project}.`;
+    if (context.waits(row))
+      return `By keypin's records, the old key from the last rotation waits for approval. Once nothing uses it, run ${context.rotate(row)} --approve-revoke in ${row.project}.`;
     if (context.rotates(row)) return `Run ${context.rotate(row)} in ${row.project}.`;
     const rotate = vault.newValueByHand;
     return row.destinations.length

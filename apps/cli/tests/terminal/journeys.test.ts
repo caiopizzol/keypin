@@ -636,6 +636,8 @@ describe("keypin in a real terminal", () => {
       const approve = "keypin rotate RESEND_API_KEY --approve-revoke in <sandbox>/billing.";
       expect(status.screen).toContain(`waits for approval. Once nothing uses it, run ${approve}`);
       expect(status.screen).not.toContain("Run keypin rotate");
+      expect(status.screen).toContain("✓ GitHub  ✓ Cloudflare");
+      expect(status.screen).not.toContain("no record of publishing");
       const revoke = await drive({
         scenario: "resend-scheduled-waiting",
         args: ["rotate", "RESEND_API_KEY", "--approve-revoke"],

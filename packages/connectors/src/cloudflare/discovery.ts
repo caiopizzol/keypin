@@ -100,9 +100,19 @@ function needsOf(declared: readonly Worker[], view: MapView) {
   const environment = view.publishEnvironment;
   const notes: string[] = [];
   const problems: string[] = [];
-  const workers = declared.map((worker) => ({
+  const resolved = declared.map((worker) => ({
     ...worker,
     account: worker.account ?? knownAccount(worker.worker, declared, view),
+  }));
+  const workers = resolved.map((worker) => ({
+    ...worker,
+    read:
+      worker.read ??
+      resolved.find(
+        (other) =>
+          other.read?.ok && other.worker === worker.worker && other.account === worker.account,
+      )?.read ??
+      null,
   }));
   const accounts = new Map<string, Set<string | null>>();
   for (const worker of workers)

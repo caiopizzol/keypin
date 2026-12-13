@@ -27,16 +27,14 @@ Here `secretspec init` declared the two keys `.env` sets, a workflow uses `STRIP
 
 ```
 billing /work/billing · read 1 env file, 1 wrangler config, 1 workflow; GitHub acme/billing
-4 things to do, in this order:
+3 things to do, in this order:
 1 Sign in to Cloudflare
     wrangler login
   Or set KEYPIN_CLOUDFLARE_API_TOKEN to a Cloudflare API token.
-2 Set up 1Password
-  keypin needs the 1Password desktop app, with Settings → Developer → Integrate with other apps selected.
-3 Fix /work/billing/secretspec.toml
+2 Fix /work/billing/secretspec.toml
   /work/billing/secretspec.toml: [profiles.default] DATABASE_URL: names no provider in secretspec.toml, so CI and the console can't find its vault; add providers = ["..."] to it, or set [defaults] providers
   /work/billing/secretspec.toml: [profiles.default] RESEND_API_KEY: names no provider in secretspec.toml, so CI and the console can't find its vault; add providers = ["..."] to it, or set [defaults] providers
-4 Name the vault in secretspec.toml
+3 Name the vault in secretspec.toml
   A secret's provider in secretspec.toml names its vault, so secretspec, CI and the console find it there.
   Replace each <...> with the real value; keypin rejects a secretspec.toml that still has one:
 
@@ -51,7 +49,7 @@ providers = ["onepassword"]
 
 Do the steps in order:
 
-1. Set up the logins and apps; you do these, not keypin.
+1. Sign in; you do this, not keypin.
 2. Add the `[providers]` and `[defaults]` lines, with your 1Password vault's name in place of `<vault>`. To name
    the account too, write `onepassword://<sign-in address>@<vault>`. Other vaults have their own URI; see
    [secretspec.toml](../reference/secretspec-toml.md#where-each-value-lives). Add an empty `[profiles.production]`

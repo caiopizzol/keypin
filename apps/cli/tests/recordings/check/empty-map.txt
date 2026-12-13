@@ -9,10 +9,8 @@ exit 1
 
 --- stdout ---
 billing /work/billing · read 0 env files, 0 wrangler configs, 0 workflows
-2 things to do, in this order:
-1 Set up 1Password
-  keypin needs the 1Password desktop app, with Settings → Developer → Integrate with other apps selected.
-2 Fix /work/billing/secretspec.toml
+1 thing to do:
+1 Fix /work/billing/secretspec.toml
   /work/billing/secretspec.toml: [project] needs name, such as name = "web"
 
 --- stderr ---

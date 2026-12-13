@@ -48,13 +48,7 @@ revision = "1.0"
   "add": null,
   "providers": null,
   "unknown": [],
-  "prerequisites": [
-    {
-      "name": "1Password",
-      "status": "not checked",
-      "fix": "keypin needs the 1Password desktop app, with Settings → Developer → Integrate with other apps selected"
-    }
-  ],
+  "prerequisites": [],
   "notes": [],
   "problems": [
     "/work/billing/secretspec.toml declares no keys yet; declare them with secretspec add, and add the TOML below for production"

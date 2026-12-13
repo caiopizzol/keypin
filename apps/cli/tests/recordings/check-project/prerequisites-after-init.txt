@@ -59,16 +59,14 @@ github acme/billing as alice
 
 --- stdout ---
 billing /work/billing · read 2 env files, 1 wrangler config, 1 workflow; GitHub acme/billing
-6 things to do, in this order:
+5 things to do, in this order:
 1 Sign in to GitHub
     gh auth login --hostname github.com
   Sign in as alice.
 2 Sign in to Cloudflare
     wrangler login
   Or set KEYPIN_CLOUDFLARE_API_TOKEN to a Cloudflare API token.
-3 Set up 1Password
-  keypin needs the 1Password desktop app, with Settings → Developer → Integrate with other apps selected.
-4 Name the vault in secretspec.toml
+3 Name the vault in secretspec.toml
   A secret's provider in secretspec.toml names its vault, so secretspec, CI and the console find it there.
   Replace each <...> with the real value; keypin rejects a secretspec.toml that still has one:
 
@@ -78,13 +76,13 @@ onepassword = "onepassword://<vault>"
 [defaults]
 providers = ["onepassword"]
 
-5 Move .env's keys into your vault
+4 Move .env's keys into your vault
   .env sets DATABASE_URL, RESEND_API_KEY, which secretspec.toml doesn't declare.
     SECRETSPEC_PROFILE=default secretspec add DATABASE_URL
     SECRETSPEC_PROFILE=default secretspec add RESEND_API_KEY
     SECRETSPEC_PROFILE=default secretspec import dotenv:.env
   Leave out a name that isn't a key: secretspec import copies only declared names, and the file stays.
-6 Add the production keys to secretspec.toml
+5 Add the production keys to secretspec.toml
   STRIPE_API_KEY: .github/workflows/deploy.yml uses it; acme/billing doesn't have it, and secretspec.toml doesn't publish it there.
   RESEND_API_KEY: wrangler.toml requires it; the Worker billing-worker doesn't have it, and secretspec.toml doesn't publish it there.
   If you ran the commands above, run keypin check again for this TOML instead; secretspec add changes secretspec.toml.

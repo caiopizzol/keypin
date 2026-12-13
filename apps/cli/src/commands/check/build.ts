@@ -129,11 +129,19 @@ export async function build(
     return { report, steps: planned, read, title };
   };
   if (!found || !parsed) {
+    const old = await locateMap(deps.files, folder, "keypin.toml");
+    const moved = old
+      ? `${old.file} is keypin's old format, which keypin no longer reads; declare its keys in ${MAP_FILE} (docs/reference/secretspec-toml.md)`
+      : null;
     problem(
       ORDER.map,
       `Create ${MAP_FILE}`,
-      [`There's no ${MAP_FILE} in ${folder} or any folder above it.`, "  secretspec init"],
-      `no ${MAP_FILE} in ${folder} or any folder above it; run secretspec init, then keypin check again`,
+      [
+        `There's no ${MAP_FILE} in ${folder} or any folder above it.`,
+        ...(moved ? [`${moved}.`] : []),
+        "  secretspec init",
+      ],
+      `no ${MAP_FILE} in ${folder} or any folder above it; ${moved ? `${moved}; ` : ""}run secretspec init, then keypin check again`,
     );
     return done(gapsOf(null));
   }

@@ -34,9 +34,10 @@ export function readMap(
 export async function locateMap(
   files: Deps["files"],
   cwd: string,
+  name = MAP_FILE,
 ): Promise<{ file: string; text: string } | null> {
   for (let folder = cwd; ; folder = dirname(folder)) {
-    const file = join(folder, MAP_FILE);
+    const file = join(folder, name);
     const text = await files.read(file);
     if (text !== null) return { file, text };
     if (dirname(folder) === folder) return null;

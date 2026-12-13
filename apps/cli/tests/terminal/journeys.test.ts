@@ -374,6 +374,20 @@ describe("keypin in a real terminal", () => {
   );
 
   test(
+    "check with a Secret Manager project written as its number says how to find the project's ID",
+    async () => {
+      const result = await drive({ scenario: "secret-manager-project-number", args: ["check"] });
+      expect(result.exit).toBe(1);
+      expect(result.screen).toContain(
+        `field "project" must be the project's ID, not its number: find it with gcloud projects describe 481537286014 --format='value(projectId)'`,
+      );
+      expect(result.effects).toEqual([]);
+      clean(result);
+    },
+    SLOW,
+  );
+
+  test(
     "check with a Secret Manager publisher that can only read the secret names the role to grant",
     async () => {
       const result = await drive({ scenario: "secret-manager-read-only", args: ["check"] });

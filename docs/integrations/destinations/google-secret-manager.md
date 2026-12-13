@@ -11,7 +11,7 @@ STRIPE_KEY = { description = "Stripe live key" }
 
 [[tool.keypin.production.STRIPE_KEY.publish]]
 to = "google-secret-manager"
-project = "acme-prod" # project ID or number
+project = "acme-prod" # project ID
 secret = "stripe-key"
 ```
 

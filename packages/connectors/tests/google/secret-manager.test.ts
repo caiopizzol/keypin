@@ -498,14 +498,21 @@ describe("the kind", () => {
 
   test("refuses a missing field, a name Google can't hold, and other fields", () => {
     expect(errors(map(`project = "acme-prod"`))).toContain(`missing field "secret"`);
-    expect(errors(map(`project = "Acme Prod"\nsecret = "stripe-key"`))).toContain(
-      `field "project" must be a Google Cloud project ID or number`,
-    );
+    for (const project of ["Acme Prod", "acme", "acme-prod-", "9acme-prod"])
+      expect(errors(map(`project = "${project}"\nsecret = "stripe-key"`))).toContain(
+        `field "project" must be a Google Cloud project ID: 6 to 30 lowercase letters, digits and hyphens, starting with a letter and not ending with a hyphen`,
+      );
     expect(errors(map(`project = "acme-prod"\nsecret = "stripe/key"`))).toContain(
       `field "secret" must be a secret name`,
     );
     expect(errors(map(`project = "acme-prod"\nsecret = "s"\nlocation = "us-east1"`))).toContain(
       `unknown field "location"`,
+    );
+  });
+
+  test("refuses a project number and says how to find the project's ID", () => {
+    expect(errors(map(`project = "481537286014"\nsecret = "stripe-key"`))).toContain(
+      `field "project" must be the project's ID, not its number: find it with gcloud projects describe 481537286014 --format='value(projectId)'`,
     );
   });
 
@@ -516,10 +523,9 @@ describe("the kind", () => {
     );
   });
 
-  test("ids round-trip, with a project number too", () => {
+  test("ids round-trip, and a project number isn't one", () => {
     expect(googleSecretManager.fromId(googleSecretManager.id(target), "acme-prod")).toEqual(target);
-    const numbered = { ...target, account: "481537286014", project: "481537286014" };
-    expect(googleSecretManager.fromId(googleSecretManager.id(numbered), "x")).toEqual(numbered);
+    expect(googleSecretManager.fromId("481537286014/stripe-key", "x")).toBeUndefined();
     expect(googleSecretManager.fromId("acme-prod/a/b", "acme-prod")).toBeUndefined();
   });
 });

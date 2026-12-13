@@ -1736,6 +1736,17 @@ jobs:
     files: { "secretspec.toml": SECRET_MANAGER_MAP },
     secretManager: { signIn: "key file" },
   },
+  "secret-manager-project-number": {
+    ...ready,
+    about: "secret-manager, but secretspec.toml names the project by its number",
+    files: {
+      "secretspec.toml": SECRET_MANAGER_MAP.replace(
+        'project = "acme-prod"',
+        'project = "481537286014"',
+      ),
+    },
+    secretManager: { signIn: "key file" },
+  },
   "secret-manager-read-only": {
     ...ready,
     about: "secret-manager, but the publisher can read the secret and can't add versions to it",

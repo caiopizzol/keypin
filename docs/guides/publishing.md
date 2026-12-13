@@ -66,7 +66,7 @@ project = "acme/billing"
 
 [[tool.keypin.production.API_TOKEN.publish]]
 to = "google-secret-manager"
-project = "acme-prod" # project ID or number
+project = "acme-prod" # project ID
 secret = "api-token"
 ```
 

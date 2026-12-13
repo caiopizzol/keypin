@@ -45,7 +45,7 @@ export type SecretManagerTarget = {
   secret: string;
 };
 
-const PROJECT = /^(?:[a-z][a-z0-9-]{4,28}[a-z0-9]|\d+)$/;
+const PROJECT = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/;
 const SECRET = /^[A-Za-z0-9_-]{1,255}$/;
 
 function secretManagerTarget(project: string, secret: string): SecretManagerTarget {
@@ -60,15 +60,21 @@ export const googleSecretManagerRules: DestinationRules<SecretManagerTarget> = {
     const project = read.filledIn(
       read.required("project"),
       "project",
-      "the Google Cloud project's ID or number",
+      "the Google Cloud project's ID, such as acme-prod",
     );
     const secret = read.filledIn(
       read.required("secret"),
       "secret",
       "the Secret Manager secret's name, such as stripe-key",
     );
-    if (project !== undefined && !PROJECT.test(project))
-      read.fail(`field "project" must be a Google Cloud project ID or number`);
+    if (project !== undefined && /^\d+$/.test(project))
+      read.fail(
+        `field "project" must be the project's ID, not its number: find it with gcloud projects describe ${project} --format='value(projectId)'`,
+      );
+    else if (project !== undefined && !PROJECT.test(project))
+      read.fail(
+        `field "project" must be a Google Cloud project ID: 6 to 30 lowercase letters, digits and hyphens, starting with a letter and not ending with a hyphen`,
+      );
     if (secret !== undefined && !SECRET.test(secret))
       read.fail(`field "secret" must be a secret name: letters, digits, "-" and "_"`);
     return project === undefined || secret === undefined

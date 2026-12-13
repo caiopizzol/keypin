@@ -95,8 +95,8 @@ billing /work/billing · read 1 env file, 1 wrangler config, 1 workflow; GitHub 
     wrangler login
   Or set KEYPIN_CLOUDFLARE_API_TOKEN to a Cloudflare API token.
 2 Add the production keys to secretspec.toml
-  STRIPE_API_KEY: .github/workflows/deploy.yml uses it; acme/billing has it, but secretspec.toml doesn't publish it there.
-  RESEND_API_KEY: wrangler.toml requires it; the Worker billing-worker has it, but secretspec.toml doesn't publish it there.
+  STRIPE_API_KEY: .github/workflows/deploy.yml uses it; acme/billing has it set by hand, so publishing there would replace it; publish there only if it should hold the vault's value.
+  RESEND_API_KEY: wrangler.toml requires it; the Worker billing-worker has it set by hand, so publishing there would replace it; publish there only if it should hold the vault's value.
   Add this at the end of secretspec.toml:
 
 [profiles.prod.STRIPE_API_KEY]

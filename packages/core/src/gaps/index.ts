@@ -172,7 +172,7 @@ export function findGaps(
     }
     const held =
       n.holds === true
-        ? `${place.label} has it, but secretspec.toml doesn't publish it there`
+        ? `${place.label} has it set by hand, so publishing there would replace it; publish there only if it should hold the vault's value`
         : n.holds === false
           ? `${place.label} doesn't have it${place.aside?.(n.name) ?? ""}, and secretspec.toml doesn't publish it there`
           : `secretspec.toml doesn't publish it to ${place.label}`;

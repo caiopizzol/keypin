@@ -63,7 +63,7 @@ rotate_every = "never"
 }
 
 --- stdout ---
-app ~/code/app
+billing ~/code/app
   LATE       dev  5 days overdue
   YESTERDAY  dev  1 day overdue
   TODAY      dev  due today
@@ -72,17 +72,17 @@ app ~/code/app
   FOREVER    dev  never rotates
 
 3 problems
-  app LATE (dev): was due 2026-11-04 (rotated 2026-10-05, every 30d)
+  billing LATE (dev): was due 2026-11-04 (rotated 2026-10-05, every 30d)
     Put a new value in the 1Password item and set rotated to today.
-  app YESTERDAY (dev): was due 2026-11-08 (rotated 2026-10-09, every 30d)
+  billing YESTERDAY (dev): was due 2026-11-08 (rotated 2026-10-09, every 30d)
     Put a new value in the 1Password item and set rotated to today.
-  app UNDATED (dev): no rotated date
+  billing UNDATED (dev): no rotated date
     Add a rotated Date field to the 1Password item, with the day the value last changed.
 
 2 notices
-  app TODAY (dev): is due 2026-11-09 (rotated 2026-10-10, every 30d)
+  billing TODAY (dev): is due 2026-11-09 (rotated 2026-10-10, every 30d)
     Put a new value in the 1Password item and set rotated to today.
-  app TOMORROW (dev): is due 2026-11-10 (rotated 2026-10-11, every 30d)
+  billing TOMORROW (dev): is due 2026-11-10 (rotated 2026-10-11, every 30d)
     Put a new value in the 1Password item and set rotated to today.
 
 --- stderr ---

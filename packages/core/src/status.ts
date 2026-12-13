@@ -8,10 +8,12 @@ import type { Registry } from "./registry";
 import { ownedBy } from "./state";
 import { addDays, type Day } from "./days";
 import type { Generation } from "./secret";
+import { shellWord } from "./shell";
 
 const DUE_SOON_DAYS = 14;
 
 export type ProblemKind =
+  | "no-folder"
   | "no-map"
   | "bad-map"
   | "no-keys"
@@ -59,6 +61,7 @@ export interface StatusInput {
   vaults: VaultKinds;
   registry: Registry;
   maps: ReadonlyMap<string, MapResult>;
+  gone?: ReadonlySet<string>;
   receipts: readonly Receipt[];
   metadata(ref: KeyRef): VaultMetadata | null;
   generation?(keyId: KeyId, environment: Environment): Generation | undefined;
@@ -78,6 +81,15 @@ export function buildStatus(input: StatusInput): Status {
 
   for (const project of input.registry.projects) {
     const result = input.maps.get(project);
+    if (!result && input.gone?.has(project)) {
+      problems.push({
+        kind: "no-folder",
+        severity: "problem",
+        project,
+        message: `${project} no longer exists; run keypin unregister ${shellWord(project)}`,
+      });
+      continue;
+    }
     if (!result) {
       problems.push({
         kind: "no-map",

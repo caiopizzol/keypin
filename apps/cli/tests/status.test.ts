@@ -186,6 +186,74 @@ describe("keypin status", () => {
     expect(stdout.text).toContain("  /work/web/secretspec.toml: ");
   });
 
+  test("a registered folder that no longer exists says so and names the unregister to run", async () => {
+    for (const json of [false, true]) {
+      const files = memoryFiles({
+        [REGISTRY]: registryWith("/work/gone", "/work/web"),
+        "/work/web/secretspec.toml": WEB_MAP,
+      });
+      const { deps, stdout } = fakeDeps({
+        disk: files,
+        backend: fakeVault({ metadata: METADATA }).vault,
+      });
+      expect(await cli(json ? ["status", "--json"] : ["status"], deps)).toBe(1);
+      if (json) {
+        expect(parseJson(stdout.text)).toMatchObject({
+          problems: [{ kind: "no-folder", project: "/work/gone" }, expect.anything()],
+        });
+      } else {
+        expect(stdout.text).toContain(
+          "1 problem\n  /work/gone no longer exists; run keypin unregister /work/gone\n",
+        );
+      }
+    }
+  });
+
+  test("a project is named by its secretspec.toml, not its folder", async () => {
+    const files = memoryFiles({
+      [REGISTRY]: registryWith("/work/1a2b3c4d"),
+      "/work/1a2b3c4d/secretspec.toml": WEB_MAP,
+    });
+    files.folders.add("/work/1a2b3c4d");
+    const { deps, stdout } = fakeDeps({
+      disk: files,
+      backend: fakeVault({ metadata: METADATA }).vault,
+    });
+    expect(await cli(["status"], deps)).toBe(0);
+    expect(stdout.text).toMatch(/^web \/work\/1a2b3c4d\n/);
+    expect(stdout.text).toContain("\n  web SESSION_SECRET (prod): ");
+  });
+
+  test("two folders with one project name keep their folder names, and a name can't add a line", async () => {
+    const files = memoryFiles({
+      [REGISTRY]: registryWith("/work/web", "/work/1a2b3c4d", "/work/billing"),
+      "/work/web/secretspec.toml": WEB_MAP,
+      "/work/1a2b3c4d/secretspec.toml": WEB_MAP,
+      "/work/billing/secretspec.toml": BILLING_MAP.replace(
+        'name = "billing"',
+        'name = "bill\\ning"',
+      ),
+    });
+    files.folders.add("/work/1a2b3c4d");
+    const { deps, stdout } = fakeDeps({
+      disk: files,
+      backend: fakeVault({ metadata: METADATA }).vault,
+    });
+    await cli(["status"], deps);
+    expect(stdout.text).toContain("\n  web SESSION_SECRET (prod): ");
+    expect(stdout.text).toContain("\n  1a2b3c4d SESSION_SECRET (prod): ");
+    expect(stdout.text).toContain("\nbill\\u000aing /work/billing\n");
+  });
+
+  test("the unregister to run quotes a folder with a space", async () => {
+    const files = memoryFiles({ [REGISTRY]: registryWith("/work/old tree") });
+    const { deps, stdout } = fakeDeps({ disk: files });
+    expect(await cli(["status"], deps)).toBe(1);
+    expect(stdout.text).toContain(
+      "  /work/old tree no longer exists; run keypin unregister '/work/old tree'\n",
+    );
+  });
+
   test("a project with no keys yet is a problem that points at check", async () => {
     for (const map of [
       TEMPLATE,
@@ -452,7 +520,7 @@ rotate_every = "never"
   test("styles only a terminal: red for a rotation problem, and no escape codes in plain text", async () => {
     const styled = rotations(true);
     await cli(["status"], styled.deps);
-    expect(styled.stdout.text).toContain("\x1b[1mapp\x1b[0m \x1b[2m~/code/app\x1b[0m");
+    expect(styled.stdout.text).toContain("\x1b[1mbilling\x1b[0m \x1b[2m~/code/app\x1b[0m");
     expect(styled.stdout.text).toContain("\x1b[1;31m5 days overdue\x1b[0m");
     expect(styled.stdout.text).toContain("\x1b[1;31mrotation unknown\x1b[0m");
     expect(styled.stdout.text).toContain("\x1b[2mnever rotates\x1b[0m");

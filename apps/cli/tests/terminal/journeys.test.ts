@@ -616,6 +616,20 @@ describe("keypin in a real terminal", () => {
   );
 
   test(
+    "status says a deleted folder no longer exists and names the unregister to run",
+    async () => {
+      const result = await drive({ scenario: "deleted-folder", args: ["status"] });
+      expect(result.exit).toBe(1);
+      expect(result.screen).toContain(
+        "  <sandbox>/1a2b3c4d no longer exists; run keypin unregister <sandbox>/1a2b3c4d\n",
+      );
+      expect(result.screen).not.toContain("no readable secretspec.toml");
+      clean(result);
+    },
+    SLOW,
+  );
+
+  test(
     "check in an empty repository says to run secretspec init, and lists nothing",
     async () => {
       const result = await drive({ scenario: "fresh", args: ["check"] });

@@ -66,6 +66,7 @@ export interface Scenario {
   atlas?: { users: FakeAtlasUser[]; loseCreated?: boolean };
   paired?: { keys: string[] };
   registered: boolean;
+  deleted?: string[];
   git: { origin?: string; account?: string };
   onePassword: {
     accounts: Record<string, Record<string, FakeItem[]>>;
@@ -1390,6 +1391,11 @@ jobs:
     ...ready,
     about: "ready, but 1Password takes 1.5s to answer, as when it asks to approve keypin",
     onePassword: { ...ready.onePassword, slowMs: 1500 },
+  },
+  "deleted-folder": {
+    ...ready,
+    about: "ready, but keypin also lists the folder 1a2b3c4d, which was deleted",
+    deleted: ["1a2b3c4d"],
   },
   "no-1password-app": {
     ...ready,

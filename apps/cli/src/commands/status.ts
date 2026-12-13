@@ -53,11 +53,13 @@ export async function status(args: string[], deps: Deps): Promise<number> {
   const registry = await loadRegistry(deps.files, registryPath(deps));
   const state = await loadState(deps.files, statePath(deps), deps.vaults);
   const maps = new Map<string, MapResult>();
+  const gone = new Set<string>();
   for (const project of registry.projects) {
     const file = join(project, MAP_FILE);
     try {
       const text = await deps.files.read(file);
       if (text !== null) maps.set(project, readMap(deps, { file, text }));
+      else if (!(await deps.isFolder(project))) gone.add(project);
     } catch (error) {
       deps.stderr.write(`keypin: couldn't read ${file}: ${messageOf(error)}\n`);
     }
@@ -74,6 +76,7 @@ export async function status(args: string[], deps: Deps): Promise<number> {
     vaults: deps.vaults,
     registry,
     maps,
+    gone,
     receipts: state.receipts,
     metadata: (ref) => metadata.dates.get(refKey(ref)) ?? null,
     today,
@@ -95,6 +98,7 @@ export async function status(args: string[], deps: Deps): Promise<number> {
         kinds: deps.destinations,
         vaults: deps.vaults,
         out,
+        name: nameOf(registry.projects, maps),
         publish: command("publish"),
         rotate: command("rotate"),
         rotates: (row) => row.issuer !== null && row.destinations.length > 0,
@@ -201,15 +205,34 @@ interface Context {
   kinds: DestinationKinds;
   vaults: VaultKinds;
   out: Output;
+  name: (project: string) => string;
   publish: (row: StatusRow) => string;
   rotate: (row: StatusRow) => string;
   rotates: (row: StatusRow) => boolean;
 }
 
+function nameOf(
+  projects: readonly string[],
+  maps: ReadonlyMap<string, MapResult>,
+): (project: string) => string {
+  const named = (project: string) => {
+    const map = maps.get(project);
+    return map?.ok ? map.map.project : basename(project);
+  };
+  return (project) => {
+    const name = named(project);
+    const shared = projects.filter((other) => named(other) === name).length > 1;
+    return (shared ? basename(project) : name).replace(
+      /\p{Cc}/gu,
+      (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`,
+    );
+  };
+}
+
 function render(result: Status, projects: readonly string[], context: Context): string {
   if (!projects.length)
     return `No projects registered. Run keypin check in a project folder to add it.\n`;
-  const { home, out } = context;
+  const { home, out, name } = context;
   const cells = columns(
     result.rows.map((row) => [
       row.keyId,
@@ -221,7 +244,7 @@ function render(result: Status, projects: readonly string[], context: Context): 
 
   const lines: string[] = [];
   for (const project of projects) {
-    lines.push(`${out.bold(basename(project))} ${out.dim(tilde(project, home))}`);
+    lines.push(`${out.bold(name(project))} ${out.dim(tilde(project, home))}`);
     result.rows.forEach((row, i) => {
       if (row.project !== project) return;
       lines.push(`  ${(cells[i] ?? []).join("  ")}`.trimEnd());
@@ -234,7 +257,7 @@ function render(result: Status, projects: readonly string[], context: Context): 
     const title = count(found.length, severity);
     lines.push("", severity === "problem" ? out.red(title) : out.bold(title));
     for (const p of found) {
-      const where = p.keyId === undefined ? "" : `${out.dim(basename(p.project))} `;
+      const where = p.keyId === undefined ? "" : `${out.dim(name(p.project))} `;
       lines.push(
         `  ${where}${tilde(message(p, result, context), home).replaceAll("\n", "\n    ")}`,
       );

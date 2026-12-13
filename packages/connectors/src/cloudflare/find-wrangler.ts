@@ -88,7 +88,7 @@ export async function installAdvice(
   ]);
   if (declaring !== null) {
     const { manager, dir } = await lockfileManager(declaring);
-    const root = dir ?? declaring;
+    const root = dir !== null && (dir === declaring || (await isWorkspace(dir))) ? dir : declaring;
     const run = root === folder ? manager.install : `cd ${shellWord(root)} && ${manager.install}`;
     return {
       install: `install the project's dependencies (${run})`,
@@ -113,11 +113,21 @@ async function lockfileManager(from: string): Promise<{ manager: Manager; dir: s
   }
 }
 
+async function isWorkspace(dir: string): Promise<boolean> {
+  if (await exists(join(dir, "pnpm-workspace.yaml"))) return true;
+  const parsed = await readPackage(dir);
+  return isRecord(parsed) && "workspaces" in parsed;
+}
+
+async function readPackage(dir: string): Promise<unknown> {
+  return readFile(join(dir, "package.json"), "utf8")
+    .then((text): unknown => JSON.parse(text))
+    .catch(() => null);
+}
+
 async function listingWrangler(dirs: readonly string[]): Promise<string | null> {
   for (const dir of new Set(dirs)) {
-    const parsed = await readFile(join(dir, "package.json"), "utf8")
-      .then((text): unknown => JSON.parse(text))
-      .catch(() => null);
+    const parsed = await readPackage(dir);
     if (!isRecord(parsed)) continue;
     const { dependencies, devDependencies } = parsed;
     if ([dependencies, devDependencies].some((deps) => isRecord(deps) && "wrangler" in deps))

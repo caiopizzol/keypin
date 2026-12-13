@@ -335,6 +335,27 @@ printf '%s' '${OAUTH}'
     });
   });
 
+  test("with wrangler in a standalone Worker package below a root lockfile, installs in the Worker", async () => {
+    const root = await folder();
+    await writeFile(join(root, "package-lock.json"), "{}");
+    await writeFile(join(root, "package.json"), "{}");
+    await config(root, "apps/site");
+    await writeFile(
+      join(root, "apps", "site", "package.json"),
+      '{"devDependencies":{"wrangler":"^4.57.0"}}',
+    );
+    const site = join(root, "apps", "site");
+    const error = await failure(
+      cloudflareSignIn({ signIn: SIGN_IN, env: { PATH: "" }, folder: root }).token(),
+    );
+    expect(error).toMatchObject({
+      advice: {
+        install: `install the project's dependencies (cd ${site} && npm install)`,
+        login: `cd ${site} && npx wrangler login`,
+      },
+    });
+  });
+
   test("with wrangler in the root package.json and a Worker package without it, says to install the dependencies", async () => {
     const root = await folder();
     await writeFile(join(root, "bun.lock"), "");

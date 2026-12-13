@@ -18,6 +18,7 @@ import { providerLines } from "./providers";
 import { tomlToAdd } from "./toml-to-add";
 
 const PUBLISH_PROFILE = "production";
+const PUBLIC = /^(VITE|NEXT_PUBLIC|PUBLIC|EXPO_PUBLIC|REACT_APP|GATSBY)_/;
 
 export type { Fix, Gaps, LocalFile, Need, ProjectScan } from "./report";
 export { providerLines, type ProviderLines } from "./providers";
@@ -214,14 +215,35 @@ export function findGaps(
         ? `declare them in ${run}; if they're the values of another profile, add it to secretspec.toml and set SECRETSPEC_PROFILE=<name>`
         : null;
     const other = caveat === null ? "" : `; these commands ${caveat}`;
-    const names = file.names.filter(isVariableName);
+    const names = file.names.filter((name) => isVariableName(name) && !PUBLIC.test(name));
     const key = (name: string) => keys?.keys.find((k) => k.name === name);
     const declared = (name: string) => key(name) !== undefined || readsLocally(name, null);
     const unmapped = names.filter((name) => !ignoring(name) && !declared(name));
-    const elsewhere = names.filter(
+    const missing = names.filter(
       (name) => declared(name) && !key(name)?.environments[env] && !readsLocally(name, env),
     );
-    local.push({ file: file.path, tracked: file.tracked, unmapped, elsewhere });
+    local.push({ file: file.path, tracked: file.tracked, unmapped, elsewhere: missing });
+    const onRun = env === run && caveat === null;
+    const copies = onRun ? missing : [];
+    const elsewhere = missing.filter((name) => !copies.includes(name));
+    for (const name of copies) {
+      const vaulted = Object.entries(key(name)?.environments ?? {}).flatMap(([at, e]) =>
+        e ? [at] : [],
+      );
+      const shell = (keys?.local ?? []).flatMap((each) =>
+        each.name === name ? [each.profile] : [],
+      );
+      const declaring = [...vaulted, ...shell];
+      const one = declaring.length === 1;
+      const profile = one ? declaring[0] : "<profile>";
+      const where = `${file.path} holds a value for ${name}, which secretspec.toml declares only in ${one ? "profile" : "profiles"} ${declaring.join(" and ")}`;
+      const run = `secretspec run --profile ${profile}`;
+      problems.push(
+        vaulted.length
+          ? `${where}; to use ${one ? `the ${profile}` : "a profile's"} value, run the command with ${run}`
+          : where,
+      );
+    }
     if (file.tracked)
       fix({
         kind: "tracked",

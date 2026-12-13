@@ -374,6 +374,69 @@ describe("keypin check on a whole project", () => {
     expect(parsed.map.keys.map((k) => k.name)).toContain("STRIPE_API_KEY");
   });
 
+  test("a key .env sets that only another profile declares isn't a dev key to add", async () => {
+    const run = setup({
+      files: { [MAP]: PUBLISHED, [`${ROOT}/.env`]: `STRIPE_API_KEY=${SENTINEL}\n` },
+      deps: { workerSignIn: () => fakeSignIn("oauth") },
+      github: { ok: true, secrets: [{ name: "STRIPE_API_KEY", updatedAt: null }] },
+      worker: { ok: true, secrets: [{ name: "RESEND_API_KEY", updatedAt: null }] },
+    });
+    expect(await run.record("env-file-copy-of-another-profile", ["check"])).toBe(1);
+    expect(run.stdout.text).toContain(
+      ".env holds a value for STRIPE_API_KEY, which secretspec.toml declares only in profile prod; to use the prod value, run the command with secretspec run --profile prod.",
+    );
+    expect(run.stdout.text).not.toContain("secretspec add STRIPE_API_KEY");
+  });
+
+  test("a key another profile reads from the shell isn't a dev key to add either", async () => {
+    const map = PUBLISHED.replace(
+      `vault = "onepassword://my.1password.com@Private"`,
+      `$&\nshell = "env://"`,
+    ).replace(
+      "[profiles.prod.STRIPE_API_KEY]",
+      `[profiles.prod.SESSION_SECRET]\ndescription = "SESSION_SECRET"\nproviders = ["shell"]\n\n$&`,
+    );
+    const run = setup({
+      files: { [MAP]: map, [`${ROOT}/.env`]: `SESSION_SECRET=${SENTINEL}\n` },
+      deps: { workerSignIn: () => fakeSignIn("oauth") },
+      github: { ok: true, secrets: [{ name: "STRIPE_API_KEY", updatedAt: null }] },
+      worker: { ok: true, secrets: [{ name: "RESEND_API_KEY", updatedAt: null }] },
+    });
+    expect(await run.record("env-file-value-of-shell-profile", ["check"])).toBe(1);
+    expect(run.stdout.text).toContain(
+      ".env holds a value for SESSION_SECRET, which secretspec.toml declares only in profile prod.\n",
+    );
+    expect(run.stdout.text).not.toContain("secretspec add SESSION_SECRET");
+  });
+
+  test("names with a prefix bundlers put in client code aren't keys to move", async () => {
+    const env = [
+      "VITE_API_URL",
+      "NEXT_PUBLIC_SITE_URL",
+      "PUBLIC_HOST",
+      "EXPO_PUBLIC_APP_ID",
+      "REACT_APP_API_URL",
+      "GATSBY_SITE_URL",
+    ];
+    const run = setup({
+      files: {
+        [MAP]: PUBLISHED,
+        [`${ROOT}/.env`]: [...env, "SESSION_SECRET"]
+          .map((name) => `${name}=${SENTINEL}\n`)
+          .join(""),
+      },
+      github: { ok: true, secrets: [{ name: "STRIPE_API_KEY", updatedAt: null }] },
+      worker: { ok: true, secrets: [{ name: "RESEND_API_KEY", updatedAt: null }] },
+    });
+    await cli(["check", "--json"], run.deps);
+    const data = json(run.stdout.text);
+    expect(JSON.stringify(data.local)).toContain("SESSION_SECRET");
+    for (const name of env) {
+      expect(JSON.stringify(data.local)).not.toContain(name);
+      expect(JSON.stringify([data.notes, data.problems])).not.toContain(name);
+    }
+  });
+
   test("an env file named for an environment suggests importing it with SECRETSPEC_PROFILE", async () => {
     const run = setup({
       files: {
@@ -2336,7 +2399,7 @@ publish = [{ to = "github-actions", repo = "acme/billing", environment = "produc
         [`${ROOT}/node_modules/pkg/.env`]: `IGNORED=${SENTINEL}\n`,
         [`${ROOT}/nested/.git/HEAD`]: "ref: refs/heads/main\n",
         [`${ROOT}/nested/.env`]: `NESTED=${SENTINEL}\n`,
-        [`${ROOT}/web/.env.local`]: `VITE_KEY=${SENTINEL}\n`,
+        [`${ROOT}/web/.env.local`]: `WEB_KEY=${SENTINEL}\n`,
       },
     });
     for (const folder of ["node_modules", "node_modules/pkg", "nested", "nested/.git", "web"])
@@ -2353,7 +2416,7 @@ publish = [{ to = "github-actions", repo = "acme/billing", environment = "produc
       files: {
         [MAP]: PUBLISHED,
         [`${ROOT}/private/data.bin`]: "x",
-        [`${ROOT}/web/.env.local`]: `VITE_KEY=${SENTINEL}\n`,
+        [`${ROOT}/web/.env.local`]: `WEB_KEY=${SENTINEL}\n`,
       },
       github: { ok: true, secrets: [{ name: "STRIPE_API_KEY", updatedAt: null }] },
       worker: { ok: true, secrets: [{ name: "RESEND_API_KEY", updatedAt: null }] },

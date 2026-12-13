@@ -63,7 +63,7 @@ rotate_every = "90d"
 publish = [{ to = "github-actions", repo = "acme/billing" }]
 
 --- file web/.env.local ---
-VITE_KEY=sentinel-value-7f3a9c2e1d
+WEB_KEY=sentinel-value-7f3a9c2e1d
 
 --- file wrangler.toml ---
 name = "billing-worker"

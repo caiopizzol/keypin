@@ -112,7 +112,7 @@ check github-actions:acme/billing
 billing /work/billing · read 2 env files, 1 wrangler config (1 not in scan_files), 1 workflow (1 not in scan_files); GitHub acme/billing
 1 thing to do:
 1 Edit secretspec.toml
-  RESEND_API_KEY: wrangler.toml requires it; the Worker billing-worker-prod has it, but secretspec.toml doesn't publish it there. Add { to = "cloudflare-worker", account = "11111111111111111111111111111111", worker = "billing-worker-prod" } to the publish list of [tool.keypin.prod.RESEND_API_KEY] in secretspec.toml.
+  RESEND_API_KEY: wrangler.toml requires it; the Worker billing-worker-prod already has it, so publishing there would replace it; publish there only if it should hold the vault's value. Add { to = "cloudflare-worker", account = "11111111111111111111111111111111", worker = "billing-worker-prod" } to the publish list of [tool.keypin.prod.RESEND_API_KEY] in secretspec.toml.
 
 --- stderr ---
 ok     Looked up 4 items in 1Password account my.1password.com, not the values

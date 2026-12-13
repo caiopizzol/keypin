@@ -935,6 +935,60 @@ jobs:
     expect(run.stdout.text + run.stderr.text).not.toContain("acme/old-billing");
   });
 
+  test("a declared key a place holds, which the map publishes elsewhere, warns that publishing replaces it", async () => {
+    const map = PUBLISHED.replace('worker = "billing-worker"', 'worker = "billing-hooks"');
+    const run = setup({
+      files: { [MAP]: map, [`${ROOT}/.env`]: null },
+      worker: { ok: true, secrets: [{ name: "RESEND_API_KEY", updatedAt: null }] },
+    });
+    expect(await run.record("held-published-elsewhere", ["check"])).toBe(1);
+    expect(run.stdout.text).toContain(
+      "the Worker billing-worker already has it, so publishing there would replace it",
+    );
+  });
+
+  const heldByWorker = (publish: string) => {
+    const map = PUBLISHED.replace(
+      'publish = [{ to = "github-actions", repo = "acme/billing" }]',
+      publish,
+    );
+    return setup({
+      files: {
+        [MAP]: map,
+        [`${ROOT}/.env`]: null,
+        [`${ROOT}/wrangler.toml`]:
+          PROJECT[`${ROOT}/wrangler.toml`]?.replace(
+            'required = ["RESEND_API_KEY"]',
+            'required = ["RESEND_API_KEY", "STRIPE_API_KEY"]',
+          ) ?? null,
+      },
+      worker: {
+        ok: true,
+        secrets: [
+          { name: "RESEND_API_KEY", updatedAt: null },
+          { name: "STRIPE_API_KEY", updatedAt: null },
+        ],
+      },
+    });
+  };
+  const lineOf = (text: string, part: string) =>
+    text.split("\n").find((line) => line.includes(part)) ?? "";
+
+  test("an edit for a place that lacks a key leaves out a place that already has it", async () => {
+    const run = heldByWorker('publish = [{ to = "github-actions", repo = "acme/other" }]');
+    expect(await run.record("held-left-out-of-edit", ["check"])).toBe(1);
+    expect(lineOf(run.stdout.text, "acme/billing doesn't")).not.toContain("cloudflare-worker");
+  });
+
+  test("a held place's own edit keeps the missing place when it sets the whole publish list", async () => {
+    const run = heldByWorker("");
+    await cli(["check"], run.deps);
+    expect(lineOf(run.stdout.text, "acme/billing doesn't")).not.toContain("cloudflare-worker");
+    expect(lineOf(run.stdout.text, "already has it")).toContain(
+      'Set publish = [{ to = "github-actions", repo = "acme/billing" }, { to = "cloudflare-worker"',
+    );
+  });
+
   test("a key whose prod table is inline gets an entry for its publish list instead", async () => {
     const map = `[project]
 name = "billing"
@@ -1854,7 +1908,7 @@ jobs:
     });
     expect(await cli(["check"], run.deps)).toBe(1);
     expect(run.stdout.text).toContain(
-      "  STRIPE_API_KEY: .github/workflows/deploy.yml uses it; acme/billing (environment production) has it, but secretspec.toml doesn't publish it there.\n" +
+      "  STRIPE_API_KEY: .github/workflows/deploy.yml uses it; acme/billing (environment production) already has it, so publishing there would replace it; leave it out of the TOML below unless it should hold the vault's value.\n" +
         "  STRIPE_API_KEY: .github/workflows/test.yml uses it; acme/billing doesn't have it, and secretspec.toml doesn't publish it there.\n",
     );
   });
@@ -1933,7 +1987,7 @@ jobs:
     });
     expect(await cli(["check"], run.deps)).toBe(1);
     expect(run.stdout.text).toContain(
-      "STRIPE_API_KEY: .github/workflows/deploy.yml uses it; acme/billing has it, but secretspec.toml doesn't publish it there.",
+      "STRIPE_API_KEY: .github/workflows/deploy.yml uses it; acme/billing already has it, so publishing there would replace it; leave it out of the TOML below unless it should hold the vault's value.",
     );
     expect(added(run.stdout.text)).not.toContain("environment =");
   });
@@ -2074,7 +2128,7 @@ publish = [{ to = "github-actions", repo = "acme/billing", environment = "produc
       "STRIPE_API_KEY: .github/workflows/deploy.yml uses it; acme/billing has it (org secret), which secretspec.toml doesn't publish",
     );
     expect(data.problems).toEqual([
-      "STRIPE_API_KEY: .github/workflows/deploy.yml uses it; acme/billing (environment production) has it, but secretspec.toml doesn't publish it there. Add the TOML below",
+      "STRIPE_API_KEY: .github/workflows/deploy.yml uses it; acme/billing (environment production) already has it, so publishing there would replace it; leave it out of the TOML below unless it should hold the vault's value",
     ]);
     expect(data.production).not.toContainEqual(
       expect.objectContaining({ name: "STRIPE_API_KEY", place: "acme/billing" }),
@@ -2322,7 +2376,7 @@ jobs:
       expect(run.stdout.text).toContain(
         flag.length
           ? '"place": "the Worker billing-worker",\n      "usedBy": [\n        "wrangler.toml"\n      ],\n      "mapped": null,\n      "holds": true'
-          : "RESEND_API_KEY: wrangler.toml requires it; the Worker billing-worker has it, but secretspec.toml doesn't publish it there.",
+          : "RESEND_API_KEY: wrangler.toml requires it; the Worker billing-worker already has it, so publishing there would replace it; leave it out of the TOML below unless it should hold the vault's value.",
       );
       expect(leaks(...run.everything())).toBe(false);
     }

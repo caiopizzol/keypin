@@ -53,13 +53,13 @@ export function tomlToAdd(
     }
     own.push([`[tool.keypin.${at}]`, publishList(found.map((f) => f.place))]);
     if (key && !appends(text, own)) {
-      const edit = inlineEdit(
-        text,
-        key,
-        environment,
-        found.map((f) => f.place),
-      );
-      for (const { place } of found) edits.set(`${name} ${place.id}`, edit);
+      const held = found.filter((f) => f.need.holds === true);
+      const missing = found.filter((f) => f.need.holds !== true);
+      const first = missing.map((f) => f.place);
+      for (const { place } of missing)
+        edits.set(`${name} ${place.id}`, inlineEdit(text, key, environment, first));
+      for (const { place } of held)
+        edits.set(`${name} ${place.id}`, inlineEdit(text, key, environment, [place], first));
       continue;
     }
     blocks.push(...own);
@@ -73,9 +73,10 @@ function inlineEdit(
   key: KeyEntry,
   environment: Environment,
   places: readonly Place[],
+  before: readonly Place[] = [],
 ): string {
   const entries = places.map(entry);
-  const list = publishList(places);
+  const list = publishList([...before, ...places]);
   const at = `[tool.keypin.${environment}.${key.name}]`;
   const declare = key.environments[environment]
     ? ""

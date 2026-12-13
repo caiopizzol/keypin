@@ -115,7 +115,7 @@ check github-actions:acme/billing
 billing /work/billing · read 2 env files, 1 wrangler config, 1 workflow; GitHub acme/billing
 1 thing to do:
 1 Fix a problem
-  .env sets STRIPE_API_KEY, which secretspec.toml declares only in profile prod, so .env holds a local copy; remove it from .env, or read it with secretspec run --profile prod.
+  .env sets STRIPE_API_KEY, which secretspec.toml declares only in profile prod; if .env holds the prod value, remove it from .env and read it with secretspec run --profile prod.
 
 --- stderr ---
 ok     Looked up 4 items in 1Password account my.1password.com, not the values

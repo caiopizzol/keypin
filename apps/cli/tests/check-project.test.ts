@@ -374,7 +374,7 @@ describe("keypin check on a whole project", () => {
     expect(parsed.map.keys.map((k) => k.name)).toContain("STRIPE_API_KEY");
   });
 
-  test("a key .env sets that only another profile declares is a copy to remove, not a dev key to add", async () => {
+  test("a key .env sets that only another profile declares isn't a dev key to add", async () => {
     const run = setup({
       files: { [MAP]: PUBLISHED, [`${ROOT}/.env`]: `STRIPE_API_KEY=${SENTINEL}\n` },
       deps: { workerSignIn: () => fakeSignIn("oauth") },
@@ -383,13 +383,20 @@ describe("keypin check on a whole project", () => {
     });
     expect(await run.record("env-file-copy-of-another-profile", ["check"])).toBe(1);
     expect(run.stdout.text).toContain(
-      ".env sets STRIPE_API_KEY, which secretspec.toml declares only in profile prod, so .env holds a local copy; remove it from .env, or read it with secretspec run --profile prod.",
+      ".env sets STRIPE_API_KEY, which secretspec.toml declares only in profile prod; if .env holds the prod value, remove it from .env and read it with secretspec run --profile prod.",
     );
     expect(run.stdout.text).not.toContain("secretspec add STRIPE_API_KEY");
   });
 
   test("names with a prefix bundlers put in client code aren't keys to move", async () => {
-    const env = ["VITE_API_URL", "NEXT_PUBLIC_SITE_URL", "PUBLIC_HOST", "EXPO_PUBLIC_APP_ID"];
+    const env = [
+      "VITE_API_URL",
+      "NEXT_PUBLIC_SITE_URL",
+      "PUBLIC_HOST",
+      "EXPO_PUBLIC_APP_ID",
+      "REACT_APP_API_URL",
+      "GATSBY_SITE_URL",
+    ];
     const run = setup({
       files: {
         [MAP]: PUBLISHED,

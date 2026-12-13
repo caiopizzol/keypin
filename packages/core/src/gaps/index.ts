@@ -18,7 +18,7 @@ import { providerLines } from "./providers";
 import { tomlToAdd } from "./toml-to-add";
 
 const PUBLISH_PROFILE = "production";
-const PUBLIC = /^(VITE|NEXT_PUBLIC|PUBLIC|EXPO_PUBLIC)_/;
+const PUBLIC = /^(VITE|NEXT_PUBLIC|PUBLIC|EXPO_PUBLIC|REACT_APP|GATSBY)_/;
 
 export type { Fix, Gaps, LocalFile, Need, ProjectScan } from "./report";
 export { providerLines, type ProviderLines } from "./providers";
@@ -236,8 +236,9 @@ export function findGaps(
       ];
       const one = declaring.length === 1;
       const it = copies.length === 1 ? "it" : "them";
+      const profile = one ? declaring[0] : "<profile>";
       problems.push(
-        `${file.path} sets ${copies.join(", ")}, which secretspec.toml declares only in ${one ? "profile" : "profiles"} ${declaring.join(" and ")}, so ${file.path} holds a local copy; remove ${it} from ${file.path}, or read ${it} with secretspec run --profile ${one ? declaring[0] : "<profile>"}`,
+        `${file.path} sets ${copies.join(", ")}, which secretspec.toml declares only in ${one ? "profile" : "profiles"} ${declaring.join(" and ")}; if ${file.path} holds ${one ? `the ${profile}` : "that profile's"} ${copies.length === 1 ? "value" : "values"}, remove ${it} from ${file.path} and read ${it} with secretspec run --profile ${profile}`,
       );
     }
     if (file.tracked)

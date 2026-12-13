@@ -311,7 +311,7 @@ printf '%s' '${OAUTH}'
     );
   });
 
-  test("with wrangler in a Worker's own package.json, says to install the dependencies", async () => {
+  test("with wrangler in a workspace Worker's own package.json, says to install in that Worker", async () => {
     const root = await folder();
     await writeFile(join(root, "package.json"), "{}");
     await config(root, "labs/apps/site");
@@ -326,11 +326,11 @@ printf '%s' '${OAUTH}'
     const error = await failure(
       cloudflareSignIn({ signIn: SIGN_IN, env: { PATH: "" }, folder: root }).token(),
     );
-    const labs = join(root, "labs");
+    const site = join(root, "labs", "apps", "site");
     expect(error).toMatchObject({
       advice: {
-        install: `install the project's dependencies (cd ${labs} && pnpm install)`,
-        login: `cd ${join(labs, "apps", "site")} && pnpm exec wrangler login`,
+        install: `install the project's dependencies (cd ${site} && pnpm install)`,
+        login: `cd ${site} && pnpm exec wrangler login`,
       },
     });
   });

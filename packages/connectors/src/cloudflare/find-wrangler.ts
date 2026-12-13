@@ -87,47 +87,35 @@ export async function installAdvice(
     ...upTo(at, folder),
   ]);
   if (declaring !== null) {
-    const { manager, dir } = await lockfileManager(declaring);
-    const root = dir !== null && (dir === declaring || (await isWorkspace(dir))) ? dir : declaring;
-    const run = root === folder ? manager.install : `cd ${shellWord(root)} && ${manager.install}`;
+    const manager = await lockfileManager(declaring);
+    const cd = `cd ${shellWord(declaring)} && `;
     return {
-      install: `install the project's dependencies (${run})`,
-      login: `cd ${shellWord(declaring)} && ${manager.run} login`,
+      install: `install the project's dependencies (${declaring === folder ? "" : cd}${manager.install})`,
+      login: `${cd}${manager.run} login`,
     };
   }
-  const { manager } = await lockfileManager(at);
-  const login = `cd ${shellWord(at)} && ${manager.run} login`;
+  const manager = await lockfileManager(at);
   const workspace = manager === PNPM && (await exists(join(at, "pnpm-workspace.yaml")));
   const where = at === folder ? null : relative(folder, at);
   return {
     install: `install wrangler in ${where ?? "the project"} (${workspace ? "pnpm add -D -w wrangler" : manager.add})`,
-    login,
+    login: `cd ${shellWord(at)} && ${manager.run} login`,
   };
 }
 
-async function lockfileManager(from: string): Promise<{ manager: Manager; dir: string | null }> {
+async function lockfileManager(from: string): Promise<Manager> {
   for (let dir = from; ; dir = dirname(dir)) {
     for (const [lockfile, manager] of LOCKFILES)
-      if (await exists(join(dir, lockfile))) return { manager, dir };
-    if (dirname(dir) === dir) return { manager: NPM, dir: null };
+      if (await exists(join(dir, lockfile))) return manager;
+    if (dirname(dir) === dir) return NPM;
   }
-}
-
-async function isWorkspace(dir: string): Promise<boolean> {
-  if (await exists(join(dir, "pnpm-workspace.yaml"))) return true;
-  const parsed = await readPackage(dir);
-  return isRecord(parsed) && "workspaces" in parsed;
-}
-
-async function readPackage(dir: string): Promise<unknown> {
-  return readFile(join(dir, "package.json"), "utf8")
-    .then((text): unknown => JSON.parse(text))
-    .catch(() => null);
 }
 
 async function listingWrangler(dirs: readonly string[]): Promise<string | null> {
   for (const dir of new Set(dirs)) {
-    const parsed = await readPackage(dir);
+    const parsed = await readFile(join(dir, "package.json"), "utf8")
+      .then((text): unknown => JSON.parse(text))
+      .catch(() => null);
     if (!isRecord(parsed)) continue;
     const { dependencies, devDependencies } = parsed;
     if ([dependencies, devDependencies].some((deps) => isRecord(deps) && "wrangler" in deps))

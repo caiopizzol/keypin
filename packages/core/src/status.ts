@@ -195,7 +195,7 @@ export function buildStatus(input: StatusInput): Status {
         if (unpublished.length) {
           add(
             "never-published",
-            `${label}: not published yet to ${unpublished.join(", ")}; run ${publish}`,
+            `${label}: keypin has no record of publishing it to ${unpublished.join(", ")}; run ${publish}`,
           );
         }
 

@@ -72,14 +72,14 @@ metadata web prod session secret
 --- stdout ---
 billing /work/billing
   STRIPE_API_KEY  dev   due in 348 days
-  STRIPE_API_KEY  prod  due in 348 days  · Cloudflare not published  · GitHub not published
+  STRIPE_API_KEY  prod  due in 348 days  · Cloudflare no receipt  · GitHub no receipt
 web /work/web
   SESSION_SECRET  dev   due in 180 days
-  SESSION_SECRET  prod  due in 180 days  · Cloudflare not published
+  SESSION_SECRET  prod  due in 180 days  · Cloudflare no receipt
 
 2 notices
-  billing STRIPE_API_KEY (prod): not published yet to the Worker billing-worker, GitHub acme/billing; run keypin publish STRIPE_API_KEY
-  web SESSION_SECRET (prod): not published yet to the Worker web; run keypin publish SESSION_SECRET
+  billing STRIPE_API_KEY (prod): keypin has no record of publishing it to the Worker billing-worker, GitHub acme/billing; run keypin publish STRIPE_API_KEY
+  web SESSION_SECRET (prod): keypin has no record of publishing it to the Worker web; run keypin publish SESSION_SECRET
 
 --- stderr ---
 ok     Read 3 rotated dates from 1Password account my.1password.com, not the values

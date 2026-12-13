@@ -168,7 +168,7 @@ publish = [{ to = "cloudflare-worker", account = "111111111111111111111111111111
       "project": "/work/billing",
       "keyId": "STRIPE_API_KEY",
       "environment": "prod",
-      "message": "STRIPE_API_KEY (prod): not published yet to cloudflare-worker:billing-worker:STRIPE_API_KEY, github-actions:acme/billing:STRIPE_API_KEY; run keypin publish STRIPE_API_KEY"
+      "message": "STRIPE_API_KEY (prod): keypin has no record of publishing it to cloudflare-worker:billing-worker:STRIPE_API_KEY, github-actions:acme/billing:STRIPE_API_KEY; run keypin publish STRIPE_API_KEY"
     },
     {
       "kind": "never-published",
@@ -176,7 +176,7 @@ publish = [{ to = "cloudflare-worker", account = "111111111111111111111111111111
       "project": "/work/web",
       "keyId": "SESSION_SECRET",
       "environment": "prod",
-      "message": "SESSION_SECRET (prod): not published yet to cloudflare-worker:web:SESSION_SECRET; run keypin publish SESSION_SECRET"
+      "message": "SESSION_SECRET (prod): keypin has no record of publishing it to cloudflare-worker:web:SESSION_SECRET; run keypin publish SESSION_SECRET"
     }
   ]
 }

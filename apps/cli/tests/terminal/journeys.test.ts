@@ -591,7 +591,11 @@ describe("keypin in a real terminal", () => {
       expect(failed.exit).toBe(1);
       expect(failed.screen.match(/sign-in failed/g)).toHaveLength(1);
       const ready = await drive({ scenario: "ready", args: ["status"] });
-      expect(ready.screen).toContain("not published yet to GitHub acme/billing;");
+      expect(ready.screen).toContain(
+        "keypin has no record of publishing it to GitHub acme/billing;",
+      );
+      expect(ready.screen).toContain("· GitHub no receipt");
+      expect(ready.screen).not.toContain("not published");
       expect(ready.screen).not.toContain("github-actions:");
       clean(failed);
       clean(ready);

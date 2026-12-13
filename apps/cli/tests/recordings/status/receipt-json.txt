@@ -175,7 +175,7 @@ publish = [{ to = "cloudflare-worker", account = "111111111111111111111111111111
       "project": "/work/billing",
       "keyId": "STRIPE_API_KEY",
       "environment": "prod",
-      "message": "STRIPE_API_KEY (prod): not published yet to cloudflare-worker:billing-worker:STRIPE_API_KEY, github-actions:acme/billing:STRIPE_API_KEY; run keypin publish STRIPE_API_KEY"
+      "message": "STRIPE_API_KEY (prod): keypin has no record of publishing it to cloudflare-worker:billing-worker:STRIPE_API_KEY, github-actions:acme/billing:STRIPE_API_KEY; run keypin publish STRIPE_API_KEY"
     }
   ]
 }

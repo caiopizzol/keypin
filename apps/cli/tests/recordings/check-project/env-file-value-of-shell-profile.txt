@@ -120,7 +120,7 @@ check github-actions:acme/billing
 billing /work/billing · read 2 env files, 1 wrangler config, 1 workflow; GitHub acme/billing
 1 thing to do:
 1 Fix a problem
-  .env holds a value for SESSION_SECRET, which secretspec.toml declares only in profile prod, which reads it from the environment or a .env file; set the prod value there, then run the command with secretspec run --profile prod.
+  .env holds a value for SESSION_SECRET, which secretspec.toml declares only in profile prod.
 
 --- stderr ---
 ok     Looked up 4 items in 1Password account my.1password.com, not the values

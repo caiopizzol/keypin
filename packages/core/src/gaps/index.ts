@@ -241,7 +241,7 @@ export function findGaps(
       problems.push(
         vaulted.length
           ? `${where}; to use ${one ? `the ${profile}` : "a profile's"} value, run the command with ${run}`
-          : `${where}, which ${one ? "reads" : "read"} it from the environment or a .env file; set the ${one ? profile : "profile's"} value there, then run the command with ${run}`,
+          : where,
       );
     }
     if (file.tracked)

@@ -388,6 +388,27 @@ describe("keypin check on a whole project", () => {
     expect(run.stdout.text).not.toContain("secretspec add STRIPE_API_KEY");
   });
 
+  test("a key another profile reads from the shell isn't a dev key to add either", async () => {
+    const map = PUBLISHED.replace(
+      `vault = "onepassword://my.1password.com@Private"`,
+      `$&\nshell = "env://"`,
+    ).replace(
+      "[profiles.prod.STRIPE_API_KEY]",
+      `[profiles.prod.SESSION_SECRET]\ndescription = "SESSION_SECRET"\nproviders = ["shell"]\n\n$&`,
+    );
+    const run = setup({
+      files: { [MAP]: map, [`${ROOT}/.env`]: `SESSION_SECRET=${SENTINEL}\n` },
+      deps: { workerSignIn: () => fakeSignIn("oauth") },
+      github: { ok: true, secrets: [{ name: "STRIPE_API_KEY", updatedAt: null }] },
+      worker: { ok: true, secrets: [{ name: "RESEND_API_KEY", updatedAt: null }] },
+    });
+    await cli(["check"], run.deps);
+    expect(run.stdout.text).toContain(
+      ".env holds a value for SESSION_SECRET, which secretspec.toml declares only in profile prod;",
+    );
+    expect(run.stdout.text).not.toContain("secretspec add SESSION_SECRET");
+  });
+
   test("names with a prefix bundlers put in client code aren't keys to move", async () => {
     const env = [
       "VITE_API_URL",

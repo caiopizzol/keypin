@@ -224,12 +224,13 @@ export function findGaps(
     );
     local.push({ file: file.path, tracked: file.tracked, unmapped, elsewhere: missing });
     const onRun = env === run && caveat === null;
-    const copies = onRun ? missing.filter((name) => key(name) !== undefined) : [];
+    const copies = onRun ? missing : [];
     const elsewhere = missing.filter((name) => !copies.includes(name));
     for (const name of copies) {
-      const declaring = Object.entries(key(name)?.environments ?? {}).flatMap(([at, e]) =>
-        e ? [at] : [],
-      );
+      const declaring = [
+        ...Object.entries(key(name)?.environments ?? {}).flatMap(([at, e]) => (e ? [at] : [])),
+        ...(keys?.local ?? []).flatMap((each) => (each.name === name ? [each.profile] : [])),
+      ];
       const one = declaring.length === 1;
       const profile = one ? declaring[0] : "<profile>";
       problems.push(

@@ -432,6 +432,25 @@ describe("keypin check on a whole project", () => {
     expect(json(run.stdout.text).problems).toEqual([]);
   });
 
+  test("a plain setting stays a note when the vault sign-in fails", async () => {
+    const run = setup({
+      files: { [MAP]: PUBLISHED, [`${ROOT}/.env`]: `PORT=3000\n` },
+      github: { ok: true, secrets: [{ name: "STRIPE_API_KEY", updatedAt: null }] },
+      worker: { ok: true, secrets: [{ name: "RESEND_API_KEY", updatedAt: null }] },
+      deps: {
+        vault: () => ({
+          ...fakeVault().vault,
+          itemIds: async () => {
+            throw new SignInFailed("sign-in failed: the app is locked", { kind: "other" });
+          },
+        }),
+      },
+    });
+    expect(await cli(["check"], run.deps)).toBe(1);
+    expect(steps(run.stdout.text)).not.toContainEqual(expect.stringContaining("into your vault"));
+    expect(run.stdout.text).toContain("Note: .env sets PORT");
+  });
+
   test("a key read from the shell needs no vault, and its .env line isn't a key to import", async () => {
     const map = PUBLISHED.replace(
       `vault = "onepassword://my.1password.com@Private"`,

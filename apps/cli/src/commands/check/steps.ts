@@ -69,7 +69,9 @@ export function plan(
         "keypin publish uses production, or the last profile.",
       ],
     );
-  const imports = of("import").filter((fix) => !report.ok || report.problems.includes(fix.text));
+  const signIns = new Set(found.flatMap((step) => (step.signIn ? step.covers : [])));
+  const others = report.problems.some((text) => !signIns.has(text));
+  const imports = of("import").filter((fix) => others || report.problems.includes(fix.text));
   if (imports.length) {
     const files = [...new Set(imports.map((fix) => fix.file))];
     all(

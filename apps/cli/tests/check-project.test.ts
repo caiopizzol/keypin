@@ -2386,7 +2386,7 @@ jobs:
 describe("keypin check's prerequisites", () => {
   const prerequisites = (text: string) => json(text).prerequisites;
 
-  test("right after init, lists the gh and wrangler logins and 1Password, without reading the vault", async () => {
+  test("right after init, lists the gh and wrangler logins, without reading the vault", async () => {
     const run = setup({
       files: { [MAP]: TEMPLATE },
       git: { "config --get github.account": "alice\n" },
@@ -2397,7 +2397,7 @@ describe("keypin check's prerequisites", () => {
     expect(run.vault).toEqual([]);
   });
 
-  test("an empty project needs only 1Password, and that doesn't fail check", async () => {
+  test("an empty project needs no sign-in", async () => {
     const run = setup({
       files: Object.fromEntries<string | null>([
         ...Object.keys(PROJECT).map((p): [string, null] => [p, null]),

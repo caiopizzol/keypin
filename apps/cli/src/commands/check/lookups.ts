@@ -56,7 +56,7 @@ export async function prerequisites(
   for (const vault of deps.vaults) {
     const own = [...items].filter(([key]) => kinds.get(key) === vault.kind);
     const failures = own.flatMap(([, item]) => (item.signIn ? [item.signIn] : []));
-    const use = { items: own.length, allItems: items.size, failures };
+    const use = { items: own.length, failures };
     if (vault.prerequisites) add(vault.kind, vault.prerequisites(use, { signIn, env: deps.env }));
   }
   return list;

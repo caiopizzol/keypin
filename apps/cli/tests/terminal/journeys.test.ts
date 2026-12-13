@@ -657,6 +657,7 @@ describe("keypin in a real terminal", () => {
       const result = await drive({ scenario: "fresh", args: ["check"] });
       expect(result.exit).toBe(1);
       expect(result.screen).toContain("  secretspec init");
+      expect(result.screen).not.toContain("1Password");
       expect(result.files[".config/keypin/registry.json"]).toBeUndefined();
       clean(result);
     },

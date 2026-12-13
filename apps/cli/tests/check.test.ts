@@ -403,6 +403,7 @@ publish = [{ to = "github-actions", repo = "acme/billing" }]
     expect(run.stdout.text).toContain(
       "Create secretspec.toml\n  There's no secretspec.toml in /work/billing or any folder above it.\n    secretspec init\n",
     );
+    expect(run.stdout.text).not.toContain("1Password");
   });
 
   test("an unregistered project joins keypin status's list, once", async () => {

@@ -1,11 +1,7 @@
 import type { KeyRef, SignInReason } from "./contracts";
 import type { KeysMap } from "./map";
 
-export type PrerequisiteStatus =
-  | "not installed"
-  | "not logged in"
-  | "not checked"
-  | "sign-in failed";
+export type PrerequisiteStatus = "not installed" | "not logged in" | "sign-in failed";
 
 export interface Prerequisite {
   readonly name: string;
@@ -29,7 +25,6 @@ export interface PublisherPart<P> {
 
 export interface VaultUse {
   readonly items: number;
-  readonly allItems: number;
   readonly failures: readonly SignInReason[];
 }
 

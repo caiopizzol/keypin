@@ -74,23 +74,12 @@ export const onePasswordVault: VaultKind<OnePasswordHost, OnePasswordRef, OnePas
       return [];
     });
   },
-  prerequisites({ items, allItems, failures }, { signIn }) {
-    if (signIn === null || (allItems && !items)) return [];
+  prerequisites({ items, failures }, { signIn }) {
+    if (signIn === null || !items) return [];
     if (signIn.mode === "service-account") {
       const fixes = tokenFixes(failures, signIn.address);
       return fixes.length ? [failed("Sign in to 1Password with the service account", fixes)] : [];
     }
-    if (!items)
-      return [
-        {
-          name: "1Password",
-          status: "not checked",
-          fix: `keypin needs ${INTEGRATION}`,
-          title: "Set up 1Password",
-          body: [`keypin needs ${INTEGRATION}.`],
-          coversFailures: false,
-        },
-      ];
     if (failures.some((reason) => reason.kind === "unknown-account"))
       return [failed(SIGN_IN, [ACCOUNT_FIX])];
     if (failures.some((reason) => reason.kind === "sandboxed-desktop-app"))

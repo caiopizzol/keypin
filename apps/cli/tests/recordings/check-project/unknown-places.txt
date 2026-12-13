@@ -120,13 +120,7 @@ required = ["RESEND_API_KEY"]
       "reason": "the origin remote isn't on github.com"
     }
   ],
-  "prerequisites": [
-    {
-      "name": "1Password",
-      "status": "not checked",
-      "fix": "keypin needs the 1Password desktop app, with Settings → Developer → Integrate with other apps selected"
-    }
-  ],
+  "prerequisites": [],
   "notes": [
     ".env sets DATABASE_URL, RESEND_API_KEY, which secretspec.toml doesn't declare; a plain setting can stay, and for a key run SECRETSPEC_PROFILE=default secretspec add NAME, then SECRETSPEC_PROFILE=default secretspec import dotenv:.env"
   ],

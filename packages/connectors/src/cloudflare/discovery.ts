@@ -30,6 +30,7 @@ export const wranglerDiscovery: Discovery<WranglerHost> = {
   files: { key: "wrangler", noun: "wrangler config", names: WRANGLER_FILES, skip: [".wrangler"] },
   async scan(project, host) {
     const workers: Worker[] = [];
+    const unaccounted: { name: string; label: string; config: string }[] = [];
     const { used } = configsWranglerUses(project.found);
     const { owns } = project;
     const owned = owns ? project.found.filter((config) => owns(config)) : used;
@@ -63,11 +64,7 @@ export const wranglerDiscovery: Discovery<WranglerHost> = {
         let read: StoreRead | null = null;
         if (needsSecrets(worker, project)) {
           if (!worker.worker) project.unknown(label, `${config} names no Worker`);
-          else if (!worker.account)
-            project.unknown(
-              label,
-              `${config} has no account_id, and check doesn't guess an account`,
-            );
+          else if (!worker.account) unaccounted.push({ name: worker.worker, label, config });
           else {
             read = await host
               .workerSecrets(project.root, worker.account, worker.worker)
@@ -78,6 +75,12 @@ export const wranglerDiscovery: Discovery<WranglerHost> = {
         workers.push({ ...worker, read });
       }
     }
+    for (const { name, label, config } of unaccounted)
+      if (
+        configAccounts(name, workers).size !== 1 ||
+        !workers.some((worker) => worker.worker === name && worker.read?.ok)
+      )
+        project.unknown(label, `${config} has no account_id, and check doesn't guess an account`);
     const discovered = {
       files: owned,
       used: workers.some((worker) => worker.read !== null),
@@ -156,20 +159,26 @@ function needsOf(declared: readonly Worker[], view: MapView) {
   return { needs, notes, problems };
 }
 
+function configAccounts(name: string, workers: readonly Worker[]): Set<string> {
+  return new Set(
+    workers.flatMap((worker) => (worker.worker === name && worker.account ? [worker.account] : [])),
+  );
+}
+
 function knownAccount(
   name: string | null,
   workers: readonly Worker[],
   view: MapView,
 ): string | null {
   if (name === null) return null;
-  const accounts = new Set([
-    ...workers.flatMap((worker) =>
-      worker.worker === name && worker.account ? [worker.account] : [],
-    ),
-    ...view.targets.flatMap((target) =>
-      target.to === "cloudflare-worker" && target.worker === name ? [target.account] : [],
-    ),
-  ]);
+  const own = configAccounts(name, workers);
+  const accounts = own.size
+    ? own
+    : new Set(
+        view.targets.flatMap((target) =>
+          target.to === "cloudflare-worker" && target.worker === name ? [target.account] : [],
+        ),
+      );
   return accounts.size === 1 ? ([...accounts][0] ?? null) : null;
 }
 

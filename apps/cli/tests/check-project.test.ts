@@ -841,6 +841,27 @@ jobs:
     );
   });
 
+  test("a Worker config with no account_id isn't unchecked when another config's lookup covers it", async () => {
+    const files = {
+      [MAP]: PUBLISHED,
+      [`${ROOT}/.env`]: null,
+      [`${ROOT}/api/wrangler.toml`]: `name = "billing-worker"\n\n[secrets]\nrequired = ["RESEND_API_KEY"]\n`,
+    };
+    const covered = {
+      github: { ok: true as const, secrets: [{ name: "STRIPE_API_KEY", updatedAt: null }] },
+      worker: { ok: true as const, secrets: [{ name: "RESEND_API_KEY", updatedAt: null }] },
+      deps: { workerSignIn: () => fakeSignIn("oauth") },
+    };
+    const run = setup({ files, ...covered });
+    run.disk.folders.add(`${ROOT}/api`);
+    expect(await cli(["check", "--json"], run.deps)).toBe(0);
+    expect(json(run.stdout.text).unknown).toEqual([]);
+    const text = setup({ files, ...covered });
+    text.disk.folders.add(`${ROOT}/api`);
+    expect(await cli(["check"], text.deps)).toBe(0);
+    expect(text.stdout.text).not.toContain("Not checked");
+  });
+
   test("a mapped secret the place doesn't have yet says to publish it", async () => {
     const run = setup({ files: { [MAP]: PUBLISHED, [`${ROOT}/.env`]: null } });
     expect(await run.record("mapped-secret-not-published", ["check", "--json"])).toBe(1);

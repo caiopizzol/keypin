@@ -113,7 +113,7 @@ describe("writing", () => {
       action: "added a version",
       version: "2",
     });
-    expect(String(evidence.note)).toContain("new revision");
+    expect(String(evidence.note)).toContain("before you revoke the old key");
     expect(google.effects).toEqual(["google add version acme-prod/stripe-key"]);
     const add = requests.find((r) => r.url.endsWith(":addVersion"));
     expect(add?.url).toBe(

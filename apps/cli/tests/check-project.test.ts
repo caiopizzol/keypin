@@ -383,7 +383,7 @@ describe("keypin check on a whole project", () => {
     });
     expect(await run.record("env-file-copy-of-another-profile", ["check"])).toBe(1);
     expect(run.stdout.text).toContain(
-      ".env sets STRIPE_API_KEY, which secretspec.toml declares only in profile prod; if .env holds the prod value, remove it from .env and read it with secretspec run --profile prod.",
+      ".env holds a value for STRIPE_API_KEY, which secretspec.toml declares only in profile prod; to use the prod value, run the command with secretspec run --profile prod.",
     );
     expect(run.stdout.text).not.toContain("secretspec add STRIPE_API_KEY");
   });

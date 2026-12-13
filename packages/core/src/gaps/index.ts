@@ -226,19 +226,14 @@ export function findGaps(
     const onRun = env === run && caveat === null;
     const copies = onRun ? missing.filter((name) => key(name) !== undefined) : [];
     const elsewhere = missing.filter((name) => !copies.includes(name));
-    if (copies.length) {
-      const declaring = [
-        ...new Set(
-          copies.flatMap((name) =>
-            Object.entries(key(name)?.environments ?? {}).flatMap(([at, e]) => (e ? [at] : [])),
-          ),
-        ),
-      ];
+    for (const name of copies) {
+      const declaring = Object.entries(key(name)?.environments ?? {}).flatMap(([at, e]) =>
+        e ? [at] : [],
+      );
       const one = declaring.length === 1;
-      const it = copies.length === 1 ? "it" : "them";
       const profile = one ? declaring[0] : "<profile>";
       problems.push(
-        `${file.path} sets ${copies.join(", ")}, which secretspec.toml declares only in ${one ? "profile" : "profiles"} ${declaring.join(" and ")}; if ${file.path} holds ${one ? `the ${profile}` : "that profile's"} ${copies.length === 1 ? "value" : "values"}, remove ${it} from ${file.path} and read ${it} with secretspec run --profile ${profile}`,
+        `${file.path} holds a value for ${name}, which secretspec.toml declares only in ${one ? "profile" : "profiles"} ${declaring.join(" and ")}; to use ${one ? `the ${profile}` : "a profile's"} value, run the command with secretspec run --profile ${profile}`,
       );
     }
     if (file.tracked)

@@ -891,7 +891,7 @@ const ON_VERCEL = MAP.replace(
 const GITHUB_ONLY = MAP.replace(WORKER_LINE, "");
 const REDEPLOY = "Vercel uses the new value only in new deployments; redeploy to use it.\n";
 const NEW_REVISION =
-  "Cloud Run services that read the secret as an environment variable need a new revision with traffic moved to it, naming the new version if they pin one; a file mounted at latest updates on its own.\n";
+  "Cloud Run services keep reading the old version until they use the new one; make sure each one does before you revoke the old key.\n";
 
 async function waitingToRevoke(map: string) {
   const disk = memoryFiles({

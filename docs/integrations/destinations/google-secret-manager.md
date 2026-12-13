@@ -56,8 +56,13 @@ keypin can't run gcloud, so use a key file. The pool's principal needs the Workl
 
 ## Cloud Run
 
-Cloud Run reads a secret into an environment variable when an instance starts, so deploy a new revision and move traffic
-to it before you revoke the old key; keypin doesn't. If the service pins a version number, the revision must name the
-new one, which `gcloud secrets versions describe latest --secret=stripe-key --project=acme-prod` shows. A secret mounted
-as a file at `latest` gets the new version on its next read. Cloud Run's service account needs the Secret Manager Secret
-Accessor role (`roles/secretmanager.secretAccessor`) on the secret; keypin leaves the secret's IAM alone.
+Cloud Run services keep reading the old version until they use the new one, and keypin doesn't redeploy them. Before
+you revoke the old key:
+
+- A secret in an environment variable needs a new revision, with traffic moved to it.
+- A version pinned by number, in an environment variable or a file, needs a revision that names the new one, which
+  `gcloud secrets versions describe latest --secret=stripe-key --project=acme-prod` shows.
+- A file mounted at `latest` gets the new version when the app next reads it.
+
+Cloud Run's service account needs the Secret Manager Secret Accessor role (`roles/secretmanager.secretAccessor`) on
+the secret; keypin leaves the secret's IAM alone.

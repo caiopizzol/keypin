@@ -339,11 +339,11 @@ describe("status", () => {
     expect(result.rows[0]?.destinations.map((d) => d.stale)).toEqual([false, true]);
   });
 
-  test("a project with no map, a bad map, or no keys is a problem, not silence", () => {
+  test("a project with no folder, no map, a bad map, or no keys is a problem, not silence", () => {
     const result = buildStatus({
       kinds: KINDS,
       vaults: VAULT_KINDS,
-      registry: { version: 1, projects: ["/work/a", "/work/b", "/work/c"] },
+      registry: { version: 1, projects: ["/work/gone", "/work/a", "/work/b", "/work/c"] },
       maps: new Map<string, MapResult>([
         ["/work/b", { ok: false, errors: ["/work/b/secretspec.toml: missing field"] }],
         [
@@ -362,11 +362,13 @@ describe("status", () => {
           },
         ],
       ]),
+      gone: new Set(["/work/gone"]),
       receipts: [],
       metadata: () => null,
       today: TODAY,
     });
     expect(result.problems.map((p) => [p.kind, p.project])).toEqual([
+      ["no-folder", "/work/gone"],
       ["no-map", "/work/a"],
       ["bad-map", "/work/b"],
       ["no-keys", "/work/c"],

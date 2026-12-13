@@ -77,7 +77,10 @@ function setUp(name: string) {
     mkdirSync(join(home, ".config/keypin"), { recursive: true });
     writeFileSync(
       join(home, ".config/keypin/registry.json"),
-      JSON.stringify({ version: 1, projects: [project] }),
+      JSON.stringify({
+        version: 1,
+        projects: [project, ...(scenario.deleted ?? []).map((folder) => join(sandbox, folder))],
+      }),
     );
   }
   return { scenario, sandbox, home, project, nonce };

@@ -890,6 +890,8 @@ const ON_VERCEL = MAP.replace(
 );
 const GITHUB_ONLY = MAP.replace(WORKER_LINE, "");
 const REDEPLOY = "Vercel uses the new value only in new deployments; redeploy to use it.\n";
+const NEW_REVISION =
+  "Cloud Run reads the secret when an instance starts; deploy a new revision, and name the new version if the service pins one.\n";
 
 async function waitingToRevoke(map: string) {
   const disk = memoryFiles({
@@ -982,6 +984,25 @@ describe("keypin rotate, before revoking the old key", () => {
     expect(resumed.stderr.text).toContain(
       `${REDEPLOY}The old key key-1 still works. Revoke it once nothing uses it.\n`,
     );
+  });
+
+  test("a key published to Secret Manager says Cloud Run needs a new revision before it asks", async () => {
+    const before = await waitingToRevoke(
+      MAP.replace(
+        WORKER_LINE,
+        '{ to = "google-secret-manager", project = "acme-prod", secret = "resend-key" },\n',
+      ),
+    );
+    const resumed = setup({ ...before, answers: ["n"] });
+    expect(await resumed.record("resumed-revision-note")).toBe(0);
+    expect(resumed.asked).toEqual(["Revoke the old key at Resend? [y/N] "]);
+    expect(resumed.stderr.text).toContain(
+      `${NEW_REVISION}The old key key-1 still works. Revoke it once nothing uses it.\n`,
+    );
+
+    const approve = setup({ ...before, terminal: false });
+    expect(await cli(["rotate", "--approve-revoke"], approve.deps)).toBe(0);
+    expect(approve.stderr.text).toContain(`${NEW_REVISION}ok     Resend  revoked key-1\n`);
   });
 
   test("a key published only to GitHub Actions gets no note", async () => {

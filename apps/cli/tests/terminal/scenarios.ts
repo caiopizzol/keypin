@@ -1630,6 +1630,31 @@ jobs:
     },
     resend: { keys: ["re-older", "re-old"] },
   },
+  "resend-secret-manager-waiting": {
+    ...resend,
+    about:
+      "resend, but acme/mailer and a Secret Manager secret hold key re-old, and the old key re-older waits to be revoked",
+    files: {
+      "secretspec.toml": RESEND_MAP.replace(
+        '{ to = "cloudflare-worker", account = "11111111111111111111111111111111", worker = "mailer" }',
+        '{ to = "google-secret-manager", project = "acme-prod", secret = "stripe-key" }',
+      ),
+    },
+    secretManager: { signIn: "key file" },
+    state: {
+      ...resend.state,
+      receipts: [
+        resendReceipt("github-actions:acme/mailer:RESEND_API_KEY", "acme", RESEND_OLD_GENERATION),
+        resendReceipt(
+          "google-secret-manager:acme-prod/stripe-key:RESEND_API_KEY",
+          "acme-prod",
+          RESEND_OLD_GENERATION,
+        ),
+      ],
+      issued: [{ ...RESEND_ISSUED, old: { ...RESEND_ISSUED.old, revoked: false } }],
+    },
+    resend: { keys: ["re-older", "re-old"] },
+  },
   "resend-worker-down": {
     ...resend,
     about: "resend, but the Cloudflare Worker rejects the write",

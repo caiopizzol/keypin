@@ -28,14 +28,15 @@ export function defaultAccount(
     ? [env.OP_CONFIG_DIR]
     : [join(home, ".config/op"), join(home, ".op")];
   for (const folder of folders) {
-    const text = read(join(folder, "config"));
+    const path = join(folder, "config");
+    const text = read(path);
     if (text === null) continue;
-    return lastSignIn(text);
+    return lastSignIn(text, path);
   }
   return null;
 }
 
-function lastSignIn(text: string): string | null {
+function lastSignIn(text: string, path: string): string | null {
   let config: unknown;
   try {
     config = JSON.parse(text);
@@ -43,11 +44,21 @@ function lastSignIn(text: string): string | null {
     return null;
   }
   if (!isRecord(config)) return null;
-  const app = config.system_auth_latest_signin;
-  if (typeof app === "string" && app.trim()) return app.trim();
   const accounts = Array.isArray(config.accounts) ? config.accounts.filter(isRecord) : [];
-  const last = accounts.find((each) => each.shorthand === config.latest_signin);
-  const id = last?.accountUUID ?? last?.url;
+  const user = config.system_auth_latest_signin;
+  if (typeof user === "string" && user.trim()) {
+    const found = accountId(accounts.find((each) => each.userUUID === user.trim()));
+    if (found) return found;
+    throw new SignInFailed(
+      `secretspec.toml's onepassword:// provider names no account, and the 1Password app last signed the CLI in as user ${user.trim()}, which ${path} doesn't map to an account; set OP_ACCOUNT, or write onepassword://<sign-in address>@<vault>`,
+      { kind: "unknown-account" },
+    );
+  }
+  return accountId(accounts.find((each) => each.shorthand === config.latest_signin));
+}
+
+function accountId(account: Record<string, unknown> | undefined): string | null {
+  const id = account?.accountUUID ?? account?.url;
   return typeof id === "string" && id.trim() ? id.trim() : null;
 }
 

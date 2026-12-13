@@ -248,7 +248,7 @@ describe("status", () => {
         kind: "never-published",
         severity: "notice",
         environment: "prod",
-        message: `${KEY.name} (prod): not published yet to ${WORKER}, ${GITHUB}; run keypin publish ${KEY.name}`,
+        message: `${KEY.name} (prod): keypin has no record of publishing it to ${WORKER}, ${GITHUB}; run keypin publish ${KEY.name}`,
       }),
     ]);
     expect(result.rows[0]?.destinations.map((d) => d.receipt)).toEqual([null, null]);
@@ -272,7 +272,7 @@ describe("status", () => {
       { receipts: [], maps: new Map([[PROJECT, map]]) },
     );
     expect(result.problems.map((p) => p.message)).toEqual([
-      `${KEY.name} (prod): not published yet to ${WORKER}, ${GITHUB}; run keypin publish ${KEY.name} --profile prod`,
+      `${KEY.name} (prod): keypin has no record of publishing it to ${WORKER}, ${GITHUB}; run keypin publish ${KEY.name} --profile prod`,
     ]);
   });
 
@@ -319,7 +319,9 @@ describe("status", () => {
     expect(result.problems[0]?.message).toBe(
       `${KEY.name} (prod): ${WORKER}'s last receipt isn't from this project or this key's item, so what it holds is unknown`,
     );
-    expect(result.problems[1]?.message).toContain(`not published yet to ${GITHUB};`);
+    expect(result.problems[1]?.message).toContain(
+      `keypin has no record of publishing it to ${GITHUB};`,
+    );
   });
 
   test("a stale receipt, when the caller knows the current generation", () => {

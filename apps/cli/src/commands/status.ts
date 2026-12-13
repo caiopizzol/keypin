@@ -215,7 +215,7 @@ function render(result: Status, projects: readonly string[], context: Context): 
       row.keyId,
       row.environment,
       due(row, context),
-      ...places(row, result.problems, context),
+      ...places(row, context),
     ]),
   );
 
@@ -255,7 +255,7 @@ function message(problem: Problem, result: Status, context: Context): string {
   const names = row.destinations
     .filter(({ destinationId, receipt }) => !receipt && !unknown(destinationId))
     .map(({ destinationId, account }) => placeName(destinationId, account, context.kinds));
-  return `${row.keyId} (${row.environment}): not published yet to ${names.join(", ")}; run ${context.publish(row)}`;
+  return `${row.keyId} (${row.environment}): keypin has no record of publishing it to ${names.join(", ")}; run ${context.publish(row)}`;
 }
 
 function placeName(id: string, account: string, kinds: DestinationKinds): string {
@@ -272,7 +272,7 @@ function due(row: StatusRow, { out, today }: Context): string {
   return days === 0 ? "due today" : `due in ${count(days, "day")}`;
 }
 
-function places(row: StatusRow, problems: readonly Problem[], context: Context): string[] {
+function places(row: StatusRow, context: Context): string[] {
   const { out, kinds } = context;
   const service = (id: string) => kindOf(kinds, id.split(":")[0] ?? "").label;
   return row.destinations.map(({ destinationId: id, receipt }) => {
@@ -280,10 +280,7 @@ function places(row: StatusRow, problems: readonly Problem[], context: Context):
     const name =
       shared.length > 1 ? `${service(id)} ${id.split(":").slice(1, -1).join(":")}` : service(id);
     if (receipt) return `${out.mark(true).trimEnd()} ${name}`;
-    const unknown = problems.some(
-      (p) => p.kind === "missing-receipt" && sameRow(p, row) && p.destinationId === id,
-    );
-    return `${out.dim("·")} ${name} ${out.dim(unknown ? "no receipt" : "not published")}`;
+    return `${out.dim("·")} ${name} ${out.dim("no receipt")}`;
   });
 }
 

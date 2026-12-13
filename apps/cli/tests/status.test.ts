@@ -91,7 +91,7 @@ describe("keypin status", () => {
     expect(stdout.text).toContain(
       "1 problem\n  web SESSION_SECRET (prod): cloudflare-worker:web:SESSION_SECRET's last receipt isn't from this project or this key's item",
     );
-    expect(stdout.text.match(/not published yet/g)).toHaveLength(1);
+    expect(stdout.text.match(/no record of publishing/g)).toHaveLength(1);
   });
 
   test("shows a destination's last receipt", async () => {
@@ -104,7 +104,7 @@ describe("keypin status", () => {
     expect(await cli(["status"], deps)).toBe(0);
     expect(stdout.text).toContain("SESSION_SECRET  prod  due in 180 days  ok Cloudflare\n");
     expect(stdout.text).not.toContain("problem");
-    expect(stdout.text.match(/not published yet/g)).toHaveLength(1);
+    expect(stdout.text.match(/no record of publishing/g)).toHaveLength(1);
   });
 
   test("a destination added after the key was published is a problem", async () => {
@@ -131,7 +131,7 @@ describe("keypin status", () => {
     expect(stdout.text).toContain(
       "1 problem\n  web SESSION_SECRET (prod): no receipt for github-actions:acme/web:SESSION_SECRET, though this project published this key before, so what it holds is unknown; keypin publish SESSION_SECRET writes it again\n",
     );
-    expect(stdout.text).not.toContain("not published");
+    expect(stdout.text).not.toContain("no record of publishing");
   });
 
   test("a failing metadata read is rotation-unreadable, never nothing due", async () => {
@@ -249,7 +249,9 @@ describe("keypin status: a rotations.json left by keypin rotate", () => {
     const { deps, stdout } = fakeDeps({ disk: files, backend: fake.vault });
     expect(await cli(["status"], deps)).toBe(0);
     expect(stdout.text).not.toContain("rotation");
-    expect(stdout.text).toContain("  web SESSION_SECRET (prod): not published yet");
+    expect(stdout.text).toContain(
+      "  web SESSION_SECRET (prod): keypin has no record of publishing it to",
+    );
     expect(files.contents.get("/home/me/.local/state/keypin/rotations.json")).toBe("{ not json");
   });
 });
@@ -399,7 +401,7 @@ rotate_every = "never"
     });
     await cli(["status"], deps);
     expect(stdout.text).toContain(
-      "not published yet to the Worker billing-worker, GitHub acme/environments environment production, GitHub acme/billing environment preview/environments/feature;",
+      "keypin has no record of publishing it to the Worker billing-worker, GitHub acme/environments environment production, GitHub acme/billing environment preview/environments/feature;",
     );
   });
 

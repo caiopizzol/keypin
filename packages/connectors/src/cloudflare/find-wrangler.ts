@@ -82,14 +82,21 @@ export async function installAdvice(
 ): Promise<InstallAdvice> {
   let at = shared(configs) ?? folder;
   while (at !== folder && !(await exists(join(at, "package.json")))) at = dirname(at);
-  const { manager, dir } = await lockfileManager(at);
-  const login = `cd ${shellWord(at)} && ${manager.run} login`;
-  const packages = [at, ...configs.flatMap((config) => between(config, at))];
-  if (await someListsWrangler(packages)) {
-    const root = dir ?? at;
+  const declaring = await listingWrangler([
+    ...configs.flatMap((config) => upTo(config, folder)),
+    ...upTo(at, folder),
+  ]);
+  if (declaring !== null) {
+    const { manager, dir } = await lockfileManager(declaring);
+    const root = dir ?? declaring;
     const run = root === folder ? manager.install : `cd ${shellWord(root)} && ${manager.install}`;
-    return { install: `install the project's dependencies (${run})`, login };
+    return {
+      install: `install the project's dependencies (${run})`,
+      login: `cd ${shellWord(declaring)} && ${manager.run} login`,
+    };
   }
+  const { manager } = await lockfileManager(at);
+  const login = `cd ${shellWord(at)} && ${manager.run} login`;
   const workspace = manager === PNPM && (await exists(join(at, "pnpm-workspace.yaml")));
   const where = at === folder ? null : relative(folder, at);
   return {
@@ -106,7 +113,7 @@ async function lockfileManager(from: string): Promise<{ manager: Manager; dir: s
   }
 }
 
-async function someListsWrangler(dirs: readonly string[]): Promise<boolean> {
+async function listingWrangler(dirs: readonly string[]): Promise<string | null> {
   for (const dir of new Set(dirs)) {
     const parsed = await readFile(join(dir, "package.json"), "utf8")
       .then((text): unknown => JSON.parse(text))
@@ -114,15 +121,17 @@ async function someListsWrangler(dirs: readonly string[]): Promise<boolean> {
     if (!isRecord(parsed)) continue;
     const { dependencies, devDependencies } = parsed;
     if ([dependencies, devDependencies].some((deps) => isRecord(deps) && "wrangler" in deps))
-      return true;
+      return dir;
   }
-  return false;
+  return null;
 }
 
-function between(from: string, to: string): string[] {
+function upTo(from: string, to: string): string[] {
   const found: string[] = [];
-  for (let dir = from; dir !== to && dirname(dir) !== dir; dir = dirname(dir)) found.push(dir);
-  return found;
+  for (let dir = from; ; dir = dirname(dir)) {
+    found.push(dir);
+    if (dir === to || dirname(dir) === dir) return found;
+  }
 }
 
 async function workspaces(folder: string): Promise<string[]> {

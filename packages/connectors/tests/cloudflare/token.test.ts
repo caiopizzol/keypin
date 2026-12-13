@@ -317,6 +317,7 @@ printf '%s' '${OAUTH}'
     await config(root, "labs/apps/site");
     await config(root, "labs/apps/api");
     await writeFile(join(root, "labs", "pnpm-lock.yaml"), "");
+    await writeFile(join(root, "labs", "pnpm-workspace.yaml"), "packages: [apps/*]\n");
     await writeFile(join(root, "labs", "package.json"), "{}");
     await writeFile(
       join(root, "labs", "apps", "site", "package.json"),
@@ -329,7 +330,24 @@ printf '%s' '${OAUTH}'
     expect(error).toMatchObject({
       advice: {
         install: `install the project's dependencies (cd ${labs} && pnpm install)`,
-        login: `cd ${labs} && pnpm exec wrangler login`,
+        login: `cd ${join(labs, "apps", "site")} && pnpm exec wrangler login`,
+      },
+    });
+  });
+
+  test("with wrangler in the root package.json and a Worker package without it, says to install the dependencies", async () => {
+    const root = await folder();
+    await writeFile(join(root, "bun.lock"), "");
+    await writeFile(join(root, "package.json"), '{"devDependencies":{"wrangler":"^4.57.0"}}');
+    await config(root, "apps/site");
+    await writeFile(join(root, "apps", "site", "package.json"), "{}");
+    const error = await failure(
+      cloudflareSignIn({ signIn: SIGN_IN, env: { PATH: "" }, folder: root }).token(),
+    );
+    expect(error).toMatchObject({
+      advice: {
+        install: "install the project's dependencies (bun install)",
+        login: `cd ${root} && bunx wrangler login`,
       },
     });
   });

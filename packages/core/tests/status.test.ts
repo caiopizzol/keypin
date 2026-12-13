@@ -212,6 +212,12 @@ describe("status", () => {
     expect(never.rows[0]?.due).toBeNull();
   });
 
+  test("a key that never rotates needs no rotated date", () => {
+    const never = status({ rotated: null, rotateEvery: "never" });
+    expect(kinds(never)).toEqual([]);
+    expect(never.rows[0]?.due).toBeNull();
+  });
+
   test("no rotate_every in the map says where to add one", () => {
     const map: MapResult = {
       ok: true,

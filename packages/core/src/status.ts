@@ -231,6 +231,7 @@ function rotationDue(input: {
     );
     return null;
   }
+  if (rotateEvery?.days === null) return null;
   if (!rotated) {
     add("no-rotation-date", `${label}: no rotated date`);
     return null;
@@ -242,7 +243,6 @@ function rotationDue(input: {
     );
     return null;
   }
-  if (rotateEvery.days === null) return null;
   const due = addDays(rotated, rotateEvery.days);
   const every = rotateEvery.text;
   if (due < today) add("overdue", `${label}: was due ${due} (rotated ${rotated}, every ${every})`);

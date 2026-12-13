@@ -1396,6 +1396,21 @@ jobs:
     about: "a server without the 1Password desktop app, as on CI",
     onePassword: { ...ready.onePassword, noDesktopApp: true },
   },
+  "never-undated": {
+    ...ready,
+    about: "ready, but STRIPE_KEY in prod never rotates and its 1Password item has no rotated date",
+    files: { ...ready.files, "secretspec.toml": MAP.replace('"90d"', '"never"') },
+    onePassword: {
+      accounts: {
+        "my.1password.com": {
+          Private: [
+            { title: "billing dev stripe key", value: "verify-dev-stripe-6b1e", rotated: day(-30) },
+            { title: "billing prod stripe key", value: "verify-prod-stripe-9d4a" },
+          ],
+        },
+      },
+    },
+  },
   "unknown-account": {
     ...ready,
     about:

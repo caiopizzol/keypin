@@ -6,7 +6,9 @@ vault instead.
 ## Destinations
 
 List a key's destinations under `publish` in its `[tool.keypin.<profile>.<KEY>]` table. `keypin check` prints the
-table to add for each secret a workflow or Worker needs.
+table to add for each secret a workflow or Worker needs. For another destination, add `publish = [{ to = "<...>" }]`
+and run `keypin check`: it lists the `to` values, then the fields the one you pick needs. Set each field to `"<...>"`,
+and `check` says what goes in it.
 
 keypin can't seal a Railway variable. Seal it once in Railway, and later writes keep it sealed.
 
@@ -26,4 +28,5 @@ A job that runs `secretspec run` reads its keys from your vault at job time. The
 ```
 
 To move a key to `secretspec run`, change the workflow and check that it runs, then remove the key's GitHub
-destination. keypin doesn't delete the old secret: run `gh secret delete API_TOKEN --repo owner/repo`.
+destination. keypin doesn't delete the old secret: run `gh secret delete API_TOKEN --repo owner/repo`, with
+`--env <environment>` for an environment's secret.

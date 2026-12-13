@@ -7,6 +7,7 @@ if [ -f release-please-config.json ]; then
   generated=$(node -e '
     const c = JSON.parse(require("fs").readFileSync("release-please-config.json", "utf8"));
     for (const [dir, pkg] of Object.entries(c.packages ?? {})) {
+      if (pkg["skip-changelog"] ?? c["skip-changelog"]) continue;
       const name = pkg["changelog-path"] ?? c["changelog-path"] ?? "CHANGELOG.md";
       console.log(dir === "." ? name : `${dir}/${name}`);
     }

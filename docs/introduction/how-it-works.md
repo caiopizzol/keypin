@@ -14,7 +14,8 @@ flowchart LR
 ## Profiles
 
 Each secretspec profile, such as `default` for your laptop and `production`, reads its own vault item, so your
-laptop never needs the production value.
+laptop never needs the production value. On Bitwarden, give each profile its own
+[project](../integrations/vaults/bitwarden.md).
 
 1Password grants access to a whole vault: anyone who can read its `default` items, and any CI token with access to
 it, can read the `production` ones too. To keep production apart, move its items to a vault that only the people

@@ -192,13 +192,14 @@ fails to push rather than overwrite yours.
 
 ## Other vaults
 
-With Infisical or AWS Secrets Manager, the job signs in with GitHub Actions OIDC, so the repo stores no vault token.
-Set up the identity or role on the vault's page
+With Infisical or AWS Secrets Manager, the job signs in with GitHub Actions OIDC in place of step 3's service account,
+so the repo stores no vault token. Set up the identity or role on the vault's page
 ([Infisical](../integrations/vaults/infisical.md#signing-in-from-github-actions),
 [AWS Secrets Manager](../integrations/vaults/aws-secrets-manager.md#signing-in-from-github-actions)), with write
-access to the keys and their admin keys. Because the job sets `environment: rotation`, trust the OIDC subject that
-ends in `:environment:rotation`, not the branch. With Bitwarden Secrets Manager, save `BWS_ACCESS_TOKEN` as an
-Actions secret, set it in place of the 1Password variables, and ignore it instead.
+access to the keys and their admin keys, and set its variable in the workflow in place of the 1Password ones. Because
+the job sets `environment: rotation`, trust the OIDC subject that ends in `:environment:rotation`, not the branch.
+With Bitwarden Secrets Manager, save `BWS_ACCESS_TOKEN` as an Actions secret, set it in place of the 1Password
+variables, and ignore it instead.
 
 ## Runs
 

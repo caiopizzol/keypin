@@ -16,8 +16,8 @@ folder.
    keypin check
    ```
 
-3. Once `secretspec.toml` names your vault, copy the values in `.env` into it and run your app with them. For
-   `wrangler dev`, see [Troubleshooting](../reference/troubleshooting.md#wrangler-dev).
+3. Once `secretspec.toml` names your vault, copy the values in `.env` into it, remove those lines from `.env`, and
+   run your app with them. For `wrangler dev`, see [Troubleshooting](../reference/troubleshooting.md#wrangler-dev).
 
    ```sh
    secretspec import dotenv:.env

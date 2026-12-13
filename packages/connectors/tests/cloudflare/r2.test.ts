@@ -396,6 +396,49 @@ describe("create and revoke for R2 credentials", () => {
     expect(effects).toEqual([]);
   });
 
+  test("revoke refuses an object token on every bucket with no bucket named, as R2 denies listing the buckets before it checks the signature", async () => {
+    const OLDER = "b".repeat(32);
+    const objects = {
+      ...bucketPolicy("x"),
+      resources: {
+        [`com.cloudflare.api.account.${ACCOUNT}`]: { "com.cloudflare.edge.r2.bucket.*": "*" },
+      },
+    };
+    const { issuer, effects, s3 } = r2([
+      OLD,
+      { id: OLDER, name: "older", value: "cfat_older", policies: [objects] },
+    ]);
+    assert((await issuer.checkAccount(OLD_ID, new Secret(SECRET))).ok);
+    const refused = await issuer.revoke(OLDER, new Secret(SECRET)).catch((e: unknown) => e);
+    assert(refused instanceof RevokeRefused);
+    expect(refused.message).toBe(
+      "keypin can't tell whether the vault's R2 credentials come from it: R2 answered HTTP 403 AccessDenied",
+    );
+    expect(s3.at(-1)).toBe(`GET ${HOST}/`);
+    expect(effects).toEqual([]);
+  });
+
+  test("revoke refuses an expired token, as R2 denies it before it checks the signature", async () => {
+    const OLDER = "b".repeat(32);
+    const { issuer, effects } = r2([
+      OLD,
+      {
+        id: OLDER,
+        name: "older",
+        value: "cfat_older",
+        status: "expired",
+        policies: [bucketPolicy("ci-images")],
+      },
+    ]);
+    assert((await issuer.checkAccount(OLD_ID, new Secret(SECRET))).ok);
+    const refused = await issuer.revoke(OLDER, new Secret(SECRET)).catch((e: unknown) => e);
+    assert(refused instanceof RevokeRefused);
+    expect(refused.message).toBe(
+      "keypin can't tell whether the vault's R2 credentials come from it: R2 answered HTTP 403 AccessDenied",
+    );
+    expect(effects).toEqual([]);
+  });
+
   test("rollback deletes the new token while the vault still holds the old pair", async () => {
     const { issuer, effects } = r2();
     assert((await issuer.checkAccount(OLD_ID, new Secret(SECRET))).ok);

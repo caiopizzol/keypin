@@ -261,8 +261,11 @@ async function r2Reply(
   const auth = R2_AUTH.exec(init.headers.Authorization ?? "");
   const date = init.headers["X-Amz-Date"] ?? "";
   const token = tokens.find((t) => t.id === auth?.[1]);
-  if (!auth || !token || (token.status ?? "active") !== "active") return error(401, "Unauthorized");
+  if (!auth || !token || token.status === "disabled") return error(401, "Unauthorized");
   if (r2.ignoresNew && /^\d{4}e{28}$/.test(token.id)) return error(403, "InvalidAccessKeyId");
+  const listsBuckets = LISTS_BUCKETS.test(JSON.stringify(token.policies));
+  if (token.status === "expired" || r2.denies || (at.pathname === "/" && !listsBuckets))
+    return error(403, "AccessDenied");
   const headers = Object.fromEntries(
     Object.entries(init.headers).filter(
       ([name]) => !["authorization", "x-amz-date"].includes(name.toLowerCase()),
@@ -277,8 +280,6 @@ async function r2Reply(
     ),
   );
   if (expected.signature !== auth[4]) return error(403, "SignatureDoesNotMatch");
-  const listsBuckets = LISTS_BUCKETS.test(JSON.stringify(token.policies));
-  if (r2.denies || (at.pathname === "/" && !listsBuckets)) return error(403, "AccessDenied");
   return new Response("<ListBucketResult><KeyCount>0</KeyCount></ListBucketResult>", {
     status: 200,
   });

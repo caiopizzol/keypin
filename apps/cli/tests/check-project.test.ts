@@ -787,6 +787,60 @@ jobs:
     expect(run.stdout.text).not.toContain("LOCAL_KEY");
   });
 
+  test("a Worker whose wrangler config has no account_id gets the account secretspec.toml already publishes it to", async () => {
+    const run = setup({
+      files: {
+        [MAP]: PUBLISHED,
+        [`${ROOT}/.env`]: null,
+        [`${ROOT}/wrangler.toml`]: `name = "billing-worker"\n\n[secrets]\nrequired = ["RESEND_API_KEY", "EXTRA_KEY"]\n`,
+      },
+      github: { ok: true, secrets: [{ name: "STRIPE_API_KEY", updatedAt: null }] },
+    });
+    expect(await cli(["check", "--json"], run.deps)).toBe(1);
+    const { add } = json(run.stdout.text);
+    expect(add).toContain(
+      `publish = [{ to = "cloudflare-worker", account = "${ACCOUNT}", worker = "billing-worker" }]`,
+    );
+    expect(add).not.toContain("<Cloudflare account ID>");
+  });
+
+  test("a Worker with no account_id in one wrangler config gets the account another config names for it", async () => {
+    const run = setup({
+      files: {
+        [MAP]: MAPPED,
+        [`${ROOT}/.env`]: null,
+        [`${ROOT}/wrangler.toml`]: `name = "billing-worker"\n\n[secrets]\nrequired = ["EXTRA_KEY"]\n`,
+        [`${ROOT}/api/wrangler.toml`]: `name = "billing-worker"\naccount_id = "${ACCOUNT}"\n`,
+      },
+    });
+    run.disk.folders.add(`${ROOT}/api`);
+    expect(await cli(["check", "--json"], run.deps)).toBe(1);
+    const { add, read } = json(run.stdout.text);
+    expect(JSON.stringify(read)).toContain("api/wrangler.toml");
+    expect(add).toContain(
+      `publish = [{ to = "cloudflare-worker", account = "${ACCOUNT}", worker = "billing-worker" }]`,
+    );
+    expect(add).not.toContain("<Cloudflare account ID>");
+  });
+
+  test("a Worker config with no account_id doesn't hide a missing secret another config's lookup found", async () => {
+    const run = setup({
+      files: {
+        [MAP]: PUBLISHED,
+        [`${ROOT}/.env`]: null,
+        [`${ROOT}/api/wrangler.toml`]: `name = "billing-worker"\n\n[secrets]\nrequired = ["RESEND_API_KEY"]\n`,
+      },
+      github: { ok: true, secrets: [{ name: "STRIPE_API_KEY", updatedAt: null }] },
+      worker: { ok: true, secrets: [] },
+    });
+    run.disk.folders.add(`${ROOT}/api`);
+    expect(await cli(["check", "--json"], run.deps)).toBe(1);
+    const { production } = json(run.stdout.text);
+    expect(production).toContainEqual(
+      expect.objectContaining({ name: "RESEND_API_KEY", holds: false, ok: false }),
+    );
+  });
+
   test("a mapped secret the place doesn't have yet says to publish it", async () => {
     const run = setup({ files: { [MAP]: PUBLISHED, [`${ROOT}/.env`]: null } });
     expect(await run.record("mapped-secret-not-published", ["check", "--json"])).toBe(1);

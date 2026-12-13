@@ -96,10 +96,24 @@ function needsSecrets(worker: WorkerDeclaration, project: ProjectReader): boolea
   return worker.required?.some((name) => !project.ignores(name)) ?? false;
 }
 
-function needsOf(workers: readonly Worker[], view: MapView) {
+function needsOf(declared: readonly Worker[], view: MapView) {
   const environment = view.publishEnvironment;
   const notes: string[] = [];
   const problems: string[] = [];
+  const resolved = declared.map((worker) => ({
+    ...worker,
+    account: worker.account ?? knownAccount(worker.worker, declared, view),
+  }));
+  const workers = resolved.map((worker) => ({
+    ...worker,
+    read:
+      worker.read ??
+      resolved.find(
+        (other) =>
+          other.read?.ok && other.worker === worker.worker && other.account === worker.account,
+      )?.read ??
+      null,
+  }));
   const accounts = new Map<string, Set<string | null>>();
   for (const worker of workers)
     if (worker.worker !== null)
@@ -140,6 +154,23 @@ function needsOf(workers: readonly Worker[], view: MapView) {
     );
   }
   return { needs, notes, problems };
+}
+
+function knownAccount(
+  name: string | null,
+  workers: readonly Worker[],
+  view: MapView,
+): string | null {
+  if (name === null) return null;
+  const accounts = new Set([
+    ...workers.flatMap((worker) =>
+      worker.worker === name && worker.account ? [worker.account] : [],
+    ),
+    ...view.targets.flatMap((target) =>
+      target.to === "cloudflare-worker" && target.worker === name ? [target.account] : [],
+    ),
+  ]);
+  return accounts.size === 1 ? ([...accounts][0] ?? null) : null;
 }
 
 function workerPlace(worker: Worker, ambiguous: boolean): Place {

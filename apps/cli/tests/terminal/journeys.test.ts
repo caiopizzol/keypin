@@ -600,6 +600,18 @@ describe("keypin in a real terminal", () => {
   );
 
   test(
+    "status asks for no rotated date on a key that never rotates",
+    async () => {
+      const result = await drive({ scenario: "never-undated", args: ["status"] });
+      expect(result.exit).toBe(0);
+      expect(result.screen).toContain("STRIPE_KEY  prod  never rotates");
+      expect(result.screen).not.toContain("no rotated date");
+      clean(result);
+    },
+    SLOW,
+  );
+
+  test(
     "check in an empty repository says to run secretspec init, and lists nothing",
     async () => {
       const result = await drive({ scenario: "fresh", args: ["check"] });

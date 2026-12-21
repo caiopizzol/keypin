@@ -203,7 +203,7 @@ variables, and ignore it instead.
 
 After a successful request with the deployed key, run `keypin verify <VARIABLE> --check <name>` in that consumer job
 with the same environment and the latest `.keypin/rotation.json`. Commit the updated file before approving. Check each
-consumer separately.
+consumer separately, using the same `--check` name for every consumer.
 
 GitHub emails failed runs to the last user who changed the schedule or enabled the workflow if they turned on
 [notifications](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs).

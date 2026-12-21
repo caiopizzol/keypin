@@ -128,7 +128,7 @@ export async function settlesUnproven(
   if ((await proves(next.issued, vault, "new")) !== undefined) return null;
   if (job.requireAdoption) {
     job.out.line(
-      `Stopped: the workload has not recorded adoption of the new key. Run keypin verify ${job.key.name}${job.envArgs.length ? ` ${job.envArgs.join(" ")}` : ""} from the deployed workload, then approve the revoke. Nothing was revoked.`,
+      "Stopped: the workload has not recorded adoption of the new key because keypin has no proof of it. Re-run this rotation without --require-adoption. Nothing was revoked.",
     );
     return 1;
   }

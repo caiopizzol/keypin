@@ -199,8 +199,12 @@ async function revokeOld(
       !issued.adopted ||
       !(await provesAdoption(current, issued.proof.new, issued.adopted)))
   ) {
+    const next =
+      issued.proof === undefined
+        ? "keypin has no proof of the new key, so re-run this rotation without --require-adoption"
+        : `run keypin verify ${key.name}${job.envArgs.length ? ` ${job.envArgs.join(" ")}` : ""} from the deployed workload, then approve the revoke`;
     out.line(
-      `Stopped: the workload has not recorded adoption of the new key. Run keypin verify ${key.name}${job.envArgs.length ? ` ${job.envArgs.join(" ")}` : ""} from the deployed workload, then approve the revoke. Nothing was revoked.`,
+      `Stopped: the workload has not recorded adoption of the new key. ${next}. Nothing was revoked.`,
     );
     return 1;
   }

@@ -1,5 +1,5 @@
 import { assert, describe, expect, test } from "vite-plus/test";
-import { isRecord, type KeyRef, type VaultBackend } from "@keypin/core";
+import { loadRotationFile, isRecord, type KeyRef, type VaultBackend } from "@keypin/core";
 import { day } from "@keypin/core/testing";
 import { GitHubSecretDestination } from "@keypin/connectors/github";
 import { type FakeGitHub, githubFetch } from "@keypin/connectors/github/testing";
@@ -151,6 +151,62 @@ async function rotatedOnceOnALaptop(map = MAP) {
   w.dates.set(ITEM, "2026-08-01");
   return w;
 }
+
+async function verifyMailer(w: World, value: string | undefined, check = "mailer") {
+  const fake = fakeDeps({
+    disk: w.repo,
+    deps: { env: { RESEND_API_KEY: value } },
+  });
+  const code = await cli(["verify", "RESEND_API_KEY", "--check", check], fake.deps);
+  return { code, output: fake.stdout.text + fake.stderr.text };
+}
+
+describe("keypin verify in a deployed job", () => {
+  test("only the published generation can record a check on a fresh runner", async () => {
+    const w = await rotatedOnceOnALaptop(TWO_REPOS);
+    const previous = w.github.value("acme/mailer", "RESEND_API_KEY");
+    expect(await ci(w).run("--due", "--yes")).toBe(0);
+    const current = w.github.value("acme/mailer", "RESEND_API_KEY");
+    assert(current && previous && current !== previous);
+    const before = new Map(w.repo.contents);
+    const mistaken = fakeDeps({ disk: w.repo });
+    expect(await cli(["verify", current], mistaken.deps)).toBe(1);
+    expect(mistaken.stdout.text + mistaken.stderr.text).not.toContain(current);
+    for (const value of [undefined, "", previous]) {
+      const result = await verifyMailer(w, value);
+      expect(result.code).toBe(1);
+      expect(result.output).not.toContain(previous);
+      expect(w.repo.contents).toEqual(before);
+    }
+    expect((await verifyMailer(w, current, current)).code).toBe(2);
+    expect((await verifyMailer(w, current, "bad\nname")).code).toBe(2);
+    const result = await verifyMailer(w, current);
+    expect(result.code, result.output).toBe(0);
+    expect(result.output).toContain("Recorded mailer for RESEND_API_KEY (prod)");
+    const file = await loadRotationFile(w.repo.files, ROTATION);
+    const receipt = file?.issued[0]?.adopted;
+    expect(receipt?.check).toBe("mailer");
+    expect(receipt?.at).toBe(new Date(2026, 10, 9, 12, 0, 0).toISOString());
+    expect(receipt?.proof).toMatch(/^[a-f0-9]{64}$/);
+    expect(file?.published.map((write) => write.destination)).toEqual([DESTINATION, WEB]);
+    for (const secret of [current, previous, ADMIN])
+      expect([result.output, ...w.repo.contents.values()].join(" ")).not.toContain(secret);
+    expect(w.effects).toEqual(["resend create re-new-1", "resend create re-new-2"]);
+  });
+
+  test("a failed publish needs recovery before the workload can verify", async () => {
+    const w = await rotatedOnceOnALaptop(TWO_REPOS);
+    w.gh.failPut = true;
+    expect(await ci(w).run("--due", "--yes")).toBe(1);
+    const before = new Map(w.repo.contents);
+    expect((await verifyMailer(w, w.value())).code).toBe(1);
+    expect(w.repo.contents).toEqual(before);
+    w.gh.failPut = false;
+    expect(await ci(w).run("--due", "--yes")).toBe(0);
+    expect((await verifyMailer(w, w.github.value("acme/web", "RESEND_API_KEY"))).code).toBe(0);
+    expect(w.effects).toEqual(["resend create re-new-1", "resend create re-new-2"]);
+  });
+});
 
 describe("keypin rotate --due without a terminal, Resend to GitHub Actions", () => {
   test("a key with an issuer and no destination is checked, rotated, and its old key waits", async () => {

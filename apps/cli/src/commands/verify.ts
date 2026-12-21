@@ -46,6 +46,10 @@ export async function verify(args: string[], deps: Deps): Promise<number> {
     const issued = file?.issued.find((i) => i.key === keyId && i.environment === environment);
     if (!file || !issued || issued.issuer !== entry.issuer?.kind)
       throw new Error(`no matching rotation for ${keyId} (${environment}) in ${ROTATION_FILE}`);
+    if (issued.adopted && issued.adopted.check !== check)
+      throw new Error(
+        `${keyId} already has an adoption check named ${issued.adopted.check}; use that check name or start a new rotation`,
+      );
     const record = rotationRecord(file, map, deps.destinations, keyId, environment);
     if (!record || record.unpublished.length || issued.held || issued.unsaved)
       throw new Error(`finish saving and publishing ${keyId} before verifying`);

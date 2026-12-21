@@ -201,9 +201,9 @@ variables, and ignore it instead.
 
 ## Runs
 
-After a successful request with the deployed key, run `keypin verify RESEND_API_KEY --check mailer` in that job
-with the same environment and the latest `.keypin/rotation.json`. Commit the updated file before approving.
-This checks one job's environment. Check other consumers separately.
+After a successful request with the deployed key, run `keypin verify <VARIABLE> --check <name>` in that consumer job
+with the same environment and the latest `.keypin/rotation.json`. Commit the updated file before approving. Check each
+consumer separately.
 
 GitHub emails failed runs to the last user who changed the schedule or enabled the workflow if they turned on
 [notifications](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs).

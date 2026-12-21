@@ -126,6 +126,12 @@ export async function settlesUnproven(
 ): Promise<number | null> {
   if (job.due || job.plan || job.discard || next.action !== "resume") return null;
   if ((await proves(next.issued, vault, "new")) !== undefined) return null;
+  if (job.requireAdoption) {
+    job.out.line(
+      "Stopped: the workload has not recorded adoption of the new key, and keypin has no proof of the new key to check it against. Nothing was revoked.",
+    );
+    return 1;
+  }
   warnBehind(job, removed, next.issued.generation);
   return unprovenRevoke(job, issuer, next.issued, state);
 }

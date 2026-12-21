@@ -75,7 +75,8 @@ const COMMAND_USAGE: [string, string][] = [
     "rotate",
     `  keypin rotate --approve-revoke [<VARIABLE>] [--profile <name>]
                            revoke the old key of each rotation waiting for approval, once every
-                           destination has the new key; this is the approval, so no y is asked
+                           destination has the new key; add --require-adoption to require a
+                           workload check first; this is the approval, so no y is asked
 `,
   ],
   [

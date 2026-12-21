@@ -187,6 +187,17 @@ describe("keypin rotate --approve-revoke with a changed .keypin/rotation.json", 
     expect(w.keys.load().live.map((key) => key.id)).toContain("key_old");
   });
 
+  test("--require-adoption never falls back to manual revoke when proof is missing", async () => {
+    const w = await waitingForApproval();
+    w.unproven();
+    const refused = await w.run(["--approve-revoke", "--require-adoption"]);
+    expect(refused.code).toBe(1);
+    expect(refused.stderr).toContain("has not recorded adoption of the new key");
+    expect(refused.stderr).not.toContain("Did you delete the old key yourself?");
+    expect(w.effects).toEqual(["openai create key_new1 for svc_bot"]);
+    expect(w.rotation()).toMatchObject({ issued: [{ old: { revoked: false } }] });
+  });
+
   test("the manual path keeps the same-key refusal and the warning for removed destinations", async () => {
     const same = await waitingForApproval();
     same.tamper({ old: "svc_bot/key_new1" });

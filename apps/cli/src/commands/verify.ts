@@ -61,6 +61,7 @@ export async function verify(args: string[], deps: Deps): Promise<number> {
     )
       throw new Error(`${keyId} doesn't match the current rotation proof. Nothing was recorded.`);
     issued.adopted = await adoptionFor(secret, issued.proof.new, check, deps.now().toISOString());
+    file.version = 2;
     if ((await deps.replaceFile(path, before, `${JSON.stringify(file, null, 2)}\n`)) !== "replaced")
       throw new Error(`${ROTATION_FILE} changed or is a symlink. Nothing was recorded.`);
     deps.stderr.write(`Recorded ${check} for ${keyId} (${environment}) in ${ROTATION_FILE}.\n`);

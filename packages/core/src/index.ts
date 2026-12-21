@@ -1,4 +1,4 @@
-export { adoptionFor, isCheckName } from "./adoption";
+export { adoptionFor, isCheckName, provesAdoption } from "./adoption";
 export { Secret, generationOf, hashText, keyIdText, type Generation } from "./secret";
 export { type Fetch } from "./fetch";
 export { type IdToken, NoIdToken } from "./id-token";

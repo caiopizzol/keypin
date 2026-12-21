@@ -320,6 +320,29 @@ describe(".keypin/rotation.json", () => {
     expect(JSON.stringify(file)).not.toContain("sentinel");
   });
 
+  test("keeps the latest adoption receipt when shared rotation files converge", async () => {
+    const { map, state } = published();
+    const proof = { new: "new-proof", old: "old-proof" };
+    const earlier = {
+      check: "mailer",
+      at: "2026-11-09T12:01:00.000Z",
+      proof: "a".repeat(64),
+    };
+    const later = {
+      check: "mailer",
+      at: "2026-11-09T12:02:00.000Z",
+      proof: "b".repeat(64),
+    };
+    const oldLocal = { ...ISSUED, proof, adopted: earlier };
+    const newShared = { ...ISSUED, proof, adopted: later };
+    const shared = await rotationFile(recordIssued(state, newShared), map, KINDS, null);
+    const merged = await rotationFile(recordIssued(state, oldLocal), map, KINDS, shared);
+    expect(merged.issued[0]?.adopted).toEqual(later);
+    expect(
+      restoreIssued(recordIssued(emptyState(), oldLocal), merged, map).issued[0]?.adopted,
+    ).toEqual(later);
+  });
+
   test("a write approved for another vault item doesn't count on a fresh machine", async () => {
     const { map, state } = published();
     const file = await rotationFile(state, map, KINDS, null);

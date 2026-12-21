@@ -1,6 +1,7 @@
 import {
   generationOf,
   proves,
+  provesAdoption,
   RevokeRefused,
   type Issued,
   messageOf,
@@ -188,6 +189,22 @@ async function revokeOld(
         old,
         "keypin's record of this rotation doesn't match the vault's value",
       ),
+    );
+    return 1;
+  }
+  if (
+    job.requireAdoption &&
+    (proof !== true ||
+      issued.proof === undefined ||
+      !issued.adopted ||
+      !(await provesAdoption(current, issued.proof.new, issued.adopted)))
+  ) {
+    const next =
+      issued.proof === undefined
+        ? "keypin has no proof of the new key, so re-run this rotation without --require-adoption"
+        : `run keypin verify ${key.name}${job.envArgs.length ? ` ${job.envArgs.join(" ")}` : ""} from the deployed workload, then approve the revoke`;
+    out.line(
+      `Stopped: the workload has not recorded adoption of the new key. ${next}. Nothing was revoked.`,
     );
     return 1;
   }

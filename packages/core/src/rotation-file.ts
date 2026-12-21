@@ -21,7 +21,9 @@ import {
   type State,
 } from "./state";
 
-const ROTATION_FILE_VERSION = 1;
+const ROTATION_FILE_VERSION = 2;
+const LEGACY_ROTATION_FILE_VERSION = 1;
+type RotationFileVersion = 1 | 2;
 
 interface CommittedIssued {
   key: KeyId;
@@ -48,7 +50,7 @@ export interface CommittedWrite {
 }
 
 export interface RotationFile {
-  version: typeof ROTATION_FILE_VERSION;
+  version: RotationFileVersion;
   issued: CommittedIssued[];
   published: CommittedWrite[];
 }
@@ -188,7 +190,7 @@ export async function rotationFile(
     });
   }
   return {
-    version: ROTATION_FILE_VERSION,
+    version: issued.some((item) => item.adopted) ? ROTATION_FILE_VERSION : (base?.version ?? 1),
     issued,
     published: merged(
       (base?.published ?? []).filter(kept),
@@ -219,13 +221,20 @@ function mergeIssued(older: CommittedIssued, newer: CommittedIssued): CommittedI
   if (older.id !== newer.id || older.at !== newer.at) return newer.at >= older.at ? newer : older;
   const adopted =
     older.generation === newer.generation && older.proof?.new === newer.proof?.new
-      ? older.adopted
+      ? latestAdoption(older.adopted, newer.adopted)
       : undefined;
   return {
     ...newer,
     ...(adopted ? { adopted } : {}),
     old: { ...newer.old, revoked: older.old.revoked || newer.old.revoked },
   };
+}
+
+function latestAdoption(
+  older: Adoption | undefined,
+  newer: Adoption | undefined,
+): Adoption | undefined {
+  return !newer || (older && Date.parse(newer.at) < Date.parse(older.at)) ? older : newer;
 }
 
 function committedIssued(i: Issued): CommittedIssued {
@@ -240,6 +249,7 @@ function committedIssued(i: Issued): CommittedIssued {
     ...(i.held ? { held: true } : {}),
     ...(i.unsaved ? { unsaved: true } : {}),
     ...(i.proof ? { proof: { new: i.proof.new, old: i.proof.old } } : {}),
+    ...(i.adopted ? { adopted: i.adopted } : {}),
   };
 }
 
@@ -249,10 +259,14 @@ export function restoreIssued(state: State, file: RotationFile | null, map: Keys
     if (!rotates(map, c.key, c.environment)) continue;
     const owner = { keyId: c.key, environment: c.environment, mapFile: map.file };
     const local = issuedFor(restored, owner);
-    const { key: _key, environment: _environment, adopted: _adopted, ...rest } = c;
+    const { key: _key, environment: _environment, ...rest } = c;
     if (!local || local.at < c.at) restored = recordIssued(restored, { ...owner, ...rest });
     else if (local.id === c.id && local.at === c.at && c.old.revoked && !local.old.revoked)
       restored = recordIssued(restored, { ...local, old: { ...local.old, revoked: true } });
+    else if (local.id === c.id && local.at === c.at && c.adopted) {
+      const adopted = latestAdoption(local.adopted, c.adopted);
+      if (adopted !== local.adopted) restored = recordIssued(restored, { ...local, adopted });
+    }
   }
   return restored;
 }
@@ -351,7 +365,12 @@ export function rotationRecord(
 }
 
 export async function loadRotationFile(files: Files, path: string): Promise<RotationFile | null> {
-  const data = await readVersionedJson(files, path, [ROTATION_FILE_VERSION], "rotation file");
+  const data = await readVersionedJson(
+    files,
+    path,
+    [LEGACY_ROTATION_FILE_VERSION, ROTATION_FILE_VERSION],
+    "rotation file",
+  );
   if (!data) return null;
   const issued = Array.isArray(data.issued) ? data.issued.map(readIssued) : [null];
   const published = Array.isArray(data.published) ? data.published.map(readWrite) : [null];
@@ -360,7 +379,12 @@ export async function loadRotationFile(files: Files, path: string): Promise<Rota
     throw new Error(`${path}: the rotation file's "issued" must be a list of issued keys`);
   if (!all(published))
     throw new Error(`${path}: the rotation file's "published" must be a list of writes`);
-  return { version: ROTATION_FILE_VERSION, issued, published };
+  return {
+    version:
+      data.version === ROTATION_FILE_VERSION ? ROTATION_FILE_VERSION : LEGACY_ROTATION_FILE_VERSION,
+    issued,
+    published,
+  };
 }
 
 export async function writeRotationFile(

@@ -283,6 +283,7 @@ export async function approveAll(
   context: Context,
   keyId: string | undefined,
   path: string,
+  requireAdoption = false,
 ): Promise<number> {
   const { map, environment, out } = context;
   if (keyId !== undefined) jobFor(context, keyId, NO_FLAGS);
@@ -296,11 +297,16 @@ export async function approveAll(
       );
       codes.push(1);
     } else if (now?.kind === "waiting") {
-      const args = [name, ...context.envArgs, "--approve-revoke"];
+      const args = [
+        name,
+        ...context.envArgs,
+        "--approve-revoke",
+        ...(requireAdoption ? ["--require-adoption"] : []),
+      ];
       out.line("");
       codes.push(
         await rotateLocked({
-          ...jobFor(context, name, { ...NO_FLAGS, approve: true, args }),
+          ...jobFor(context, name, { ...NO_FLAGS, approve: true, requireAdoption, args }),
           path,
         }),
       );
@@ -357,6 +363,7 @@ const NO_FLAGS: Flags = {
   approve: false,
   check: false,
   discard: false,
+  requireAdoption: false,
   args: [],
 };
 

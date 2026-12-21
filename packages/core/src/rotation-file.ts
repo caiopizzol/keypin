@@ -1,3 +1,4 @@
+import { type Adoption } from "./adoption";
 import type { Environment, ItemIds, KeyId, KeyRef, Receipt } from "./contracts";
 import {
   type DestinationKinds,
@@ -9,12 +10,11 @@ import {
 import { type Files, readVersionedJson, writeJsonAtomic } from "./files";
 import { type EnvEntry, type KeysMap, pairedWith } from "./map";
 import { latestPerSecret } from "./plan";
-import { isRecord } from "./record";
+import { readIssued, readWrite } from "./rotation-reader";
 import { type Generation, hashText } from "./secret";
 import {
   type Issued,
   issuedFor,
-  isProof,
   type KeyOwner,
   type Proof,
   recordIssued,
@@ -34,6 +34,7 @@ interface CommittedIssued {
   held?: true;
   unsaved?: true;
   proof?: Proof;
+  adopted?: Adoption;
 }
 
 export interface CommittedWrite {
@@ -216,7 +217,15 @@ function merged<T>(
 
 function mergeIssued(older: CommittedIssued, newer: CommittedIssued): CommittedIssued {
   if (older.id !== newer.id || older.at !== newer.at) return newer.at >= older.at ? newer : older;
-  return { ...newer, old: { ...newer.old, revoked: older.old.revoked || newer.old.revoked } };
+  const adopted =
+    older.generation === newer.generation && older.proof?.new === newer.proof?.new
+      ? older.adopted
+      : undefined;
+  return {
+    ...newer,
+    ...(adopted ? { adopted } : {}),
+    old: { ...newer.old, revoked: older.old.revoked || newer.old.revoked },
+  };
 }
 
 function committedIssued(i: Issued): CommittedIssued {
@@ -240,7 +249,7 @@ export function restoreIssued(state: State, file: RotationFile | null, map: Keys
     if (!rotates(map, c.key, c.environment)) continue;
     const owner = { keyId: c.key, environment: c.environment, mapFile: map.file };
     const local = issuedFor(restored, owner);
-    const { key: _key, environment: _environment, ...rest } = c;
+    const { key: _key, environment: _environment, adopted: _adopted, ...rest } = c;
     if (!local || local.at < c.at) restored = recordIssued(restored, { ...owner, ...rest });
     else if (local.id === c.id && local.at === c.at && c.old.revoked && !local.old.revoked)
       restored = recordIssued(restored, { ...local, old: { ...local.old, revoked: true } });
@@ -364,33 +373,4 @@ export async function writeRotationFile(
   if ((text === null && empty) || text === `${JSON.stringify(file, null, 2)}\n`) return "unchanged";
   await writeJsonAtomic(files, path, file);
   return "written";
-}
-
-const isText = (value: unknown): value is string => typeof value === "string";
-
-function readIssued(value: unknown): CommittedIssued | null {
-  if (!isRecord(value) || !isRecord(value.old)) return null;
-  const { key, environment, issuer, id, generation, at, held, unsaved, proof } = value;
-  const { id: oldId, generation: oldGeneration, revoked } = value.old;
-  if (!isText(key) || !isText(environment) || !isText(issuer) || !isText(id)) return null;
-  if (!isText(generation) || !isText(at) || !isText(oldGeneration)) return null;
-  if (!(oldId === null || isText(oldId)) || typeof revoked !== "boolean") return null;
-  if ((held !== undefined && held !== true) || (unsaved !== undefined && unsaved !== true))
-    return null;
-  if (proof !== undefined && !isProof(proof)) return null;
-  const old = { id: oldId, generation: oldGeneration, revoked };
-  const flags = {
-    ...(held ? { held: true as const } : {}),
-    ...(unsaved ? { unsaved: true as const } : {}),
-    ...(proof === undefined ? {} : { proof: { new: proof.new, old: proof.old } }),
-  };
-  return { key, environment, issuer, id, generation, at, old, ...flags };
-}
-
-function readWrite(value: unknown): CommittedWrite | null {
-  if (!isRecord(value)) return null;
-  const { key, environment, destination, account, generation, at, approved } = value;
-  if (!isText(key) || !isText(environment) || !isText(destination) || !isText(account)) return null;
-  if (!isText(generation) || !isText(at) || !isText(approved)) return null;
-  return { key, environment, destination, account, generation, at, approved };
 }

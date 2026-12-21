@@ -4,6 +4,7 @@ import { publish } from "./commands/publish";
 import { rotate } from "./commands/rotate";
 import { status } from "./commands/status";
 import { unregister } from "./commands/unregister";
+import { verify } from "./commands/verify";
 import { type Deps, UsageError } from "./deps";
 import { errorCode } from "./errors";
 import { closeVault } from "./vault";
@@ -78,6 +79,13 @@ const COMMAND_USAGE: [string, string][] = [
 `,
   ],
   [
+    "verify",
+    `  keypin verify <VARIABLE> [--profile <name>] [--check <name>]
+                           match the environment variable to the published key and record the
+                           check in .keypin/rotation.json without reading the vault
+`,
+  ],
+  [
     "status",
     `  keypin status [--json]   every key in every project keypin check, publish or rotate ran in,
                            with problems
@@ -115,6 +123,7 @@ const COMMANDS = new Map<string, (args: string[], deps: Deps) => Promise<number>
   ["rotate", rotate],
   ["status", status],
   ["unregister", unregister],
+  ["verify", verify],
 ]);
 
 export async function cli(argv: string[], deps: Deps): Promise<number> {

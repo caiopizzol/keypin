@@ -1,8 +1,6 @@
 # Scheduled rotation
 
-A GitHub Actions workflow in your repository rotates each due key on a schedule, and the old key keeps working until
-a person approves revoking it. The setup below is for keys kept in 1Password and published to GitHub Actions; for
-another vault, see [Other vaults](#other-vaults).
+GitHub Actions rotates due keys from 1Password or [another vault](#other-vaults) and waits for approval to revoke.
 
 ## Setup
 
@@ -203,10 +201,11 @@ variables, and ignore it instead.
 
 ## Runs
 
-GitHub emails a failed scheduled run only to the account that last changed the `schedule` or re-enabled the workflow,
-and only if it turned on Actions
+After a successful request with the deployed key, run `keypin verify RESEND_API_KEY --check mailer` in that job
+with the same environment and the latest `.keypin/rotation.json`. Commit the updated file before approving.
+This checks one job's environment. Check other consumers separately.
+
+GitHub emails failed runs to the last user who changed the schedule or enabled the workflow if they turned on
 [notifications](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs).
 
-Each run pushes `.keypin/rotation.json` and `.keypin/status.json`. Neither holds a value, but `rotation.json` holds
-each key's provider ID, which can name a project or service account. In a public repository, anyone can see which
-keys exist and when an old one still works.
+The two JSON files contain no key values. In public repos, provider IDs, check names and rotation dates are public.

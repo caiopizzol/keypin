@@ -51,7 +51,6 @@ export async function rotate(args: string[], deps: Deps): Promise<number> {
   const envArgs = environment === publishEnvironment(map) ? [] : ["--profile", environment];
   const out = output(deps.stderr, deps.styled.stderr, deps.columns);
   const file = join(dirname(map.file), ROTATION_FILE);
-  const committed = await loadRotationFile(deps.files, file);
   const flags = {
     yes: values.yes,
     plan: values.plan,
@@ -61,8 +60,9 @@ export async function rotate(args: string[], deps: Deps): Promise<number> {
     discard: values.discard,
     args,
   };
-  const context = { map, environment, envArgs, committed, deps, out };
   return locked(deps, async (path) => {
+    const committed = await loadRotationFile(deps.files, file);
+    const context = { map, environment, envArgs, committed, deps, out };
     const code = values.check
       ? await checkDue(context, path)
       : approve

@@ -221,13 +221,20 @@ function mergeIssued(older: CommittedIssued, newer: CommittedIssued): CommittedI
   if (older.id !== newer.id || older.at !== newer.at) return newer.at >= older.at ? newer : older;
   const adopted =
     older.generation === newer.generation && older.proof?.new === newer.proof?.new
-      ? (newer.adopted ?? older.adopted)
+      ? latestAdoption(older.adopted, newer.adopted)
       : undefined;
   return {
     ...newer,
     ...(adopted ? { adopted } : {}),
     old: { ...newer.old, revoked: older.old.revoked || newer.old.revoked },
   };
+}
+
+function latestAdoption(
+  older: Adoption | undefined,
+  newer: Adoption | undefined,
+): Adoption | undefined {
+  return !newer || (older && Date.parse(newer.at) < Date.parse(older.at)) ? older : newer;
 }
 
 function committedIssued(i: Issued): CommittedIssued {
@@ -256,8 +263,10 @@ export function restoreIssued(state: State, file: RotationFile | null, map: Keys
     if (!local || local.at < c.at) restored = recordIssued(restored, { ...owner, ...rest });
     else if (local.id === c.id && local.at === c.at && c.old.revoked && !local.old.revoked)
       restored = recordIssued(restored, { ...local, old: { ...local.old, revoked: true } });
-    else if (local.id === c.id && local.at === c.at && c.adopted && !local.adopted)
-      restored = recordIssued(restored, { ...local, adopted: c.adopted });
+    else if (local.id === c.id && local.at === c.at && c.adopted) {
+      const adopted = latestAdoption(local.adopted, c.adopted);
+      if (adopted !== local.adopted) restored = recordIssued(restored, { ...local, adopted });
+    }
   }
   return restored;
 }

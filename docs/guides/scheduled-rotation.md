@@ -207,5 +207,6 @@ the job sets `environment: rotation`, trust the OIDC subject that ends in `:envi
 ## Runs
 
 After a successful request, run `keypin verify <VARIABLE> --check <name>` in the consumer job with the same environment
-and latest `.keypin/rotation.json`. Commit it before approving. Check each consumer separately. Use
+and latest `.keypin/rotation.json`. Commit it before approving. Check each consumer separately, using the same
+`--check` name for every consumer. Use
 `keypin rotate --approve-revoke --require-adoption` when that check gates the revoke.

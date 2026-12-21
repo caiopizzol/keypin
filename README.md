@@ -59,8 +59,6 @@ each step.
 | MongoDB Atlas                     |                             |                     |
 | Secrets you generate              |                             |                     |
 
-Want another? Vote for it on the [roadmap](https://github.com/caiopizzol/keypin/issues/138).
-
 ## Use with an agent
 
 The keypin skill teaches a coding agent to use keypin without seeing values, and to hand each approval back to

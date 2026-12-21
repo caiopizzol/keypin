@@ -36,6 +36,10 @@ on:
         description: Revoke the old keys waiting for approval
         type: boolean
         default: false
+      require_adoption:
+        description: Require a workload adoption check before revoking
+        type: boolean
+        default: false
       key:
         description: With approve revoke, only this key; empty for every key that waits
         type: string
@@ -71,13 +75,16 @@ jobs:
           if [ "$CHECK" = true ]; then
             keypin rotate --check
           elif [ "$APPROVE" = true ]; then
-            keypin rotate --approve-revoke ${KEY:+"$KEY"}
+            ADOPTION=
+            [ "$REQUIRE_ADOPTION" = true ] && ADOPTION=--require-adoption
+            keypin rotate --approve-revoke ${KEY:+"$KEY"} $ADOPTION
           else
             keypin rotate --due --yes
           fi
         env:
           CHECK: ${{ inputs.check_setup }}
           APPROVE: ${{ inputs.approve_revoke }}
+          REQUIRE_ADOPTION: ${{ inputs.require_adoption }}
           KEY: ${{ inputs.key }}
           GH_CONFIG_DIR: ${{ runner.temp }}/gh
           KEYPIN_1PASSWORD: service-account

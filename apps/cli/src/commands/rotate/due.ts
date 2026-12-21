@@ -297,7 +297,12 @@ export async function approveAll(
       );
       codes.push(1);
     } else if (now?.kind === "waiting") {
-      const args = [name, ...context.envArgs, "--approve-revoke"];
+      const args = [
+        name,
+        ...context.envArgs,
+        "--approve-revoke",
+        ...(requireAdoption ? ["--require-adoption"] : []),
+      ];
       out.line("");
       codes.push(
         await rotateLocked({

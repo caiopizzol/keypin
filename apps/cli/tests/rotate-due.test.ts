@@ -186,10 +186,15 @@ describe("keypin verify in a deployed job", () => {
       expect(w.repo.contents).toEqual(before);
     }
     expect((await verifyMailer(w, current, "bad\nname")).code).toBe(2);
+    expect((await verifyMailer(w, current, current)).code).toBe(2);
     const result = await verifyMailer(w, current);
     expect(result.code, result.output).toBe(0);
     expect(result.output).toContain("Recorded mailer for RESEND_API_KEY (prod)");
+    const different = await verifyMailer(w, current, "another-consumer");
+    expect(different.code).toBe(1);
+    expect(different.output).toContain("already has an adoption check named mailer");
     const file = await loadRotationFile(w.repo.files, ROTATION);
+    expect(file?.version).toBe(2);
     const receipt = file?.issued[0]?.adopted;
     expect(receipt?.check).toBe("mailer");
     expect(receipt?.at).toBe(new Date(2026, 10, 9, 12, 0, 0).toISOString());

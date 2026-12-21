@@ -192,11 +192,11 @@ async function revokeOld(
     );
     return 1;
   }
-  if (proof === undefined) return unprovenRevoke(job, ready.issuer, issued, state);
   if (
     job.requireAdoption &&
-    (!issued.adopted ||
+    (proof !== true ||
       issued.proof === undefined ||
+      !issued.adopted ||
       !(await provesAdoption(current, issued.proof.new, issued.adopted)))
   ) {
     out.line(
@@ -204,6 +204,7 @@ async function revokeOld(
     );
     return 1;
   }
+  if (proof === undefined) return unprovenRevoke(job, ready.issuer, issued, state);
   if (job.approve && !deps.isTerminal && behind.length) {
     out.line(
       `Stopped: something no longer in secretspec.toml may still use the old key ${shown(issuer, old)}, so keypin won't revoke it without a terminal. Nothing was revoked. Once nothing uses it, run this ${inTerminal(deps)}:\n  ${terminalCommand(deps, "rotate", asked)}`,

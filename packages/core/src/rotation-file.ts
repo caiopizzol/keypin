@@ -21,7 +21,9 @@ import {
   type State,
 } from "./state";
 
-const ROTATION_FILE_VERSION = 1;
+const ROTATION_FILE_VERSION = 2;
+const LEGACY_ROTATION_FILE_VERSION = 1;
+type RotationFileVersion = 1 | 2;
 
 interface CommittedIssued {
   key: KeyId;
@@ -48,7 +50,7 @@ export interface CommittedWrite {
 }
 
 export interface RotationFile {
-  version: typeof ROTATION_FILE_VERSION;
+  version: RotationFileVersion;
   issued: CommittedIssued[];
   published: CommittedWrite[];
 }
@@ -188,7 +190,7 @@ export async function rotationFile(
     });
   }
   return {
-    version: ROTATION_FILE_VERSION,
+    version: issued.some((item) => item.adopted) ? ROTATION_FILE_VERSION : (base?.version ?? 1),
     issued,
     published: merged(
       (base?.published ?? []).filter(kept),
@@ -354,7 +356,12 @@ export function rotationRecord(
 }
 
 export async function loadRotationFile(files: Files, path: string): Promise<RotationFile | null> {
-  const data = await readVersionedJson(files, path, [ROTATION_FILE_VERSION], "rotation file");
+  const data = await readVersionedJson(
+    files,
+    path,
+    [LEGACY_ROTATION_FILE_VERSION, ROTATION_FILE_VERSION],
+    "rotation file",
+  );
   if (!data) return null;
   const issued = Array.isArray(data.issued) ? data.issued.map(readIssued) : [null];
   const published = Array.isArray(data.published) ? data.published.map(readWrite) : [null];
@@ -363,7 +370,12 @@ export async function loadRotationFile(files: Files, path: string): Promise<Rota
     throw new Error(`${path}: the rotation file's "issued" must be a list of issued keys`);
   if (!all(published))
     throw new Error(`${path}: the rotation file's "published" must be a list of writes`);
-  return { version: ROTATION_FILE_VERSION, issued, published };
+  return {
+    version:
+      data.version === ROTATION_FILE_VERSION ? ROTATION_FILE_VERSION : LEGACY_ROTATION_FILE_VERSION,
+    issued,
+    published,
+  };
 }
 
 export async function writeRotationFile(

@@ -84,6 +84,10 @@ on:
         description: Revoke the old keys waiting for approval
         type: boolean
         default: false
+      require_adoption:
+        description: Require a workload adoption check before revoking
+        type: boolean
+        default: false
       key:
         description: With approve revoke, only this key; empty for every key that waits
         type: string
@@ -119,13 +123,16 @@ jobs:
           if [ "$CHECK" = true ]; then
             keypin rotate --check
           elif [ "$APPROVE" = true ]; then
-            keypin rotate --approve-revoke ${KEY:+"$KEY"}
+            ADOPTION=
+            [ "$REQUIRE_ADOPTION" = true ] && ADOPTION=--require-adoption
+            keypin rotate --approve-revoke ${KEY:+"$KEY"} $ADOPTION
           else
             keypin rotate --due --yes
           fi
         env:
           CHECK: ${{ inputs.check_setup }}
           APPROVE: ${{ inputs.approve_revoke }}
+          REQUIRE_ADOPTION: ${{ inputs.require_adoption }}
           KEY: ${{ inputs.key }}
           GH_CONFIG_DIR: ${{ runner.temp }}/gh
           KEYPIN_1PASSWORD: service-account
@@ -196,17 +203,10 @@ so the repo stores no vault token. Set up the identity or role on the vault's pa
 [AWS Secrets Manager](../integrations/vaults/aws-secrets-manager.md#signing-in-from-github-actions)), with write
 access to the keys and their admin keys, and set its variable in the workflow in place of the 1Password ones. Because
 the job sets `environment: rotation`, trust the OIDC subject that ends in `:environment:rotation`, not the branch.
-With Bitwarden Secrets Manager, save `BWS_ACCESS_TOKEN` as an Actions secret, set it in place of the 1Password
-variables, and ignore it instead.
 
 ## Runs
 
-After a successful request with the deployed key, run `keypin verify RESEND_API_KEY --check mailer` in that job
-with the same environment and the latest `.keypin/rotation.json`. Commit the updated file before approving.
-This checks one job's environment. Check other consumers separately.
-Use `keypin rotate --approve-revoke --require-adoption` when the check is the revoke gate.
+After a successful request, run `keypin verify <VARIABLE> --check <name>` with the latest `.keypin/rotation.json`,
+commit it, then use `keypin rotate --approve-revoke --require-adoption` when that check gates the revoke.
 
-GitHub emails failed runs to the last user who changed the schedule or enabled the workflow if they turned on
-[notifications](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs).
-
-The two JSON files contain no key values. In public repos, provider IDs, check names and rotation dates are public.
+GitHub emails failed runs to the last user who changed the schedule or enabled [notifications](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs).

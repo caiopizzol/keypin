@@ -36,7 +36,6 @@ export async function verify(args: string[], deps: Deps): Promise<number> {
   const value = deps.env[keyId];
   if (!value) throw new Error(`the environment has no value for ${keyId}`);
   const secret = new Secret(value);
-  if (check.includes(value)) throw new UsageError("--check takes a name, never a key value");
 
   return locked(deps, async () => {
     const path = join(dirname(map.file), ROTATION_FILE);

@@ -5,6 +5,7 @@ import { isRecord } from "./record";
 import type { VaultKinds } from "./login";
 import { storedRef } from "./reference";
 import { type Generation, type Secret, signedBy } from "./secret";
+import { readAdoption, type Adoption } from "./adoption";
 
 const STATE_VERSION = 5;
 
@@ -20,6 +21,7 @@ export interface Issued {
   held?: boolean;
   unsaved?: boolean;
   proof?: Proof;
+  adopted?: Adoption;
 }
 
 export interface Proof {
@@ -180,7 +182,8 @@ function isIssued(i: unknown): i is Issued {
     typeof i.old.revoked === "boolean" &&
     (i.held === undefined || typeof i.held === "boolean") &&
     (i.unsaved === undefined || typeof i.unsaved === "boolean") &&
-    (i.proof === undefined || isProof(i.proof))
+    (i.proof === undefined || isProof(i.proof)) &&
+    (i.adopted === undefined || readAdoption(i.adopted) !== null)
   );
 }
 

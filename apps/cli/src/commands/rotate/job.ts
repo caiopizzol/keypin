@@ -33,6 +33,7 @@ export interface Job {
   plan: boolean;
   due: boolean;
   approve: boolean;
+  requireAdoption: boolean;
   check: boolean;
   discard: boolean;
   args: string[];
@@ -45,7 +46,10 @@ export interface Job {
   path: string;
 }
 
-export type Flags = Pick<Job, "yes" | "plan" | "due" | "approve" | "check" | "discard" | "args">;
+export type Flags = Pick<
+  Job,
+  "yes" | "plan" | "due" | "approve" | "requireAdoption" | "check" | "discard" | "args"
+>;
 
 export interface Ready {
   ids: ItemIds;

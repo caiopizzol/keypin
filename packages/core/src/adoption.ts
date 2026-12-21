@@ -34,3 +34,12 @@ export async function adoptionFor(
   const text = JSON.stringify(["keypin adoption 1", rotationProof, check, at]);
   return { check, at, proof: await signedBy(key, text) };
 }
+
+export async function provesAdoption(
+  key: Secret,
+  rotationProof: string,
+  adoption: Adoption,
+): Promise<boolean> {
+  const text = JSON.stringify(["keypin adoption 1", rotationProof, adoption.check, adoption.at]);
+  return adoption.proof === (await signedBy(key, text));
+}

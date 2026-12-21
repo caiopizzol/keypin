@@ -27,18 +27,22 @@ export async function rotate(args: string[], deps: Deps): Promise<number> {
       plan: { type: "boolean", default: false },
       due: { type: "boolean", default: false },
       "approve-revoke": { type: "boolean", default: false },
+      "require-adoption": { type: "boolean", default: false },
       check: { type: "boolean", default: false },
       discard: { type: "boolean", default: false },
     },
     allowPositionals: true,
   });
   const approve = values["approve-revoke"];
+  const requireAdoption = values["require-adoption"];
   const [keyId, ...extra] = positionals;
   if (values.due && approve)
     throw new UsageError("--due and --approve-revoke are separate runs; use one");
   if (values.due && positionals.length)
     throw new UsageError("--due takes no key: it rotates every key that is due");
   if (approve && values.plan) throw new UsageError("--approve-revoke takes no --plan");
+  if (requireAdoption && !approve)
+    throw new UsageError("--require-adoption is used with --approve-revoke");
   if (values.discard && (values.due || approve || values.check))
     throw new UsageError("--discard takes one key: keypin rotate <VARIABLE> --discard");
   if (values.check && (positionals.length || values.due || approve || values.plan || values.yes))
@@ -56,6 +60,7 @@ export async function rotate(args: string[], deps: Deps): Promise<number> {
     plan: values.plan,
     due: values.due,
     approve,
+    requireAdoption,
     check: values.check,
     discard: values.discard,
     args,
@@ -66,7 +71,7 @@ export async function rotate(args: string[], deps: Deps): Promise<number> {
     const code = values.check
       ? await checkDue(context, path)
       : approve
-        ? await approveAll(context, keyId, path)
+        ? await approveAll(context, keyId, path, requireAdoption)
         : values.due
           ? await rotateDue(context, flags, path)
           : await rotateLocked({ ...jobFor(context, keyId ?? "", flags), path });

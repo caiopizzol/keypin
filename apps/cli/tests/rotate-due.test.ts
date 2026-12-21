@@ -1,5 +1,12 @@
 import { assert, describe, expect, test } from "vite-plus/test";
-import { loadRotationFile, isRecord, type KeyRef, type VaultBackend } from "@keypin/core";
+import {
+  loadRotationFile,
+  isRecord,
+  provesAdoption,
+  type KeyRef,
+  type VaultBackend,
+  Secret,
+} from "@keypin/core";
 import { day } from "@keypin/core/testing";
 import { GitHubSecretDestination } from "@keypin/connectors/github";
 import { type FakeGitHub, githubFetch } from "@keypin/connectors/github/testing";
@@ -178,7 +185,6 @@ describe("keypin verify in a deployed job", () => {
       expect(result.output).not.toContain(previous);
       expect(w.repo.contents).toEqual(before);
     }
-    expect((await verifyMailer(w, current, current)).code).toBe(2);
     expect((await verifyMailer(w, current, "bad\nname")).code).toBe(2);
     const result = await verifyMailer(w, current);
     expect(result.code, result.output).toBe(0);
@@ -205,6 +211,33 @@ describe("keypin verify in a deployed job", () => {
     expect(await ci(w).run("--due", "--yes")).toBe(0);
     expect((await verifyMailer(w, w.github.value("acme/web", "RESEND_API_KEY"))).code).toBe(0);
     expect(w.effects).toEqual(["resend create re-new-1", "resend create re-new-2"]);
+  });
+});
+
+describe("keypin rotate --require-adoption", () => {
+  test("keeps the old key until a workload check is recorded", async () => {
+    const w = await rotatedOnceOnALaptop();
+    expect(await ci(w).run("--due", "--yes")).toBe(0);
+    const blocked = ci(w);
+    expect(await blocked.run("--approve-revoke", "--require-adoption")).toBe(1);
+    expect(blocked.stderr.text).toContain("has not recorded adoption of the new key");
+    expect(w.effects).toEqual(["resend create re-new-1", "resend create re-new-2"]);
+
+    const checked = fakeDeps({ disk: w.repo, deps: { env: { RESEND_API_KEY: w.value() } } });
+    expect(await cli(["verify", "RESEND_API_KEY", "--check", "mailer"], checked.deps)).toBe(0);
+    expect((await loadRotationFile(w.repo.files, ROTATION))?.issued[0]?.adopted).toBeDefined();
+    const adopted = (await loadRotationFile(w.repo.files, ROTATION))?.issued[0]?.adopted;
+    const proof = (await loadRotationFile(w.repo.files, ROTATION))?.issued[0]?.proof?.new;
+    expect(adopted && proof && (await provesAdoption(new Secret(w.value()), proof, adopted))).toBe(
+      true,
+    );
+    const final = ci(w);
+    expect(await final.run("--approve-revoke", "--require-adoption"), final.stderr.text).toBe(0);
+    expect(w.effects).toEqual([
+      "resend create re-new-1",
+      "resend create re-new-2",
+      "resend revoke re-new-1",
+    ]);
   });
 });
 

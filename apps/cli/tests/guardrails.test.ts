@@ -153,7 +153,7 @@ const cases: Record<string, { code: string; flags: string[] }> = {
     flags: [CLOCK],
   },
   "packages/connectors/src/rules.ts": {
-    code: 'export const roll = Math.random();\nexport * from "./resend/rules";\nexport * from "./aws/reference";\nexport * from "./resend/kind";',
+    code: 'export const roll = Math.random();\nexport * from "./resend/rules";\nexport * from "./aws/reference";\nexport * from "./aws/secretspec";\nexport * from "./resend/kind";',
     flags: [CLOCK, IMPORTS],
   },
   "packages/rules/src/load-map.ts": {
@@ -175,6 +175,18 @@ const cases: Record<string, { code: string; flags: string[] }> = {
   "packages/connectors/src/aws/rules.ts": {
     code: 'export { isRecord } from "@keypin/core";\nexport * from "./reference";\nexport * from "./secretspec";',
     flags: [],
+  },
+  "packages/connectors/src/openai/rules.ts": {
+    code: 'import "node:fs";\nexport { request } from "https";\nexport { $ } from "bun";\nexport { createClient } from "@1password/sdk";\nexport { parse } from "yaml";\nexport { readFile } from "node:fs/promises";\nexport { isRecord } from "@keypin/core";',
+    flags: Array<string>(6).fill(IMPORTS),
+  },
+  "packages/connectors/src/openai/reference.ts": {
+    code: 'export { readFileSync } from "node:fs";',
+    flags: [IMPORTS],
+  },
+  "packages/connectors/src/openai/secretspec.ts": {
+    code: 'export { parse } from "smol-toml";',
+    flags: [IMPORTS],
   },
   "packages/connectors/src/resend/kind.ts": {
     code: "export const key = process.env.KEY;\nexport const page = fetch('https://example.com');\nexport const at = new Date();",

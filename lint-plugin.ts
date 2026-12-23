@@ -63,7 +63,12 @@ const noReveal = defineRule({
   },
 });
 
-const LOGIC = [/^packages\/core\/src\//, /^apps\/cli\/src\/commands\//];
+const LOGIC = [
+  /^packages\/core\/src\//,
+  /^apps\/cli\/src\/commands\//,
+  /^packages\/rules\/src\//,
+  /^packages\/connectors\/src\/(?:[^/]+\/)?(?:rules|reference|secretspec)\.ts$/,
+];
 
 function inLogic(context: { physicalFilename: string }): boolean {
   const path = repoPath(context.physicalFilename);
@@ -162,7 +167,7 @@ const noAmbient = defineRule({
   meta: {
     messages: {
       ambient:
-        "Don't reach the outside world from core or a command: no process, fetch, Bun or the global object (globalThis, self, window, global). Take it from deps (deps.env, deps.files, deps.vault(), deps.launch…) so the command stays testable, and use Date or Math directly so no-hidden-clock sees them. See docs/development.md#guardrails.",
+        "Don't reach the outside world from core, a command or a connector's rules half (rules.ts, reference.ts, secretspec.ts): no process, fetch, Bun or the global object (globalThis, self, window, global). In core or a command, take it from deps (deps.env, deps.files, deps.vault(), deps.launch…) so it stays testable. A rules half also runs in the browser, so move that code to another file in the provider's folder. Use Date or Math directly so no-hidden-clock sees them. See docs/development.md#guardrails.",
     },
   },
   create(context) {
@@ -189,7 +194,7 @@ const noHiddenClock = defineRule({
   meta: {
     messages: {
       clock:
-        "Don't read the clock or randomness in core or a command. Use deps.now(), or take the value as an argument, so tests control it. See docs/development.md#guardrails.",
+        "Don't read the clock or randomness in core, a command or a connector's rules half (rules.ts, reference.ts, secretspec.ts). Use deps.now(), or take the value as an argument, so tests control it. See docs/development.md#guardrails.",
     },
   },
   create(context) {

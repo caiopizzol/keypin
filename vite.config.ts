@@ -35,6 +35,22 @@ const ONLY_CORE_IN_CONNECTORS = [
   },
 ];
 
+const ONLY_RULES_IN_RULES = [
+  {
+    group: [
+      "*",
+      "!@keypin/core",
+      "!./rules",
+      "!./reference",
+      "!./secretspec",
+      "!./*/rules",
+      "!./*/reference",
+      "!./*/secretspec",
+    ],
+    message: `A connector's rules half runs in the browser and imports only @keypin/core and the rules.ts, reference.ts and secretspec.ts in its folder; put code that needs anything else in another file, and have that file import from this one. ${GUARDRAILS}`,
+  },
+];
+
 const CONNECTORS_IN_COMPOSITION = [
   {
     group: CONNECTORS,
@@ -146,6 +162,18 @@ export default defineConfig({
           "no-restricted-imports": [
             "error",
             { patterns: [...TESTING_ONLY, ...ONLY_CORE_IN_CONNECTORS] },
+          ],
+        },
+      },
+      {
+        files: [
+          "packages/connectors/src/rules.ts",
+          "packages/connectors/src/*/{rules,reference,secretspec}.ts",
+        ],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            { patterns: [...TESTING_ONLY, ...ONLY_RULES_IN_RULES] },
           ],
         },
       },

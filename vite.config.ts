@@ -35,6 +35,21 @@ const ONLY_CORE_IN_CONNECTORS = [
   },
 ];
 
+const ONLY_RULES_IN_RULES = [
+  {
+    group: [
+      ".",
+      "./**",
+      "!./rules",
+      "!./reference",
+      "!./secretspec",
+      "!./*/rules",
+      "!./*/reference",
+    ],
+    message: `A connector's rules half runs in the browser and imports only rules.ts, reference.ts and secretspec.ts from its folder; have the other file import from it instead. ${GUARDRAILS}`,
+  },
+];
+
 const CONNECTORS_IN_COMPOSITION = [
   {
     group: CONNECTORS,
@@ -146,6 +161,18 @@ export default defineConfig({
           "no-restricted-imports": [
             "error",
             { patterns: [...TESTING_ONLY, ...ONLY_CORE_IN_CONNECTORS] },
+          ],
+        },
+      },
+      {
+        files: [
+          "packages/connectors/src/rules.ts",
+          "packages/connectors/src/*/{rules,reference,secretspec}.ts",
+        ],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            { patterns: [...TESTING_ONLY, ...ONLY_CORE_IN_CONNECTORS, ...ONLY_RULES_IN_RULES] },
           ],
         },
       },

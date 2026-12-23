@@ -140,6 +140,46 @@ const cases: Record<string, { code: string; flags: string[] }> = {
     code: "const fetch = (url: string) => url;\nexport const page = fetch('https://example.com');\nexport const get = (process: { env: string }) => process.env;\nexport const epoch = new Date(0);\nexport const wide = Math.max(1, 2);\nexport const day = Date.UTC(2026, 0, 1);\nexport const digest = crypto.subtle.digest('SHA-256', new Uint8Array(1));",
     flags: [],
   },
+  "packages/connectors/src/resend/rules.ts": {
+    code: "export const key = process.env.KEY;\nexport const page = fetch('https://example.com');\nexport const at = new Date();",
+    flags: [AMBIENT, AMBIENT, CLOCK],
+  },
+  "packages/connectors/src/doppler/reference.ts": {
+    code: "export const key = process.env.KEY;",
+    flags: [AMBIENT],
+  },
+  "packages/connectors/src/doppler/secretspec.ts": {
+    code: "export const ms = Date.now();",
+    flags: [CLOCK],
+  },
+  "packages/connectors/src/rules.ts": {
+    code: 'export const roll = Math.random();\nexport * from "./resend/rules";\nexport * from "./aws/reference";\nexport * from "./resend/kind";',
+    flags: [CLOCK, IMPORTS],
+  },
+  "packages/rules/src/load-map.ts": {
+    code: "export const file = Bun.file('x');",
+    flags: [AMBIENT],
+  },
+  "packages/connectors/src/neon/rules.ts": {
+    code: 'export * from "./kind";\nexport * from ".";\nexport * from "./index";\nexport * from "./testing";\nexport * from "../resend/rules";\nexport * from "@keypin/connectors/resend";',
+    flags: Array<string>(6).fill(IMPORTS),
+  },
+  "packages/connectors/src/aws/reference.ts": {
+    code: 'export * from "./neon";',
+    flags: [IMPORTS],
+  },
+  "packages/connectors/src/aws/secretspec.ts": {
+    code: 'export * from "./rules-client";',
+    flags: [IMPORTS],
+  },
+  "packages/connectors/src/aws/rules.ts": {
+    code: 'export { isRecord } from "@keypin/core";\nexport * from "./reference";\nexport * from "./secretspec";',
+    flags: [],
+  },
+  "packages/connectors/src/resend/kind.ts": {
+    code: "export const key = process.env.KEY;\nexport const page = fetch('https://example.com');\nexport const at = new Date();",
+    flags: [],
+  },
   "packages/core/src/files.ts": {
     code: "export const temporary = `x.${crypto.randomUUID()}.tmp`;\nexport const bytes = crypto.getRandomValues(new Uint8Array(4));",
     flags: [CLOCK],

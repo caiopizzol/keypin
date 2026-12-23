@@ -148,16 +148,20 @@ export function problems(root: string, provider: string, roles: Role[]): string[
     ];
   const manifest: unknown = JSON.parse(readFileSync(join(root, PACKAGE, "package.json"), "utf8"));
   const exports = isRecord(manifest) && isRecord(manifest.exports) ? manifest.exports : {};
-  const key = `./${provider}/testing`;
-  const want = `./src/${provider}/testing.ts`;
-  const testing = exports[key];
-  const fix = `Put the fake in ${dir}/testing.ts and add "${key}": "${want}" to "exports" in ${PACKAGE}/package.json.`;
-  if (typeof testing !== "string")
-    found.push(`${dir}: package.json has no "${key}" export. ${fix}`);
-  else if (testing !== want)
-    found.push(`${dir}: package.json exports "${key}" as ${testing}, not ${want}. ${fix}`);
-  else if (!existsSync(join(root, PACKAGE, testing)))
-    found.push(`${dir}: package.json exports "${key}" as ${testing}, which doesn't exist. ${fix}`);
+  for (const [key, file, what] of [
+    [`./${provider}`, "index.ts", "entrypoint"],
+    [`./${provider}/testing`, "testing.ts", "fake"],
+  ] as const) {
+    const want = `./src/${provider}/${file}`;
+    const target = exports[key];
+    const fix = `Put the ${what} in ${dir}/${file} and add "${key}": "${want}" to "exports" in ${PACKAGE}/package.json.`;
+    if (typeof target !== "string")
+      found.push(`${dir}: package.json has no "${key}" export. ${fix}`);
+    else if (target !== want)
+      found.push(`${dir}: package.json exports "${key}" as ${target}, not ${want}. ${fix}`);
+    else if (!existsSync(join(root, PACKAGE, target)))
+      found.push(`${dir}: package.json exports "${key}" as ${target}, which doesn't exist. ${fix}`);
+  }
 
   const path = join(root, test);
   for (const role of roles) {
@@ -192,7 +196,7 @@ if (import.meta.main) {
   ];
   if (found.length > 0) {
     process.stderr.write(
-      `Every connector ships its fake and proves the shared contract. ${HOW}\n${found.join("\n")}\n`,
+      `Every connector exports its entrypoint, ships its fake and proves the shared contract. ${HOW}\n${found.join("\n")}\n`,
     );
     process.exitCode = 1;
   }

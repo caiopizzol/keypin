@@ -36,6 +36,7 @@ const connector = (provider: string, suite: keyof typeof KIND, kinds: string[] =
     `${PACKAGE}/src/${provider}/kind.ts`,
     `import type { ${kinds.join(", ")} } from "@keypin/core";\nexport {};\n`,
   );
+  put(`${PACKAGE}/src/${provider}/index.ts`, "export {};\n");
   put(`${PACKAGE}/src/${provider}/testing.ts`, "export {};\n");
   put(
     `${PACKAGE}/tests/${provider}/contract.test.ts`,
@@ -87,6 +88,31 @@ describe("problems", () => {
   test("a provider with its fake and contract test passes", () => {
     connector("acme", "destinationContract");
     expect(problems(root, "acme", ["destination"])).toEqual([]);
+  });
+
+  test("asks for a ./<provider> export", () => {
+    connector("acme", "vaultContract");
+    manifest({ "./acme/testing": "./src/acme/testing.ts" });
+    expect(problems(root, "acme", ["vault"])).toEqual([
+      `${SRC}: package.json has no "./acme" export. Put the entrypoint in ${SRC}/index.ts and add "./acme": "./src/acme/index.ts" to "exports" in ${PACKAGE}/package.json.`,
+    ]);
+  });
+
+  test("./<provider> must point at that folder's index.ts", () => {
+    connector("acme", "vaultContract");
+    connector("beta", "vaultContract");
+    manifest({ ...exported, "./acme": "./src/beta/index.ts" });
+    expect(problems(root, "acme", ["vault"])).toEqual([
+      `${SRC}: package.json exports "./acme" as ./src/beta/index.ts, not ./src/acme/index.ts. Put the entrypoint in ${SRC}/index.ts and add "./acme": "./src/acme/index.ts" to "exports" in ${PACKAGE}/package.json.`,
+    ]);
+  });
+
+  test("./<provider> must point at an existing index.ts", () => {
+    connector("acme", "vaultContract");
+    rmSync(join(root, SRC, "index.ts"));
+    expect(problems(root, "acme", ["vault"])).toEqual([
+      `${SRC}: package.json exports "./acme" as ./src/acme/index.ts, which doesn't exist. Put the entrypoint in ${SRC}/index.ts and add "./acme": "./src/acme/index.ts" to "exports" in ${PACKAGE}/package.json.`,
+    ]);
   });
 
   test("a provider that implements no kind fails", () => {

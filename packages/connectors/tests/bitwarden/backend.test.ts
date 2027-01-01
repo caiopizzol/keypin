@@ -187,14 +187,6 @@ describe("finding a secret", () => {
     const error = await caught(vault.read(REF));
     expect(error.message).toContain("no secret named STRIPE_KEY in the project");
   });
-
-  test("list names the secrets and reads no value", async () => {
-    const { vault, calls } = setup();
-    const { name: _, ...scope } = REF;
-    const items = await vault.list(scope);
-    expect(items.map((item) => item.title)).toEqual(["STRIPE_KEY"]);
-    expect(calls.some((call) => /\/secrets\/[^/]+$/.test(call))).toBe(false);
-  });
 });
 
 describe("the rotated date in the secret's note", () => {
@@ -282,8 +274,10 @@ describe("saving a value", () => {
 
   test("keypin doesn't create Bitwarden secrets", async () => {
     const { vault, store } = setup();
-    const error = await caught(vault.write(REF, new Secret("new-value-1234"), { newItem: true }));
-    expect(error.message).toContain("keypin doesn't create Bitwarden secrets");
+    const error = await caught(
+      vault.write({ ...REF, name: "NEW_KEY" }, new Secret("new-value-1234")),
+    );
+    expect(error.message).toContain("keypin doesn't create one, so save it first");
     expect(store.effects).toEqual([]);
   });
 

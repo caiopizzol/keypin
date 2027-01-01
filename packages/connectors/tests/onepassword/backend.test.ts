@@ -23,7 +23,6 @@ const ref: KeyRef = {
   section: null,
   field: "password",
 };
-const scope = { kind: "1password" as const, account: ACCOUNT, vault: "Private" };
 
 const fake = fakeOnePassword;
 
@@ -37,22 +36,7 @@ function backendFor(client: SdkClient) {
   return { backend, accounts };
 }
 
-describe("list", () => {
-  test("returns id, title, tags and updatedAt only, even when the SDK's items carry a value", async () => {
-    const { client } = fake([item("demo dev token", [field("password", "Concealed", VALUE)])]);
-    const { backend } = backendFor(client);
-    const items = await backend.list(scope);
-    expect(items).toEqual([
-      {
-        id: "id-demo dev token",
-        title: "demo dev token",
-        tags: ["app/demo"],
-        updatedAt: "2026-11-09T12:00:00.000Z",
-      },
-    ]);
-    expect(JSON.stringify(items)).not.toContain(VALUE);
-  });
-
+describe("listing", () => {
   test("lists vaults and items once however many keys a run reads, and again for and after a write", async () => {
     const { client, calls } = fake([
       item("a", [field("password", "Concealed", VALUE)]),
@@ -61,7 +45,6 @@ describe("list", () => {
     const { backend } = backendFor(client);
     for (const name of ["a", "b", "a"]) await backend.read({ ...ref, item: name });
     await backend.itemIds({ ...ref, item: "b" });
-    await backend.list(scope);
     expect(calls.lists).toEqual({ vaults: 1, items: 1 });
     await backend.write({ ...ref, item: "c" }, new Secret(VALUE));
     expect((await backend.read({ ...ref, item: "c" })).reveal()).toBe(VALUE);
@@ -69,10 +52,10 @@ describe("list", () => {
   });
 
   test("signs in once per account", async () => {
-    const { client } = fake();
+    const { client } = fake([item("demo dev token", [])]);
     const { backend, accounts } = backendFor(client);
-    await backend.list(scope);
-    await backend.list(scope);
+    await backend.itemIds(ref);
+    await backend.itemIds(ref);
     expect(accounts).toEqual([ACCOUNT]);
   });
 });
@@ -335,35 +318,6 @@ describe("write", () => {
     ]);
   });
 
-  test("with newItem, refuses an item created since the vault was listed", async () => {
-    const { client, calls } = fake();
-    const { backend } = backendFor(client);
-    expect(await backend.list(scope)).toEqual([]);
-    await client.items.create({
-      category: "Password",
-      vaultId: "vault-1",
-      title: "demo dev token",
-    });
-    await expect(backend.write(ref, new Secret(VALUE), { newItem: true })).rejects.toThrow(
-      "the item already exists; keypin doesn't overwrite it",
-    );
-    expect(calls.create).toHaveLength(1);
-  });
-
-  test("with newItem, refuses an item that exists, before changing it", async () => {
-    const { client, calls } = fake([
-      item("Demo Dev Token", [field("password", "Concealed", "keep-this")]),
-    ]);
-    await expect(
-      backendFor(client).backend.write(ref, new Secret(VALUE), { newItem: true }),
-    ).rejects.toThrow("the item already exists; keypin doesn't overwrite it");
-    expect(calls).toEqual({ create: [], put: [], get: 0, lists: { vaults: 1, items: 1 } });
-
-    const empty = fake();
-    await backendFor(empty.client).backend.write(ref, new Secret(VALUE), { newItem: true });
-    expect(empty.calls.create).toHaveLength(1);
-  });
-
   test("updates the password field when the item exists and leaves other fields alone", async () => {
     const existing = item("demo dev token", [
       field("password", "Concealed", "old-value"),
@@ -495,7 +449,7 @@ describe("errors", () => {
   test("names the account when sign-in fails", async () => {
     const { client } = fake();
     const { backend } = backendFor(client);
-    await expect(backend.list({ ...scope, account: "wrong.1password.com" })).rejects.toThrow(
+    await expect(backend.itemIds({ ...ref, account: "wrong.1password.com" })).rejects.toThrow(
       '1Password account "wrong.1password.com": sign-in failed: no signed-in account named wrong.1password.com',
     );
   });
@@ -638,7 +592,7 @@ describe("errors", () => {
 
   test("names the account and vault when the vault is missing", async () => {
     const { client } = fake([], ["Shared"]);
-    await expect(backendFor(client).backend.list(scope)).rejects.toThrow(
+    await expect(backendFor(client).backend.itemIds(ref)).rejects.toThrow(
       '1Password account "my.1password.com" has no vault "Private"',
     );
   });

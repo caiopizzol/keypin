@@ -68,11 +68,3 @@ export function decode(value: unknown): OnePasswordRef | null {
   const ref: OnePasswordRef = { kind: "1password", account, vault, item, section, field };
   return fallback === undefined ? ref : { ...ref, fallback };
 }
-
-export function decodeScope(value: unknown): OnePasswordScope | null {
-  if (!isRecord(value) || value.kind !== "1password") return null;
-  const { account, vault } = value;
-  return typeof account === "string" && typeof vault === "string"
-    ? { kind: "1password", account, vault }
-    : null;
-}

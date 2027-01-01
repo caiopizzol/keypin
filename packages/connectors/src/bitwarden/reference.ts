@@ -54,10 +54,3 @@ export function decode(value: unknown): BitwardenRef | null {
     return null;
   return { kind: "bitwarden", url, project, name };
 }
-
-export function decodeScope(value: unknown): BitwardenScope | null {
-  if (!isRecord(value) || value.kind !== "bitwarden") return null;
-  const { url, project } = value;
-  if (typeof url !== "string" || typeof project !== "string") return null;
-  return { kind: "bitwarden", url, project };
-}

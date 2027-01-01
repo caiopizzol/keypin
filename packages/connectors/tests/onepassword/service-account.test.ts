@@ -128,25 +128,23 @@ describe("a service account sign-in", () => {
       "HTTPS://Acme.1Password.com/signin",
     ]) {
       const { backend, opened } = fakeSdk();
-      await backend.list({ kind: "1password", account, vault: "Deploy" });
+      await expect(backend.itemIds(ref(account)), account).rejects.toThrow("no such item");
       expect(opened, account).toEqual(["the token"]);
     }
   });
 
   test("a map pinning an account ID is accepted: a token has no ID to check it against", async () => {
     const { backend, calls, opened } = fakeSdk();
-    await backend.list({
-      kind: "1password",
-      account: "4Q6Z73JHSJESBM36AP3W57YOOU",
-      vault: "Deploy",
-    });
+    await expect(backend.itemIds(ref("4Q6Z73JHSJESBM36AP3W57YOOU"))).rejects.toThrow(
+      "no such item",
+    );
     expect(opened).toEqual(["the token"]);
     expect(calls).toEqual(["vaults.list", "items.list"]);
   });
 
   test("a map pinning an account name is accepted like an ID, not taken for an address", async () => {
     const { backend, calls } = fakeSdk();
-    await backend.list({ kind: "1password", account: "Acme Corp", vault: "Deploy" });
+    await expect(backend.itemIds(ref("Acme Corp"))).rejects.toThrow("no such item");
     expect(calls).toEqual(["vaults.list", "items.list"]);
     expect(pinKind("Acme Corp")).toBe("account name");
     expect(pinKind("Acme Inc.")).toBe("account name");
@@ -156,8 +154,8 @@ describe("a service account sign-in", () => {
 
   test("the pinned address matches in any case, and the client and its lists are shared", async () => {
     const { backend, calls, opened } = fakeSdk();
-    await backend.list({ kind: "1password", account: "ACME.1password.com", vault: "Deploy" });
-    await backend.list({ kind: "1password", account: "acme.1password.com", vault: "Deploy" });
+    await expect(backend.itemIds(ref("ACME.1password.com"))).rejects.toThrow("no such item");
+    await expect(backend.itemIds(ref("acme.1password.com"))).rejects.toThrow("no such item");
     expect(opened).toEqual(["the token"]);
     expect(calls).toEqual(["vaults.list", "items.list"]);
   });
@@ -233,7 +231,7 @@ describe("a service account sign-in", () => {
 
   test("writes when the service account may: it creates the item", async () => {
     const { backend, calls } = fakeSdk();
-    await backend.write(ref("acme.1password.com"), new Secret("value-1234"), { newItem: true });
+    await backend.write(ref("acme.1password.com"), new Secret("value-1234"));
     expect(calls).toEqual(["vaults.list", "items.list", "items.create"]);
   });
 
@@ -244,7 +242,7 @@ describe("a service account sign-in", () => {
       );
     });
     await expect(
-      backend.write(ref("acme.1password.com"), new Secret("value-1234"), { newItem: true }),
+      backend.write(ref("acme.1password.com"), new Secret("value-1234")),
     ).rejects.toThrow(
       `the service account can't write to the vault "Deploy". Grant write access to it: 1Password can't change a service account's access, so create a new service account with read and write access to that vault, and use its token`,
     );
@@ -267,9 +265,9 @@ describe("a service account sign-in", () => {
 
   test("a granted vault you named Shared opens like any other", async () => {
     const { backend, calls } = fakeSdk(["Shared"]);
-    await expect(
-      backend.list({ kind: "1password", account: "acme.1password.com", vault: "Shared" }),
-    ).resolves.toEqual([]);
+    await expect(backend.itemIds(ref("acme.1password.com", "Shared"))).rejects.toThrow(
+      "no such item",
+    );
     expect(calls).toEqual(["vaults.list", "items.list"]);
   });
 

@@ -12,8 +12,6 @@ import {
   Secret,
   SignInFailed,
   type VaultBackend,
-  type VaultItem,
-  type VaultScope,
 } from "@keypin/core";
 import {
   ANOTHER_WAY,
@@ -26,11 +24,9 @@ import { metadataOf, ROTATED, withRotated } from "./metadata";
 import {
   account,
   decode,
-  decodeScope,
   describe as describeRef,
   type InfisicalPlace as Place,
   type InfisicalRef,
-  type InfisicalScope as Scope,
 } from "./reference";
 import { type Json, problem } from "./response";
 import { fromElsewhere, importSource, referencedBy } from "./secret-sources";
@@ -344,10 +340,6 @@ export function infisicalBackend(
       const ref = own(given);
       const rotated = options.rotated;
       const found = await ownSecret(ref);
-      if (found && options.newItem)
-        throw new Error(
-          `${describeRef(ref)}: the secret already exists; keypin doesn't overwrite it`,
-        );
       const current = await session(ref);
       const project = found?.project ?? (await projectId(ref, current, ref.project));
       const metadata = withRotated(found ? metadataOf(found.secret) : [], rotated);
@@ -376,35 +368,6 @@ export function infisicalBackend(
 
     async checkWrite(given) {
       await ownSecret(own(given));
-    },
-
-    async list(given) {
-      const scope = ownScope(given);
-      const current = await session(scope);
-      const project = await projectId(scope, current, scope.project);
-      const found = await request(scope, "GET", "/api/v4/secrets", {
-        token: current.token,
-        query: {
-          projectId: project,
-          environment: scope.environment,
-          secretPath: scope.path,
-          viewSecretValue: "false",
-          expandSecretReferences: "false",
-          includeImports: "false",
-        },
-      });
-      if (found.status !== 200 || !Array.isArray(found.body.secrets))
-        throw new Error(`${account(scope)}: couldn't list ${scope.project}: ${problem(found)}`);
-      return found.body.secrets.filter(isRecord).map((secret): VaultItem => ({
-        id: String(secret.id),
-        title: String(secret.secretKey),
-        tags: Array.isArray(secret.tags)
-          ? secret.tags.flatMap((tag) =>
-              isRecord(tag) && typeof tag.slug === "string" ? [tag.slug] : [],
-            )
-          : [],
-        updatedAt: String(secret.updatedAt),
-      }));
     },
 
     async close() {
@@ -437,12 +400,6 @@ function own(ref: KeyRef): InfisicalRef {
   const mine = decode(ref);
   if (!mine)
     throw new Error(`keypin's Infisical vault can't read this reference, which is for ${ref.kind}`);
-  return mine;
-}
-
-function ownScope(scope: VaultScope): Scope {
-  const mine = decodeScope(scope);
-  if (!mine) throw new Error(`keypin's Infisical vault can't list ${scope.kind} items`);
   return mine;
 }
 

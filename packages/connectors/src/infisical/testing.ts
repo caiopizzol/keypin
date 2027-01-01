@@ -13,7 +13,6 @@ export interface FakeSecret {
   value: string;
   rotated?: string;
   id?: string;
-  tags?: string[];
   metadata?: FakeMetadata[];
 }
 
@@ -252,16 +251,9 @@ export function infisicalFetch(fake: FakeInfisical, store: Store): Fetch {
           ...(secret.metadata ?? []),
           ...(secret.rotated ? [{ key: ROTATED, value: secret.rotated }] : []),
         ],
-        tags: (secret.tags ?? []).map((tag) => ({ id: tag, slug: tag, name: tag })),
         updatedAt: "2026-01-01T00:00:00.000Z",
       };
     };
-    if (init.method === "GET" && name === "")
-      return reply(200, {
-        secrets: Object.entries(secrets).map(([key, secret]) =>
-          shape(key, secret, query.viewSecretValue !== "false"),
-        ),
-      });
     if (init.method === "GET") {
       const view = query.viewSecretValue === "true";
       if (found) return reply(200, { secret: shape(name, found, view) });
@@ -294,7 +286,6 @@ export function infisicalFetch(fake: FakeInfisical, store: Store): Fetch {
       value: text(body.secretValue),
       ...(rotated ? { rotated } : {}),
       ...(found?.id ? { id: found.id } : {}),
-      ...(found?.tags ? { tags: found.tags } : {}),
       ...(others.length ? { metadata: others } : {}),
     };
     const change = `${init.method === "POST" ? "create" : "update"} ${project}/${environment}/${name}`;

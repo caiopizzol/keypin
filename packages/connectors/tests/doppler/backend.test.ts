@@ -165,17 +165,6 @@ describe("reading", () => {
     const { vault } = setup(SERVICE, { workplace: "other" });
     expect(await vault.itemIds(REF)).toEqual({ vault: "other/billing/prd", item: "STRIPE_KEY" });
   });
-
-  test("list names the config's secrets without reading a value", async () => {
-    const { vault, calls } = setup(SERVICE);
-    const items = await vault.list({
-      kind: "doppler",
-      project: "billing",
-      config: "prd",
-    });
-    expect(items).toEqual([{ id: "STRIPE_KEY", title: "STRIPE_KEY", tags: [], updatedAt: "" }]);
-    expect(calls.some((call) => call.startsWith("GET /v3/configs/config/secret?"))).toBe(false);
-  });
 });
 
 describe("writing", () => {
@@ -338,20 +327,5 @@ describe("writing", () => {
       "doppler://billing/prd_aws/STRIPE_KEY (Doppler): keypin can't read the configs of billing, so it can't tell whether the secret is inherited from another config: Doppler returned HTTP 403: This token does not have access to requested config; a service token reads only the config it was made for, so use a service account token or personal token that can read it",
     );
     expect(store.effects).toEqual([]);
-  });
-
-  test("a new item that already exists is refused without writing", async () => {
-    const { vault, store } = setup(SERVICE);
-    const error = await failure(vault.write(REF, new Secret("x"), { newItem: true }));
-    expect(error).toBeInstanceOf(WriteRefused);
-    expect(store.effects).toEqual([]);
-  });
-
-  test("a new item is created", async () => {
-    const { vault, store } = setup(SERVICE);
-    await vault.write({ ...REF, name: "NEW_KEY" }, new Secret(`${SENTINEL}-new`), {
-      newItem: true,
-    });
-    expect(store.effects).toEqual(["doppler create billing/prd/NEW_KEY"]);
   });
 });

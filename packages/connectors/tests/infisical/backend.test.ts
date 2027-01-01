@@ -89,7 +89,6 @@ const STRIPE: FakeSecret = {
   id: "secret-1",
   value: SENTINEL,
   rotated: "2026-10-01",
-  tags: ["billing"],
 };
 
 describe("signing in", () => {
@@ -514,18 +513,14 @@ describe("writing", () => {
     expect(error).not.toContain("[[hidden]]");
   });
 
-  test("a new secret is created, and newItem refuses one that exists", async () => {
+  test("a secret that doesn't exist is created", async () => {
     const fake = fakeInfisical({ secrets: { "prod:/:STRIPE_KEY": STRIPE } });
     const vault = infisicalBackend(CREDENTIALS, fake.fetch);
     await vault.write({ ...REF, name: "RESEND_KEY" }, new Secret("resend-value-99"), {
-      newItem: true,
       rotated: day("2026-11-14"),
     });
     expect(fake.calls.at(-1)).toMatchObject({ method: "POST", path: "/api/v4/secrets/RESEND_KEY" });
     expect(fake.saved("RESEND_KEY")).toMatchObject({ rotated: "2026-11-14" });
-    await expect(vault.write(REF, new Secret("x"), { newItem: true })).rejects.toThrow(
-      "the secret already exists; keypin doesn't overwrite it",
-    );
   });
 
   test("rotated is sent encrypted, so projects that require encrypted metadata accept it", async () => {
@@ -542,7 +537,6 @@ describe("writing", () => {
     const vault = infisicalBackend(CREDENTIALS, fake.fetch);
     await vault.write(REF, new Secret("new-value-1234"), { rotated: day("2026-11-14") });
     await vault.write({ ...REF, name: "RESEND_KEY" }, new Secret("resend-value-99"), {
-      newItem: true,
       rotated: day("2026-11-14"),
     });
     expect(fake.saved("STRIPE_KEY")).toMatchObject({ rotated: "2026-11-14" });
@@ -637,37 +631,5 @@ describe("writing", () => {
     });
     const vault = infisicalBackend(CREDENTIALS, fake.fetch);
     expect((await vault.read(REF)).equals(new Secret(`a-${SENTINEL}`))).toBe(true);
-  });
-});
-
-test("list names the secrets of a project, environment and path, without values", async () => {
-  const fake = fakeInfisical({
-    secrets: {
-      "prod:/:STRIPE_KEY": STRIPE,
-      "dev:/:STRIPE_KEY": { ...STRIPE, id: "secret-dev" },
-      "prod:/payments:RESEND_KEY": { ...STRIPE, id: "secret-folder" },
-    },
-  });
-  const items = await infisicalBackend(CREDENTIALS, fake.fetch).list({
-    kind: "infisical",
-    url: URL,
-    project: "billing",
-    environment: "prod",
-    path: "/",
-  });
-  expect(items).toEqual([
-    {
-      id: "secret-1",
-      title: "STRIPE_KEY",
-      tags: ["billing"],
-      updatedAt: "2026-01-01T00:00:00.000Z",
-    },
-  ]);
-  expect(fake.calls.at(-1)?.query).toMatchObject({
-    projectId: PROJECT_ID,
-    environment: "prod",
-    secretPath: "/",
-    viewSecretValue: "false",
-    includeImports: "false",
   });
 });

@@ -11,18 +11,6 @@ export interface KeyRef {
   readonly [field: string]: unknown;
 }
 
-export interface VaultScope {
-  readonly kind: string;
-  readonly [field: string]: unknown;
-}
-
-export interface VaultItem {
-  id: string;
-  title: string;
-  tags: string[];
-  updatedAt: string;
-}
-
 export interface VaultMetadata {
   rotated: Day | null;
 }
@@ -63,9 +51,8 @@ export interface VaultBackend {
   read(ref: KeyRef): Promise<Secret>;
   readItem(ref: KeyRef): Promise<{ secret: Secret; ids: ItemIds }>;
   itemIds(ref: KeyRef): Promise<ItemIds>;
-  write(ref: KeyRef, secret: Secret, options?: { rotated?: Day; newItem?: boolean }): Promise<void>;
+  write(ref: KeyRef, secret: Secret, options?: { rotated?: Day }): Promise<void>;
   checkWrite?(ref: KeyRef): Promise<void>;
-  list(scope: VaultScope): Promise<VaultItem[]>;
   metadata(ref: KeyRef): Promise<VaultMetadata>;
   notes?(refs: readonly KeyRef[]): Promise<readonly string[]>;
   close?(): Promise<void>;

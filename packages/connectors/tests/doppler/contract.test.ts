@@ -35,7 +35,6 @@ for (const token of Object.keys(TOKENS)) {
       return {
         vault: dopplerBackend({ token }, dopplerFetch(fake, store)),
         ref: { ...scope, name: "STRIPE_KEY" },
-        scope,
         effects: store.effects,
         keepsRotated: false,
         refuseWrites: () => {

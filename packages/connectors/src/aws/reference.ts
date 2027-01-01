@@ -51,10 +51,3 @@ export function decode(value: unknown): SecretsManagerRef | null {
     return null;
   return { kind: "awssm", region, name, field };
 }
-
-export function decodeScope(value: unknown): SecretsManagerScope | null {
-  if (!isRecord(value) || value.kind !== "awssm") return null;
-  const { region } = value;
-  if (typeof region !== "string") return null;
-  return { kind: "awssm", region };
-}

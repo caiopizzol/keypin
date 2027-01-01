@@ -8,8 +8,6 @@ import {
   Secret,
   SignInFailed,
   type VaultBackend,
-  type VaultItem,
-  type VaultScope,
   WriteRefused,
 } from "@keypin/core";
 import { ACCESS_TOKEN, type AccessToken, NO_CREDENTIALS } from "./access-token";
@@ -20,7 +18,6 @@ import {
   type BitwardenRef,
   type BitwardenScope as Scope,
   decode,
-  decodeScope,
   describe as describeRef,
   endpoints,
   UUID,
@@ -46,7 +43,6 @@ interface Found {
   id: string;
   project: string;
   name: string;
-  revised: string;
 }
 
 interface Full extends Found {
@@ -196,10 +192,9 @@ export function bitwardenBackend(
         if (found.status !== 200 || !Array.isArray(found.body.secrets))
           throw new Error(`${account(place)}: couldn't list ${place.project}: ${problem(found)}`);
         return found.body.secrets.filter(isRecord).flatMap((secret): Found[] => {
-          const { id, key, revisionDate } = secret;
+          const { id, key } = secret;
           const name = typeof key === "string" ? decrypt(key, current.key) : null;
-          const revised = typeof revisionDate === "string" ? revisionDate : "";
-          return typeof id === "string" && name !== null ? [{ id, project, name, revised }] : [];
+          return typeof id === "string" && name !== null ? [{ id, project, name }] : [];
         });
       });
       current.secrets.set(project, pending);
@@ -270,8 +265,6 @@ export function bitwardenBackend(
 
     async write(given, value, options = {}) {
       const ref = own(given);
-      if (options.newItem)
-        throw new Error(`${describeRef(ref)}: keypin doesn't create Bitwarden secrets`);
       const { current, secret } = await full(ref).catch((error: unknown) => {
         throw error instanceof SecretMoved ? new WriteRefused(error.message) : error;
       });
@@ -298,18 +291,6 @@ export function bitwardenBackend(
     async checkWrite(given) {
       const ref = own(given);
       if (!(await full(ref)).secret.write) throw new Error(readOnly(ref));
-    },
-
-    async list(given) {
-      const scope = ownScope(given);
-      const current = await session(scope);
-      const project = await projectId(scope, current);
-      return (await secretsIn(scope, current, project)).map((secret): VaultItem => ({
-        id: secret.id,
-        title: secret.name,
-        tags: [],
-        updatedAt: secret.revised,
-      }));
     },
 
     async metadata(given) {
@@ -363,12 +344,6 @@ function own(ref: KeyRef): BitwardenRef {
   const mine = decode(ref);
   if (!mine)
     throw new Error(`keypin's Bitwarden vault can't read this reference, which is for ${ref.kind}`);
-  return mine;
-}
-
-function ownScope(scope: VaultScope): Scope {
-  const mine = decodeScope(scope);
-  if (!mine) throw new Error(`keypin's Bitwarden vault can't list ${scope.kind} items`);
   return mine;
 }
 

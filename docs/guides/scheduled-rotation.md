@@ -29,7 +29,7 @@ GitHub Actions rotates due keys from 1Password or [another vault](#other-vaults)
    Client ID and a private key it generates under the names the workflow reads. The workflow's own `GITHUB_TOKEN`
    can't write secrets.
 5. Add the workflow below as `.github/workflows/rotate-keys.yml`, pinned to the keypin version you run on your
-   laptop, 0.46.0 or later: earlier versions refuse an App's token.
+   laptop, 0.49.0 or later: earlier versions don't have `--require-adoption`.
 6. Every run pushes `.keypin/` to the default branch with the workflow's `GITHUB_TOKEN`, which a rule requiring a pull
    request or a status check rejects. Keep the branch free of such a rule, or keep `.keypin/` on
    [a branch of its own](#a-protected-default-branch).
@@ -204,9 +204,19 @@ so the repo stores no vault token. Set up the identity or role on the vault's pa
 access to the keys and their admin keys, and set its variable in the workflow in place of the 1Password ones. Because
 the job sets `environment: rotation`, trust the OIDC subject that ends in `:environment:rotation`, not the branch.
 
+With [Bitwarden](../integrations/vaults/bitwarden.md), save the machine account's token in `rotation` as
+`BWS_ACCESS_TOKEN`. Set it in the workflow in place of the 1Password variables, and ignore it in place of
+`OP_SERVICE_ACCOUNT_TOKEN`.
+
 ## Runs
 
-After a successful request, run `keypin verify <VARIABLE> --check <name>` in the consumer job with the same environment
-and latest `.keypin/rotation.json`. Commit it before approving. Check each consumer separately, using the same
-`--check` name for every consumer. Use
+After a successful request with the consumer job's own `<VARIABLE>`, run `keypin verify <VARIABLE> --check <name>` in
+that job with the latest `.keypin/rotation.json`. Commit it before approving. Use
 `keypin rotate --approve-revoke --require-adoption` when that check gates the revoke.
+
+One recorded check is enough for `--require-adoption`, even when other consumers still use the old key. Check each
+consumer separately, using the same `--check` name, and approve only after every one passes. keypin records only the
+latest check, so keep track of the others yourself.
+
+`.keypin/` holds no key values. In a public repository, anyone can read what it records about each key, such as its ID
+at the provider, a short hash of its value and whether the old key is marked revoked.

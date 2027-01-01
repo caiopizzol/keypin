@@ -1,7 +1,6 @@
 # Infisical
 
-keypin reads and rotates keys in [Infisical](https://infisical.com) projects. `check`, `status`, `publish` and
-`rotate` work.
+keypin reads and rotates keys in [Infisical](https://infisical.com) projects.
 
 keypin signs in as a machine identity, with
 [Universal Auth](https://infisical.com/docs/documentation/platform/identities/universal-auth) in

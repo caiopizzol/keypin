@@ -13,7 +13,7 @@
 10 docs/guides/moving-off-env-files.md
 32 docs/guides/publishing.md
 238 docs/guides/rotating-a-key.md
-212 docs/guides/scheduled-rotation.md
+222 docs/guides/scheduled-rotation.md
 18 docs/guides/service-accounts.md
 3 docs/import.md
 3 docs/infisical.md
@@ -21,8 +21,8 @@
 15 docs/integrations/vaults/1password.md
 52 docs/integrations/vaults/aws-secrets-manager.md
 12 docs/integrations/vaults/bitwarden.md
-26 docs/integrations/vaults/doppler.md
-26 docs/integrations/vaults/infisical.md
+25 docs/integrations/vaults/doppler.md
+25 docs/integrations/vaults/infisical.md
 37 docs/introduction/how-it-works.md
 13 docs/introduction/install.md
 8 docs/introduction/what-keypin-is.md

@@ -1,0 +1,49 @@
+$ keypin rotate TWILIO_API_SECRET
+exit 0
+
+--- given scenario ---
+"twilio"
+
+--- given answers ---
+[
+  "y",
+  "y"
+]
+
+--- calls outside services ---
+twilio create SKfeed0000000000000000000000000001 restricted with /twilio/messaging/messages/create,/twilio/phone-numbers/available-numbers/list
+1password update my.1password.com/Private/app twilio secret (27 chars)
+1password update my.1password.com/Private/app twilio key sid (34 chars)
+destination write github-actions:acme/billing TWILIO_API_SECRET (27 chars)
+destination write github-actions:acme/billing TWILIO_API_KEY (34 chars)
+twilio delete SKa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
+
+--- screen ---
+TWILIO_API_SECRET prod  from op://Private/app twilio secret/credential in 1Password account my.1password.com
+✓ Read the key and the admin key op://Private/twilio admin/credential  <time>
+✓ Twilio  the vault holds Restricted key SKa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 "billing sms" of account <account SID>  <time>
+✓ GitHub  acme/billing  as acme, account acme  <time>
+
+Plan
+  + Twilio                create a new key
+    a Restricted key with the old key's 2 permissions
+  ~ 1Password             save it to op://Private/app twilio secret/credential, rotated today
+  ~ 1Password             save its ID to op://Private/app twilio key sid/credential, rotated today
+  + GitHub  acme/billing  TWILIO_API_SECRET: first write  needs approval
+  + GitHub  acme/billing  TWILIO_API_KEY: first write  needs approval
+  - Twilio                revoke the old key SKa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, after a second y
+  GitHub acme/billing gets TWILIO_API_SECRET and TWILIO_API_KEY one write after the other; a run that starts between them reads a mismatched pair. Pause new runs there until the rotation finishes.
+
+Rotate TWILIO_API_SECRET? [y/N] y
+✓ Twilio  created billing-twilio-api-secret-prod-<random> (SKfeed0000000000000000000000000001)  <time>
+✓ 1Password  op://Private/app twilio secret/credential  saved, rotated <date>  <time>
+✓ 1Password  op://Private/app twilio key sid/credential  saved, rotated <date>  <time>
+✓ GitHub  acme/billing  wrote TWILIO_API_SECRET  <time>
+✓ GitHub  acme/billing  wrote TWILIO_API_KEY  <time>
+
+Rotated TWILIO_API_SECRET (prod): the new key is in 1Password and the destination in secretspec.toml.
+The old key SKa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 still works. Revoke it once nothing uses it.
+Revoke the old key at Twilio? [y/N] y
+✓ Twilio  revoked SKa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1  <time>
+
+This rotation is recorded only on this machine: .keypin/rotation.json doesn't exist. For scheduled rotation, run keypin rotate --due and commit .keypin/.

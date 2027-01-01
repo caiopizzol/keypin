@@ -1,0 +1,42 @@
+$ keypin rotate SENDGRID_API_KEY
+exit 0
+
+--- given scenario ---
+"sendgrid"
+
+--- given answers ---
+[
+  "y",
+  "y"
+]
+
+--- calls outside services ---
+sendgrid create NewKey1Id with mail.send,templates.read
+1password update my.1password.com/Private/mailer sendgrid key (32 chars)
+destination write github-actions:acme/billing SENDGRID_API_KEY (32 chars)
+sendgrid revoke OldVerifyId
+
+--- screen ---
+SENDGRID_API_KEY prod  from op://Private/mailer sendgrid key/credential in 1Password account my.1password.com
+✓ Read the key and the admin key op://Private/sendgrid admin key/credential  <time>
+✓ SendGrid  the admin key manages API keys; the vault holds key "mailer"  <time>
+✓ GitHub  acme/billing  as acme, account acme  <time>
+
+Plan
+  + SendGrid              create a new key
+    with the old key's 2 scopes
+  ~ 1Password             save it to op://Private/mailer sendgrid key/credential, rotated today
+  + GitHub  acme/billing  first write  needs approval
+  - SendGrid              revoke the old key "mailer", after a second y
+
+Rotate SENDGRID_API_KEY? [y/N] y
+✓ SendGrid  created billing-sendgrid-api-key-prod-<random> (NewKey1Id)  <time>
+✓ 1Password  op://Private/mailer sendgrid key/credential  saved, rotated <date>  <time>
+✓ GitHub  acme/billing  wrote SENDGRID_API_KEY  <time>
+
+Rotated SENDGRID_API_KEY (prod): the new key is in 1Password and the destination in secretspec.toml.
+The old key "mailer" still works. Revoke it once nothing uses it.
+Revoke the old key at SendGrid? [y/N] y
+✓ SendGrid  revoked "mailer"  <time>
+
+This rotation is recorded only on this machine: .keypin/rotation.json doesn't exist. For scheduled rotation, run keypin rotate --due and commit .keypin/.

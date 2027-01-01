@@ -1,0 +1,43 @@
+$ keypin rotate GOOGLE_APPLICATION_CREDENTIALS
+exit 0
+
+--- given scenario ---
+"google-iam"
+
+--- given answers ---
+[
+  "y",
+  "y"
+]
+
+--- calls outside services ---
+google-iam create billing@acme-prod.iam.gserviceaccount.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1
+1password update my.1password.com/Private/app service account (<key file> chars)
+destination write github-actions:acme/billing GOOGLE_APPLICATION_CREDENTIALS (<key file> chars)
+google-iam delete billing@acme-prod.iam.gserviceaccount.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaf00
+
+--- screen ---
+GOOGLE_APPLICATION_CREDENTIALS prod  from op://Private/app service account/credential in 1Password account my.1password.com
+✓ Read the key and the admin key op://Private/google key maker/credential  <time>
+✓ Google Cloud IAM  the vault holds key aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaf00 of service account billing@acme-prod.iam.gserviceaccount.com  <time>
+✓ GitHub  acme/billing  as acme, account acme  <time>
+
+Plan
+  + Google Cloud IAM      create a new key
+    for billing@acme-prod.iam.gserviceaccount.com, which has 2 of 10 keys: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabee (disabled), created 2026-03-02 and this one
+  ~ 1Password             save it to op://Private/app service account/credential, rotated today
+  + GitHub  acme/billing  first write  needs approval
+  - Google Cloud IAM      revoke the old key aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaf00, after a second y
+    keypin disables it, then deletes it; a deleted key can't come back
+
+Rotate GOOGLE_APPLICATION_CREDENTIALS? [y/N] y
+✓ Google Cloud IAM  created billing-google-application-credentials-prod-<random> (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1)  <time>
+✓ 1Password  op://Private/app service account/credential  saved, rotated <date>  <time>
+✓ GitHub  acme/billing  wrote GOOGLE_APPLICATION_CREDENTIALS  <time>
+
+Rotated GOOGLE_APPLICATION_CREDENTIALS (prod): the new key is in 1Password and the destination in secretspec.toml.
+The old key aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaf00 still works. Revoke it once nothing uses it.
+Revoke the old key at Google Cloud IAM? [y/N] y
+✓ Google Cloud IAM  revoked aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaf00  <time>
+
+This rotation is recorded only on this machine: .keypin/rotation.json doesn't exist. For scheduled rotation, run keypin rotate --due and commit .keypin/.

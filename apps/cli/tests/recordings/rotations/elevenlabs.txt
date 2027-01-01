@@ -1,0 +1,42 @@
+$ keypin rotate ELEVENLABS_API_KEY
+exit 0
+
+--- given scenario ---
+"elevenlabs"
+
+--- given answers ---
+[
+  "y",
+  "y"
+]
+
+--- calls outside services ---
+elevenlabs create sa_voice/key_new1 with permissions text_to_speech,voices_read,user_read, limit 100000
+1password update my.1password.com/Private/voice elevenlabs key (19 chars)
+destination write github-actions:acme/billing ELEVENLABS_API_KEY (19 chars)
+elevenlabs revoke sa_voice/key_old
+
+--- screen ---
+ELEVENLABS_API_KEY prod  from op://Private/voice elevenlabs key/credential in 1Password account my.1password.com
+✓ Read the key and the admin key op://Private/elevenlabs admin key/credential  <time>
+✓ ElevenLabs  the admin key lists 1 service account; the vault holds "voice" of service account "backend"  <time>
+✓ GitHub  acme/billing  as acme, account acme  <time>
+
+Plan
+  + ElevenLabs            create a new key
+    for service account "backend", with the old key's 3 permissions, the old key's limit of 100,000 credits a month, starting unspent; no expiry
+  ~ 1Password             save it to op://Private/voice elevenlabs key/credential, rotated today
+  + GitHub  acme/billing  first write  needs approval
+  - ElevenLabs            revoke the old key "voice", after a second y
+
+Rotate ELEVENLABS_API_KEY? [y/N] y
+✓ ElevenLabs  created billing-elevenlabs-api-key-prod-<random> (key_new1)  <time>
+✓ 1Password  op://Private/voice elevenlabs key/credential  saved, rotated <date>  <time>
+✓ GitHub  acme/billing  wrote ELEVENLABS_API_KEY  <time>
+
+Rotated ELEVENLABS_API_KEY (prod): the new key is in 1Password and the destination in secretspec.toml.
+The old key "voice" still works. Revoke it once nothing uses it.
+Revoke the old key at ElevenLabs? [y/N] y
+✓ ElevenLabs  revoked "voice"  <time>
+
+This rotation is recorded only on this machine: .keypin/rotation.json doesn't exist. For scheduled rotation, run keypin rotate --due and commit .keypin/.

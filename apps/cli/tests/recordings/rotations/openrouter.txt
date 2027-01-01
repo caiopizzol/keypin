@@ -1,0 +1,42 @@
+$ keypin rotate OPENROUTER_API_KEY
+exit 0
+
+--- given scenario ---
+"openrouter"
+
+--- given answers ---
+[
+  "y",
+  "y"
+]
+
+--- calls outside services ---
+openrouter create hash_new1 with limit $25 monthly, workspace ws_default
+1password update my.1password.com/Private/chat openrouter key (26 chars)
+destination write github-actions:acme/billing OPENROUTER_API_KEY (26 chars)
+openrouter revoke hash_old
+
+--- screen ---
+OPENROUTER_API_KEY prod  from op://Private/chat openrouter key/credential in 1Password account my.1password.com
+✓ Read the key and the admin key op://Private/openrouter management key/credential  <time>
+✓ OpenRouter  the management key lists 1 API key; the vault holds "chat"  <time>
+✓ GitHub  acme/billing  as acme, account acme  <time>
+
+Plan
+  + OpenRouter            create a new key
+    with the old key's $25 limit, reset monthly; no expiry, in the same workspace
+  ~ 1Password             save it to op://Private/chat openrouter key/credential, rotated today
+  + GitHub  acme/billing  first write  needs approval
+  - OpenRouter            revoke the old key "chat", after a second y
+
+Rotate OPENROUTER_API_KEY? [y/N] y
+✓ OpenRouter  created billing-openrouter-api-key-prod-<random> (hash_new1)  <time>
+✓ 1Password  op://Private/chat openrouter key/credential  saved, rotated <date>  <time>
+✓ GitHub  acme/billing  wrote OPENROUTER_API_KEY  <time>
+
+Rotated OPENROUTER_API_KEY (prod): the new key is in 1Password and the destination in secretspec.toml.
+The old key "chat" still works. Revoke it once nothing uses it.
+Revoke the old key at OpenRouter? [y/N] y
+✓ OpenRouter  revoked "chat"  <time>
+
+This rotation is recorded only on this machine: .keypin/rotation.json doesn't exist. For scheduled rotation, run keypin rotate --due and commit .keypin/.

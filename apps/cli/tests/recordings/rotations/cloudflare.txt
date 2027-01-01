@@ -1,0 +1,42 @@
+$ keypin rotate CLOUDFLARE_API_TOKEN
+exit 0
+
+--- given scenario ---
+"cloudflare"
+
+--- given answers ---
+[
+  "y",
+  "y"
+]
+
+--- calls outside services ---
+cloudflare create token 0001eeeeeeeeeeeeeeeeeeeeeeeeeeee with [{"effect":"allow","resources":{"com.cloudflare.api.account.0123456789abcdef0123456789abcdef":"*"},"permission_groups":[{"id":"e086da7e2179491d91ee5f35b3ca210a"}]}], condition {"request.ip":{"in":["192.0.2.0/24"]}}, expires_on <date>
+1password update my.1password.com/Private/deploy cloudflare token (20 chars)
+destination write github-actions:acme/billing CLOUDFLARE_API_TOKEN (20 chars)
+cloudflare delete token aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+--- screen ---
+CLOUDFLARE_API_TOKEN prod  from op://Private/deploy cloudflare token/credential in 1Password account my.1password.com
+✓ Read the key and the admin key op://Private/cloudflare token maker/credential  <time>
+✓ Cloudflare  the vault holds user API token "deploy", with 1 policy  <time>
+✓ GitHub  acme/billing  as acme, account acme  <time>
+
+Plan
+  + Cloudflare            create a new key
+    with the old token's 1 policy (Workers Scripts Write) and IP filter; expiring 30 days after it starts
+  ~ 1Password             save it to op://Private/deploy cloudflare token/credential, rotated today
+  + GitHub  acme/billing  first write  needs approval
+  - Cloudflare            revoke the old key "deploy", after a second y
+
+Rotate CLOUDFLARE_API_TOKEN? [y/N] y
+✓ Cloudflare  created billing-cloudflare-api-token-prod-<random> (0001eeeeeeeeeeeeeeeeeeeeeeeeeeee)  <time>
+✓ 1Password  op://Private/deploy cloudflare token/credential  saved, rotated <date>  <time>
+✓ GitHub  acme/billing  wrote CLOUDFLARE_API_TOKEN  <time>
+
+Rotated CLOUDFLARE_API_TOKEN (prod): the new key is in 1Password and the destination in secretspec.toml.
+The old key "deploy" still works. Revoke it once nothing uses it.
+Revoke the old key at Cloudflare? [y/N] y
+✓ Cloudflare  revoked "deploy"  <time>
+
+This rotation is recorded only on this machine: .keypin/rotation.json doesn't exist. For scheduled rotation, run keypin rotate --due and commit .keypin/.

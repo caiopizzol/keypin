@@ -1,0 +1,43 @@
+$ keypin rotate SUPABASE_SECRET_KEY
+exit 0
+
+--- given scenario ---
+"supabase"
+
+--- given answers ---
+[
+  "y",
+  "y"
+]
+
+--- calls outside services ---
+supabase create key-new-1
+1password update my.1password.com/Private/app supabase key (18 chars)
+destination write github-actions:acme/billing SUPABASE_SECRET_KEY (18 chars)
+supabase revoke key-backend
+
+--- screen ---
+SUPABASE_SECRET_KEY prod  from op://Private/app supabase key/credential in 1Password account my.1password.com
+✓ Read the key and the admin key op://Private/supabase token/credential  <time>
+✓ Supabase  project abcdefghijklmnopqrst has 2 secret keys; the vault holds key backend  <time>
+✓ GitHub  acme/billing  as acme, account acme  <time>
+
+Plan
+  + Supabase              create a new key
+    the new key has a new name, so an Edge Function that checks withSupabase({ auth: 'secret:<name>' }) rejects it
+  ~ 1Password             save it to op://Private/app supabase key/credential, rotated today
+  + GitHub  acme/billing  first write  needs approval
+  - Supabase              revoke the old key key-backend, after a second y
+    Supabase can't undo deleting a secret key
+
+Rotate SUPABASE_SECRET_KEY? [y/N] y
+✓ Supabase  created billing-supabase-secret-key-prod-<random> (key-new-1)  <time>
+✓ 1Password  op://Private/app supabase key/credential  saved, rotated <date>  <time>
+✓ GitHub  acme/billing  wrote SUPABASE_SECRET_KEY  <time>
+
+Rotated SUPABASE_SECRET_KEY (prod): the new key is in 1Password and the destination in secretspec.toml.
+The old key key-backend still works. Revoke it once nothing uses it.
+Revoke the old key at Supabase? [y/N] y
+✓ Supabase  revoked key-backend  <time>
+
+This rotation is recorded only on this machine: .keypin/rotation.json doesn't exist. For scheduled rotation, run keypin rotate --due and commit .keypin/.

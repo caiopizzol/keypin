@@ -1,0 +1,41 @@
+$ keypin rotate RESEND_API_KEY
+exit 0
+
+--- given scenario ---
+"resend-deleted"
+
+--- given answers ---
+[
+  "y"
+]
+
+--- calls outside services ---
+resend create re-new-1
+1password update my.1password.com/Private/mailer resend key (20 chars)
+destination write github-actions:acme/mailer RESEND_API_KEY (20 chars)
+destination write cloudflare-worker:mailer RESEND_API_KEY (20 chars)
+
+--- screen ---
+RESEND_API_KEY prod  from op://Private/mailer resend key/credential in 1Password account my.1password.com
+✓ Read the key and the admin key op://Private/resend admin key/credential  <time>
+✓ Resend  the admin key lists 0 API keys; Resend doesn't accept the vault's key  <time>
+✓ GitHub      acme/mailer  as acme, account acme  <time>
+✓ Cloudflare  mailer       as 11111111111111111111111111111111, account 11111111111111111111111111111111  <time>
+
+Plan
+  + Resend                   create a new key
+  ~ 1Password                save it to op://Private/mailer resend key/credential, rotated today
+  ~ GitHub      acme/mailer  new value
+  ~ Cloudflare  mailer       new value
+    writing a Worker secret deploys a new version of the Worker
+  = Resend                   nothing to revoke: key re-old was deleted at Resend
+
+Rotate RESEND_API_KEY? [y/N] y
+✓ Resend  created billing-resend-api-key-prod-<random> (re-new-1)  <time>
+✓ 1Password  op://Private/mailer resend key/credential  saved, rotated <date>  <time>
+✓ GitHub      acme/mailer  wrote RESEND_API_KEY  <time>
+✓ Cloudflare  mailer       wrote RESEND_API_KEY  <time>
+
+Rotated RESEND_API_KEY (prod): the new key is in 1Password and the 2 destinations in secretspec.toml.
+
+This rotation is recorded only on this machine: .keypin/rotation.json doesn't exist. For scheduled rotation, run keypin rotate --due and commit .keypin/.

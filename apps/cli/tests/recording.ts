@@ -1,15 +1,15 @@
 import { shellWord } from "@keypin/core";
 
-export interface Recorded {
+interface Run {
   args: readonly string[];
-  exit: number;
-  stdout: string;
-  stderr: string;
+  exit: number | null;
   files?: Record<string, string>;
   given?: Record<string, unknown>;
   calls?: Record<string, readonly string[]>;
   wrote?: Record<string, string | null>;
 }
+
+export type Recorded = Run & ({ stdout: string; stderr: string } | { screen: string });
 
 function section(title: string, body: string): string {
   return `--- ${title} ---\n${body === "" || body.endsWith("\n") ? body : `${body}\n`}`;
@@ -28,7 +28,8 @@ export function recording(run: Recorded): string {
     if (value !== undefined) parts.push(section(`given ${name}`, JSON.stringify(value, null, 2)));
   for (const [name, calls] of Object.entries(run.calls ?? {}))
     parts.push(section(`calls ${name}`, calls.map((call) => `${call}\n`).join("")));
-  parts.push(output("stdout", run.stdout), output("stderr", run.stderr));
+  if ("screen" in run) parts.push(output("screen", run.screen));
+  else parts.push(output("stdout", run.stdout), output("stderr", run.stderr));
   for (const [path, text] of Object.entries(run.wrote ?? {}))
     parts.push(output(text === null ? `deleted ${path}` : `wrote ${path}`, text ?? ""));
   return parts.join("\n");

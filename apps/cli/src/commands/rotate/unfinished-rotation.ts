@@ -119,8 +119,7 @@ export function neverSaved(abandoned: Issued, spec: IssuerSpec, generation: stri
     abandoned.unsaved === true &&
     abandoned.issuer === spec.kind &&
     abandoned.old.generation === generation &&
-    !state.receipts.some((r) => r.generation === abandoned.generation) &&
-    !state.issued.some((i) => i.old.generation === abandoned.generation)
+    !state.receipts.some((r) => r.generation === abandoned.generation)
   );
 }
 

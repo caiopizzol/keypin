@@ -143,8 +143,8 @@ async function dueChoices(context: Context, path: string, check: boolean) {
   const { map, environment, deps } = context;
   const metadata = await readDates(deps, dueRefs(map, environment));
   const dated = (ref: KeyRef) => metadata.dates.get(refKey(ref)) ?? null;
-  const progress = await progressOf(context, path, { check });
   const today = localDay(deps.now());
+  const progress = await progressOf(context, path, { check });
   const choices = dueKeys({ map, environment, today, metadata: dated, progress });
   return { dated, progress, choices };
 }

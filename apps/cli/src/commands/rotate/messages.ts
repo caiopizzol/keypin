@@ -88,7 +88,7 @@ export function inUseStop(
   const commit = committed ? " and commit .keypin/" : "";
   const fix = listed
     ? `Check that ${vault}'s value works, then publish it ${inTerminal(deps)}:\n  ${publish}\nOnce everything uses it, rotate there too${commit}:\n  ${rotate}`
-    : `They aren't in secretspec.toml any more. Once nothing there uses the other value, run this ${inTerminal(deps)}${commit}:\n  ${rotate}`;
+    : `This secretspec.toml doesn't list them. Once nothing there uses the other value, run this ${inTerminal(deps)}${commit}:\n  ${rotate}`;
   return `Stopped: ${issuer.describe()} makes a new key by resetting the one ${vault} doesn't hold, and these last got another value than ${vault} holds, so they may still use it:\n${places}\n${fix}\nNothing was created.`;
 }
 

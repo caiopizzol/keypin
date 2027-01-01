@@ -189,7 +189,7 @@ describe("an issuer that makes a new key by resetting the older of two", () => {
     const laptop = w.machine({ answers: ["y"] });
     expect(await laptop.run("publish", "DATABASE_URL"), laptop.stderr.text).toBe(0);
     expect(await laptop.run("rotate", "--due", "--yes")).toBe(1);
-    expect(laptop.stderr.text).toContain("They aren't in secretspec.toml any more.");
+    expect(laptop.stderr.text).toContain("This secretspec.toml doesn't list them.");
     expect(w.resets).toEqual([]);
     expect(w.works(WEB)).toBe(true);
   });
@@ -237,6 +237,7 @@ describe("a key last published from another checkout on the same machine", () =>
     w.due.on = "2026-08-01";
     expect(await other.run("rotate", "--due", "--yes"), other.stderr.text).toBe(1);
     expect(other.stderr.text).toContain(`${WEB}:DATABASE_URL`);
+    expect(other.stderr.text).toContain("This secretspec.toml doesn't list them.");
     expect(w.resets).toEqual([]);
     expect(w.works(WEB)).toBe(true);
   });

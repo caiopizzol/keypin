@@ -16,7 +16,7 @@ export async function publisherFor(
   };
   for (const kind of deps.destinations) {
     if (!kind.publisher || !targets.some((target) => target.to === kind.kind)) continue;
-    publisher = { ...publisher, ...(await kind.publisher(deps, folder)) };
+    publisher = { ...publisher, ...(await kind.publisher(deps, folder)), refreshLogins };
   }
   return publisher;
 }

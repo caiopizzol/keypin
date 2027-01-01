@@ -165,7 +165,7 @@ export class GitLabVariablesDestination implements Destination {
     let after: string | null = null;
     do {
       const page = await this.#graphql(
-        `query($path: ID!, $after: String) { ${this.#owner}(fullPath: $path) { ciVariables(first: 100, after: $after) { nodes { key environmentScope masked hidden protected raw } pageInfo { hasNextPage endCursor } } } }`,
+        `query($path: ID!, $after: String) { ${this.#owner}(fullPath: $path) { ciVariables(first: 100, after: $after) { nodes { key environmentScope raw } pageInfo { hasNextPage endCursor } } } }`,
         { path: this.#path, after },
       );
       if (page.status !== 200) throw failure("POST", "/api/graphql", page);

@@ -3,8 +3,8 @@ import {
   type Destination,
   type Evidence,
   type Fetch,
-  parseObject,
   type Secret,
+  sendJson,
 } from "@keypin/core";
 import { deploymentOf, refusedName } from "./rules";
 import { keyKind, PERMISSION, SETTINGS_PAGE, TOKEN_VARIABLE } from "./token";
@@ -112,15 +112,9 @@ export class ConvexEnvDestination implements Destination {
 
   async #request(method: string, path: string, body?: unknown): Promise<Reply> {
     this.#key ??= this.#keySource();
-    const response = await this.#fetch(`${this.#url}/api/v1${path}`, {
-      method,
-      headers: {
-        Authorization: `Convex ${await this.#key}`,
-        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
+    return sendJson(this.#fetch, method, `${this.#url}/api/v1${path}`, body, {
+      Authorization: `Convex ${await this.#key}`,
     });
-    return { status: response.status, body: parseObject(await response.text()) };
   }
 }
 

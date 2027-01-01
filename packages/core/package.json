@@ -6,9 +6,6 @@
     ".": "./src/index.ts",
     "./testing": "./src/testing/index.ts"
   },
-  "scripts": {
-    "typecheck": "tsc && tsc -p tests"
-  },
   "dependencies": {
     "smol-toml": "1.9.1"
   },

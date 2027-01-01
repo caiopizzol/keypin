@@ -9,5 +9,5 @@
     "types": ["bun"],
     "skipLibCheck": true
   },
-  "include": [".", "../vite.config.ts"]
+  "include": ["."]
 }

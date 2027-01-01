@@ -8,8 +8,7 @@
   "scripts": {
     "compile": "bun ./compile.ts",
     "pack": "bun ./pack.ts",
-    "check-binary": "bun ./check-binary.ts",
-    "typecheck": "tsc"
+    "check-binary": "bun ./check-binary.ts"
   },
   "dependencies": {
     "@keypin/connectors": "workspace:*",

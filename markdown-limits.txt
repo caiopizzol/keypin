@@ -13,7 +13,7 @@
 10 docs/guides/moving-off-env-files.md
 32 docs/guides/publishing.md
 238 docs/guides/rotating-a-key.md
-222 docs/guides/scheduled-rotation.md
+223 docs/guides/scheduled-rotation.md
 18 docs/guides/service-accounts.md
 3 docs/import.md
 3 docs/infisical.md

@@ -210,13 +210,14 @@ With [Bitwarden](../integrations/vaults/bitwarden.md), save the machine account'
 
 ## Runs
 
-After a successful request, run `keypin verify <VARIABLE> --check <name>` in the consumer job with the same environment
-and latest `.keypin/rotation.json`. Commit it before approving. Use
+After a successful request with the consumer job's own `<VARIABLE>`, run `keypin verify <VARIABLE> --check <name>` in
+that job with the latest `.keypin/rotation.json`. Commit it before approving. Use
 `keypin rotate --approve-revoke --require-adoption` when that check gates the revoke.
 
 One recorded check is enough for `--require-adoption`, even when other consumers still use the old key. Check each
 consumer separately, using the same `--check` name, and approve only after every one passes. keypin records only the
 latest check, so keep track of the others yourself.
 
-`.keypin/` holds short hashes of keys, never their values. In a public repository, anyone can read those, key names,
-provider IDs, destinations, check names, rotation dates and whether an old key still works.
+`.keypin/` holds short hashes of keys, never their values. In a public repository, anyone can read those, key and
+profile names, provider IDs, destinations and their accounts, check names, rotation dates and whether keypin revoked
+the old key.

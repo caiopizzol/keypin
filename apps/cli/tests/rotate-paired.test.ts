@@ -54,6 +54,8 @@ rotate_every = "never"
 ${PUBLISH}
 `;
 
+const PROJECT = "/work/billing";
+const OTHER_CHECKOUT = "/work/billing-2";
 const ONLY_GITHUB = MAP.replaceAll(/  \{ to = "cloudflare-worker".*\n/g, "");
 
 interface IssuerOptions {
@@ -127,6 +129,7 @@ interface Setup {
   map?: string;
   failCreate?: boolean;
   gone?: string;
+  folder?: string;
 }
 
 function setup(options: Setup = {}) {
@@ -153,6 +156,7 @@ function setup(options: Setup = {}) {
     disk,
     backend: failingVault(vault.vault, new Map(Object.entries(options.saves ?? {}))),
     deps: {
+      cwd: options.folder ?? PROJECT,
       issuers: [...issuers, pairedKind],
       destination: build,
       issuer: issuer.build,
@@ -265,6 +269,45 @@ describe("keypin rotate: a key whose ID is another key", () => {
     expect(rerun.issuer.log).not.toContain("revoke AKID-1");
     expect([...rerun.issuer.live]).toEqual(["AKID-1", "AKID-2"]);
     expect(pairOf(rerun)).toEqual([NEW(2), "AKID-2"]);
+  });
+
+  test("a key another checkout published stays live after someone puts the old pair back", async () => {
+    const first = setup({ saves: { "api secret": "after saving" }, answers: ["y"] });
+    expect(await first.rotate()).toBe(1);
+    expect(pairOf(first)).toEqual([NEW(1), "AKID-0"]);
+
+    first.disk.contents.set(`${OTHER_CHECKOUT}/secretspec.toml`, MAP);
+    const other = first.again({ folder: OTHER_CHECKOUT, answers: ["y"] });
+    expect(await cli(["publish", "API_SECRET"], other.deps), other.stderr.text).toBe(0);
+    expect(other.destinations.delivered(NEW(1))).toEqual([
+      `${WORKER} API_SECRET`,
+      `${GITHUB} API_SECRET`,
+    ]);
+    first.vault.values.set("api secret", OLD_SECRET);
+
+    const rerun = first.again({ answers: ["y", "y"] });
+    expect(await rerun.rotate()).toBe(0);
+    expect(rerun.stderr.text).toContain("keypin created key AKID-1 at Keys on");
+    expect(rerun.issuer.log).not.toContain("revoke AKID-1");
+    expect([...rerun.issuer.live]).toEqual(["AKID-1", "AKID-2"]);
+  });
+
+  test("a key another checkout rotated away from stays live after someone puts the old pair back", async () => {
+    const first = setup({ saves: { "api secret": "after saving" }, answers: ["y"] });
+    expect(await first.rotate()).toBe(1);
+    first.vault.values.set("api key id", "AKID-1");
+
+    first.disk.contents.set(`${OTHER_CHECKOUT}/secretspec.toml`, MAP);
+    const other = first.again({ folder: OTHER_CHECKOUT, answers: ["y", "n"] });
+    expect(await other.rotate(), other.stderr.text).toBe(0);
+    expect(other.stderr.text).toContain("The old key AKID-1 still works.");
+    first.vault.values.set("api secret", OLD_SECRET);
+    first.vault.values.set("api key id", "AKID-0");
+
+    const rerun = first.again({ answers: ["y", "n"] });
+    expect(await rerun.rotate()).toBe(0);
+    expect(rerun.stderr.text).toContain("keypin created key AKID-1 at Keys on");
+    expect(rerun.issuer.log.filter((line) => line.startsWith("revoke"))).toEqual([]);
   });
 
   test("a secret save the vault refuses revokes the new key, as for any key", async () => {

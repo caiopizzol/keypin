@@ -1,22 +1,10 @@
-import { isRecord, type KeyRef, type VaultScope } from "@keypin/core";
-import {
-  decode,
-  decodeScope,
-  type DopplerRef,
-  type DopplerScope as Scope,
-  format,
-} from "./reference";
+import { isRecord, type KeyRef } from "@keypin/core";
+import { decode, type DopplerRef, type DopplerScope as Scope, format } from "./reference";
 
 export function own(ref: KeyRef): DopplerRef {
   const mine = decode(ref);
   if (!mine)
     throw new Error(`keypin's Doppler vault can't read this reference, which is for ${ref.kind}`);
-  return mine;
-}
-
-export function ownScope(scope: VaultScope): Scope {
-  const mine = decodeScope(scope);
-  if (!mine) throw new Error(`keypin's Doppler vault can't list ${scope.kind} items`);
   return mine;
 }
 

@@ -37,10 +37,3 @@ export function decode(value: unknown): DopplerRef | null {
     return null;
   return { kind: "doppler", project, config, name };
 }
-
-export function decodeScope(value: unknown): DopplerScope | null {
-  if (!isRecord(value) || value.kind !== "doppler") return null;
-  const { project, config } = value;
-  if (typeof project !== "string" || typeof config !== "string") return null;
-  return { kind: "doppler", project, config };
-}

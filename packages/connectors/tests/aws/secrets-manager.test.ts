@@ -298,11 +298,9 @@ describe("writing", () => {
 
   test("doesn't create a secret, and a failed put isn't a refusal", async () => {
     const run = setup({ "eu-west-1/prod/stripe": { value: "old" } }, { failPut: 500 });
-    const created = await caught(
-      run.vault.write(ref("prod/new"), new Secret(SENTINEL), { newItem: true }),
-    );
+    const created = await caught(run.vault.write(ref("prod/new"), new Secret(SENTINEL)));
     expect(created).toBeInstanceOf(WriteRefused);
-    expect(String(created)).toContain("keypin doesn't create AWS secrets");
+    expect(run.store.effects).toEqual([]);
     const failed = await caught(run.vault.write(ref("prod/stripe"), new Secret(SENTINEL)));
     expect(failed).not.toBeInstanceOf(WriteRefused);
     expect(String(failed)).toContain("AWS PutSecretValue returned HTTP 500");

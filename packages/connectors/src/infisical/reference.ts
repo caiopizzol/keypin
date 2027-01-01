@@ -13,8 +13,6 @@ export type InfisicalReference = Omit<InfisicalRef, "url">;
 
 export type InfisicalPlace = Pick<InfisicalRef, "url">;
 
-export type InfisicalScope = Omit<InfisicalRef, "name">;
-
 export const SCHEME = "infisical://";
 
 export function parse(rest: string): InfisicalReference | string {
@@ -52,17 +50,4 @@ export function decode(value: unknown): InfisicalRef | null {
   )
     return null;
   return { kind: "infisical", url, project, environment, path, name };
-}
-
-export function decodeScope(value: unknown): InfisicalScope | null {
-  if (!isRecord(value) || value.kind !== "infisical") return null;
-  const { url, project, environment, path } = value;
-  if (
-    typeof url !== "string" ||
-    typeof project !== "string" ||
-    typeof environment !== "string" ||
-    typeof path !== "string"
-  )
-    return null;
-  return { kind: "infisical", url, project, environment, path };
 }

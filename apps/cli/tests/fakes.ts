@@ -11,11 +11,7 @@ import {
   type VaultBackend,
   WriteRefused,
 } from "@keypin/core";
-import {
-  type OnePasswordRef,
-  onePasswordRef,
-  onePasswordScope,
-} from "@keypin/connectors/onepassword";
+import { onePasswordRef } from "@keypin/connectors/onepassword";
 import { infisicalRef } from "@keypin/connectors/infisical";
 import { fakeSignIn } from "@keypin/connectors/cloudflare/testing";
 import { day } from "@keypin/core/testing";
@@ -62,25 +58,16 @@ export interface FakeVaultOptions {
   values?: Record<string, string>;
   metadata?: Record<string, { rotated: string | null }>;
   failing?: string[];
-  items?: string[];
   ids?: Record<string, string>;
-}
-
-interface CreatedItem {
-  ref: OnePasswordRef;
-  value: Secret;
-  rotated: string | undefined;
 }
 
 export function fakeVault(options: FakeVaultOptions = {}) {
   const calls: string[] = [];
-  const created: CreatedItem[] = [];
   const own = (ref: KeyRef) => {
     const mine = onePasswordRef(ref);
     if (!mine) throw new Error("the fake vault holds only 1Password items");
     return mine;
   };
-  const titles = () => [...(options.items ?? []), ...created.map((c) => c.ref.item)];
   const fail = (given: KeyRef) => {
     const ref = own(given);
     if (options.failing?.includes(ref.item))
@@ -88,8 +75,6 @@ export function fakeVault(options: FakeVaultOptions = {}) {
   };
   const stored = (given: KeyRef) => {
     const ref = own(given);
-    const made = created.find((c) => c.ref.item.toLowerCase() === ref.item.toLowerCase());
-    if (made) return made.value;
     const found = options.values?.[ref.item];
     if (found === undefined) throw new ItemMissing(`no item "${ref.item}"`);
     return new Secret(found);
@@ -119,22 +104,8 @@ export function fakeVault(options: FakeVaultOptions = {}) {
       stored(ref);
       return idsOf(ref);
     },
-    async write(given, secret, writeOptions = {}) {
-      const ref = own(given);
-      if (!options.items) throw new Error("the fake vault doesn't write");
-      calls.push(`write ${ref.item}`);
-      fail(ref);
-      if (!writeOptions.newItem) throw new Error("the fake vault only creates items");
-      if (titles().some((title) => title.toLowerCase() === ref.item.toLowerCase()))
-        throw new Error(`"${ref.item}" already exists`);
-      created.push({ ref, value: secret, rotated: writeOptions.rotated });
-    },
-    async list(scope) {
-      if (!options.items) throw new Error("the fake vault doesn't list");
-      const mine = onePasswordScope(scope);
-      if (!mine) throw new Error("the fake vault lists only 1Password");
-      calls.push(`list ${mine.account} ${mine.vault}`);
-      return titles().map((title) => ({ id: title, title, tags: [], updatedAt: "" }));
+    async write() {
+      throw new Error("the fake vault doesn't write");
     },
     async metadata(given) {
       const ref = own(given);
@@ -144,7 +115,7 @@ export function fakeVault(options: FakeVaultOptions = {}) {
       return { rotated: rotated === null ? null : day(rotated) };
     },
   };
-  return { vault, calls, created };
+  return { vault, calls };
 }
 
 const itemOf = (ref: KeyRef) => onePasswordRef(ref)?.item ?? infisicalRef(ref)?.name ?? ref.kind;
@@ -187,9 +158,6 @@ export function writableVault(
       log.push(`save ${itemOf(ref)}`);
       values.set(itemOf(ref), secret.reveal());
       if (options.rotated) rotated.push(options.rotated);
-    },
-    async list() {
-      return [];
     },
     async metadata() {
       return { rotated: null };

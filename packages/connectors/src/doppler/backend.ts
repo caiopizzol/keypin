@@ -9,7 +9,6 @@ import {
   Secret,
   SignInFailed,
   type VaultBackend,
-  type VaultItem,
   WriteRefused,
 } from "@keypin/core";
 import {
@@ -29,15 +28,7 @@ import {
   type DopplerScope as Scope,
   format,
 } from "./reference";
-import {
-  idsOf,
-  isConfigName,
-  own,
-  ownScope,
-  referencedBy,
-  scopeOf,
-  sourceOf,
-} from "./secret-references";
+import { idsOf, isConfigName, own, referencedBy, scopeOf, sourceOf } from "./secret-references";
 
 const API = "https://api.doppler.com";
 const PAGE = 20;
@@ -349,13 +340,9 @@ export function dopplerBackend(
       return existing(own(given));
     },
 
-    async write(given, value, options = {}) {
+    async write(given, value) {
       const ref = own(given);
-      if (options.newItem && (await names(ref)).includes(ref.name))
-        throw new WriteRefused(
-          `${describeRef(ref)}: the secret already exists; keypin doesn't overwrite it`,
-        );
-      if (!options.newItem) await ownSecret(ref, (message) => new WriteRefused(message));
+      await ownSecret(ref, (message) => new WriteRefused(message));
       const saved = value.reveal();
       const written = await signedIn("POST", "/v3/configs/config/secrets", {
         body: { project: ref.project, config: ref.config, secrets: { [ref.name]: saved } },
@@ -373,16 +360,6 @@ export function dopplerBackend(
 
     async checkWrite(given) {
       await ownSecret(own(given), (message) => new Error(message));
-    },
-
-    async list(given) {
-      const scope = ownScope(given);
-      return (await names(scope)).map((name): VaultItem => ({
-        id: name,
-        title: name,
-        tags: [],
-        updatedAt: "",
-      }));
     },
 
     async metadata(given) {

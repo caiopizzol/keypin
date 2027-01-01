@@ -5,7 +5,6 @@ import {
   type KeyRef,
   SignInFailed,
   type VaultBackend,
-  type VaultScope,
   WriteRefused,
 } from "../contracts";
 import { day } from "./day";
@@ -15,7 +14,6 @@ import { caught, expectNoSentinel, SENTINEL } from "./leaks";
 export interface VaultSubject {
   vault: VaultBackend;
   ref: KeyRef;
-  scope: VaultScope;
   effects: readonly string[];
   keepsRotated?: false;
   hold?: () => void;
@@ -27,16 +25,12 @@ export interface VaultSubject {
 type Make = (sentinel: string) => VaultSubject | Promise<VaultSubject>;
 
 const ROTATED = day("2026-11-14");
-const ITEM_KEYS = ["id", "tags", "title", "updatedAt"];
 
 export function vaultContract(make: Make): void {
-  test("the fake holds the sentinel at ref, and list names it without any value", async () => {
-    const { vault, ref, scope, effects } = await make(SENTINEL);
+  test("the fake holds the sentinel at ref", async () => {
+    const { vault, ref, effects } = await make(SENTINEL);
     expect((await vault.read(ref)).equals(new Secret(SENTINEL))).toBe(true);
-    const items = await vault.list(scope);
-    expect(items.length).toBeGreaterThan(0);
-    for (const item of items) expect(Object.keys(item).sort()).toEqual(ITEM_KEYS);
-    expectNoSentinel(items, effects);
+    expectNoSentinel(effects);
   });
 
   test("write then read gives back the value and the rotated date", async () => {

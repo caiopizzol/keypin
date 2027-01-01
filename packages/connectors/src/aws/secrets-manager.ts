@@ -14,8 +14,6 @@ import {
   SignInFailed,
   type SignInReason,
   type VaultBackend,
-  type VaultItem,
-  type VaultScope,
   WriteRefused,
   type Credentials,
 } from "@keypin/core";
@@ -24,7 +22,6 @@ import { ANOTHER_WAY, type AwsSignIn, ROLE_ARN } from "./credentials";
 import {
   account,
   decode,
-  decodeScope,
   describe as describeRef,
   type SecretsManagerRef as Ref,
   type SecretsManagerScope as Scope,
@@ -233,10 +230,6 @@ export function secretsManagerBackend(
 
     async write(given, value, options = {}) {
       const ref = own(given);
-      if (options.newItem)
-        throw new WriteRefused(
-          `${describeRef(ref)}: keypin doesn't create AWS secrets; create it with aws secretsmanager create-secret, then run this again`,
-        );
       const before = await writable(ref, refused);
       const next =
         before === null
@@ -259,31 +252,6 @@ export function secretsManagerBackend(
 
     async checkWrite(given) {
       await writable(own(given), plain);
-    },
-
-    async list(given) {
-      const scope = ownScope(given);
-      const items: VaultItem[] = [];
-      let token: unknown;
-      do {
-        const found = await call(scope, "ListSecrets", {
-          MaxResults: 100,
-          ...(typeof token === "string" ? { NextToken: token } : {}),
-        });
-        if (found.status !== 200 || !Array.isArray(found.body.SecretList))
-          throw new Error(
-            `${account(scope)}: couldn't list secrets: ${returned("ListSecrets", found)}`,
-          );
-        for (const entry of found.body.SecretList.filter(isRecord))
-          items.push({
-            id: String(entry.ARN),
-            title: String(entry.Name),
-            tags: tagsOf(entry).map((pair) => pair.Key),
-            updatedAt: dateOf(entry.LastChangedDate)?.toISOString() ?? "",
-          });
-        token = found.body.NextToken;
-      } while (typeof token === "string");
-      return items;
     },
 
     async metadata(given) {
@@ -342,11 +310,5 @@ function own(ref: KeyRef): Ref {
     throw new Error(
       `keypin's AWS Secrets Manager vault can't read this reference, which is for ${ref.kind}`,
     );
-  return mine;
-}
-
-function ownScope(scope: VaultScope): Scope {
-  const mine = decodeScope(scope);
-  if (!mine) throw new Error(`keypin's AWS Secrets Manager vault can't list ${scope.kind} items`);
   return mine;
 }

@@ -20,7 +20,6 @@ for (const path of ["/", "/payments/stripe"]) {
           infisicalFetch(fake, store),
         ),
         ref: { ...scope, name: "STRIPE_KEY" },
-        scope,
         effects: store.effects,
         hold: () => {
           fake.heldByPolicy = [];

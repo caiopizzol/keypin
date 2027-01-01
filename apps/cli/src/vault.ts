@@ -36,7 +36,6 @@ export function routedVault(vaults: Vaults): VaultBackend {
     itemIds: (ref) => of(ref).itemIds(ref),
     write: (ref, secret, options) => of(ref).write(ref, secret, options),
     checkWrite: async (ref) => of(ref).checkWrite?.(ref),
-    list: (scope) => of(scope).list(scope),
     metadata: (ref) => of(ref).metadata(ref),
     notes: async (refs) => {
       const kinds = [...new Set(refs.map((ref) => ref.kind))];

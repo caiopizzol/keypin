@@ -131,17 +131,6 @@ export function secretsManagerFetch(fake: FakeSecretsManager, store: SecretsStor
     const body: unknown = JSON.parse(init.body ?? "{}");
     const params = isRecord(body) ? body : {};
     const secrets = { ...fake.secrets, ...store.load() };
-    if (action === "ListSecrets") {
-      const listed = Object.entries(secrets)
-        .filter(([key, secret]) => key.startsWith(`${region}/`) && !secret.deleted)
-        .map(([key, secret]) => ({
-          ARN: arnOf(region, account, key),
-          Name: key.slice(region.length + 1),
-          LastChangedDate: seconds(secret.created ?? "2026-11-01T00:00:00Z"),
-          Tags: Object.entries(secret.tags ?? {}).map(([Key, Value]) => ({ Key, Value })),
-        }));
-      return reply(200, { SecretList: listed });
-    }
     const name = typeof params.SecretId === "string" ? params.SecretId : "";
     const key = `${region}/${name}`;
     const secret = secrets[key];

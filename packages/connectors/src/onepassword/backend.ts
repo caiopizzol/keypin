@@ -1,11 +1,4 @@
-import type {
-  ItemIds,
-  KeyRef,
-  VaultBackend,
-  VaultItem,
-  VaultMetadata,
-  VaultScope,
-} from "@keypin/core";
+import type { ItemIds, KeyRef, VaultBackend, VaultMetadata } from "@keypin/core";
 import {
   type Day,
   ItemMissing,
@@ -21,7 +14,6 @@ import {
   account,
   accountName,
   decode,
-  decodeScope,
   format,
   named,
   type OnePasswordRef,
@@ -196,10 +188,6 @@ export function onePasswordBackend(
       const id = await vaultId(sdk, ref);
       itemsIn(sdk).delete(id);
       const found = await find(sdk, id, ref);
-      if (found && options.newItem) {
-        throw new Error(`${where(ref)}: the item already exists; keypin doesn't overwrite it`);
-      }
-
       if (!found) {
         if ((ref.field !== VALUE_FIELD && ref.fallback !== VALUE_FIELD) || ref.section !== null) {
           throw new Error(`${where(ref)}: no such item; create it in 1Password first`);
@@ -216,18 +204,6 @@ export function onePasswordBackend(
       const item = await byId(sdk, id, found.id);
       await saving(ref, () => sdk.items.put(withValue(item, ref, secret, rotated)));
       itemsIn(sdk).delete(id);
-    },
-
-    async list(given) {
-      const scope = ownScope(given);
-      const sdk = await client(scope.account);
-      const found = await items(sdk, await vaultId(sdk, scope));
-      return found.map((item): VaultItem => ({
-        id: item.id,
-        title: item.title,
-        tags: [...item.tags],
-        updatedAt: new Date(item.updatedAt).toISOString(),
-      }));
     },
 
     async notes(given) {
@@ -251,12 +227,6 @@ function own(ref: KeyRef): OnePasswordRef {
   const mine = decode(ref);
   if (!mine)
     throw new Error(`keypin's 1Password vault can't read this reference, which is for ${ref.kind}`);
-  return mine;
-}
-
-function ownScope(scope: VaultScope): OnePasswordScope {
-  const mine = decodeScope(scope);
-  if (!mine) throw new Error(`keypin's 1Password vault can't list ${scope.kind} secrets`);
   return mine;
 }
 

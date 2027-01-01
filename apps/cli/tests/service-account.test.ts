@@ -1,5 +1,5 @@
 import { assert, describe, expect, test, vi } from "vite-plus/test";
-import { isRecord, type KeyRef, type VaultBackend, type VaultScope } from "@keypin/core";
+import { isRecord, type KeyRef, type VaultBackend } from "@keypin/core";
 import { requireDesktopApp, type SdkClient } from "@keypin/connectors/onepassword";
 import { cli } from "../src/cli";
 import type { Deps } from "../src/deps";
@@ -325,7 +325,6 @@ describe("the approval hint", () => {
         read: async (ref: KeyRef) => later().then(() => fast.read(ref)),
         itemIds: async (ref: KeyRef) => later().then(() => fast.itemIds(ref)),
         metadata: async (ref: KeyRef) => later().then(() => fast.metadata(ref)),
-        list: async (scope: VaultScope) => later().then(() => fast.list(scope)),
         write: async (...given: Parameters<VaultBackend["write"]>) =>
           later().then(() => fast.write(...given)),
       });

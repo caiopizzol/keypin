@@ -31,7 +31,6 @@ for (const project of ["billing", "a3c1e2f4-5b6d-4e7f-8a9b-0c1d2e3f4a5b"]) {
           bitwardenFetch(fake, store),
         ),
         ref: { ...scope, name: "STRIPE_KEY" },
-        scope,
         effects: store.effects,
         refuseWrites: () => {
           const billing = fake.projects.billing;

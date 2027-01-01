@@ -87,7 +87,6 @@ const toyBackend = (values: Record<string, string>, reads: KeyRef[]): VaultBacke
     write: async () => {
       throw new Error("the toy vault doesn't write");
     },
-    list: async () => [],
     metadata: async (ref) => ({
       rotated: toyRef(ref)?.slot === "right" ? null : day("2026-11-01"),
     }),

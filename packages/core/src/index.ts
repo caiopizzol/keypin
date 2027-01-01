@@ -23,9 +23,7 @@ export {
   SignInFailed,
   type SignInReason,
   type VaultBackend,
-  type VaultItem,
   type VaultMetadata,
-  type VaultScope,
 } from "./contracts";
 export {
   checkId,

@@ -68,7 +68,6 @@ for (const field of [null, "api_key"]) {
           { fetch: secretsManagerFetch(fake, store), now: () => new Date("2026-11-14T12:00:00Z") },
         ),
         ref: { ...scope, name: "prod/stripe", field },
-        scope,
         effects: store.effects,
         refuseWrites: () => {
           fake.denied = ["PutSecretValue"];

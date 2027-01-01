@@ -47,7 +47,7 @@ function journey() {
     "secretspec/billing/default/DATABASE_URL": `${SENTINEL}-database`,
     "secretspec/billing/default/RESEND_API_KEY": `${SENTINEL}-resend`,
   };
-  const vault = fakeVault({ items: [], values });
+  const vault = fakeVault({ values });
   const destinations = fakeDestinations();
 
   const step = async (name: string, args: string[], terminal = false) => {

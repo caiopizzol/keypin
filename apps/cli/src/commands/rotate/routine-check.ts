@@ -50,7 +50,10 @@ export function checkResult(
   const { key, entry, owner, deps, out } = job;
   const { reset, migration } = found;
   const short = shortLifetime(job, issuer, found.lifetimeDays);
-  const behind = job.later === true && found.behind;
+  const published = job.committed?.published.some(
+    (p) => p.key === key.name && p.environment === owner.environment,
+  );
+  const behind = job.later === true && published === true && found.behind;
   if (short) out.line(`${out.mark(false)} ${short}`);
   if (reset)
     out.line(`\n${resetStop(deps, issuer, reset, vaultName(entry.ref, deps.vaults), job.args)}`);

@@ -3,7 +3,6 @@ import { type Fetch, readSecretspec, Secret } from "@keypin/core";
 import { expectNoneOf } from "@keypin/core/testing";
 import { onePasswordVault } from "../../src/onepassword/index";
 import {
-  RailwaySignInFailed,
   RailwayVariablesDestination,
   railwayService,
   railwaySignIn,
@@ -219,14 +218,13 @@ describe("refusals", () => {
 
 describe("sign-in", () => {
   test("reads the token from KEYPIN_RAILWAY_TOKEN", async () => {
-    expect(await railwaySignIn({ [TOKEN_VARIABLE]: ` ${TOKEN} ` }).token()).toBe(TOKEN);
+    expect(await railwaySignIn.token({ [TOKEN_VARIABLE]: ` ${TOKEN} ` })).toBe(TOKEN);
   });
 
   test("without it, says how to make one, and that RAILWAY_TOKEN isn't used", async () => {
     const failed = await caught(
-      railwaySignIn({ RAILWAY_TOKEN: TOKEN, RAILWAY_API_TOKEN: TOKEN }).token(),
+      railwaySignIn.token({ RAILWAY_TOKEN: TOKEN, RAILWAY_API_TOKEN: TOKEN }),
     );
-    assert(failed instanceof RailwaySignInFailed);
     expect(failed.message).toContain(`${TOKEN_VARIABLE}, which isn't set`);
     expect(failed.message).toContain(
       "RAILWAY_TOKEN and RAILWAY_API_TOKEN are set, but keypin doesn't sign in with them",
@@ -235,7 +233,7 @@ describe("sign-in", () => {
   });
 
   test("an empty token is refused", async () => {
-    const failed = await caught(railwaySignIn({ [TOKEN_VARIABLE]: " " }).token());
+    const failed = await caught(railwaySignIn.token({ [TOKEN_VARIABLE]: " " }));
     expect(failed.message).toContain("is set but empty");
   });
 
@@ -249,7 +247,6 @@ describe("sign-in", () => {
   test("the account check stops without a token, before any request", async () => {
     const destination = railwayService.connect(target, { signInEnv: {} });
     const failed = await caught(destination.checkAccount());
-    assert(failed instanceof RailwaySignInFailed);
     expect(failed.message).toContain(TOKEN_VARIABLE);
   });
 

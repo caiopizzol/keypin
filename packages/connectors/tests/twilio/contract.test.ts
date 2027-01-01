@@ -22,8 +22,7 @@ describe("the issuer contract", () => {
     };
     return {
       issuer: new TwilioIssuer({
-        admin: async () =>
-          new Secret(adminJson({ TWILIO_ACCOUNT_SID: ACCOUNT, TWILIO_AUTH_TOKEN: token })),
+        admin: new Secret(adminJson({ TWILIO_ACCOUNT_SID: ACCOUNT, TWILIO_AUTH_TOKEN: token })),
         fetch: twilioFetch(fake),
       }),
       current: new Secret(APP_SECRET),

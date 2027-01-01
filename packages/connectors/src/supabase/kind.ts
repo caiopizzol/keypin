@@ -6,7 +6,7 @@ export const supabaseIssuer: IssuerKind<SupabaseSpec> = {
   ...supabaseIssuerRules,
   connect: ({ projectRef }, admin, fetch) =>
     new SupabaseIssuer({
-      admin: async () => admin,
+      admin,
       projectRef,
       ...(fetch === undefined ? {} : { fetch }),
     }),

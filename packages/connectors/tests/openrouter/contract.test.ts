@@ -18,7 +18,7 @@ describe("the issuer contract", () => {
     };
     return {
       issuer: new OpenRouterIssuer({
-        admin: async () => new Secret(admin),
+        admin: new Secret(admin),
         fetch: openrouterFetch(fake),
       }),
       current: new Secret(VAULT),
@@ -34,7 +34,7 @@ describe("the issuer contract", () => {
 describe("the fake OpenRouter", () => {
   test("never hands out a hash or value twice, even after another key is revoked", async () => {
     const issuer = new OpenRouterIssuer({
-      admin: async () => new Secret("sk-or-v1-mgmt-fake-0000"),
+      admin: new Secret("sk-or-v1-mgmt-fake-0000"),
       fetch: openrouterFetch({
         admin: "sk-or-v1-mgmt-fake-0000",
         valuePrefix: "sk-or-v1-fake-",

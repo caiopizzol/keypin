@@ -6,7 +6,7 @@ export const atlasIssuer: IssuerKind<AtlasSpec> = {
   ...atlasIssuerRules,
   connect: ({ clientId, projectId }, admin, fetch) =>
     new AtlasIssuer({
-      admin: async () => admin,
+      admin,
       clientId,
       projectId,
       ...(fetch === undefined ? {} : { fetch }),

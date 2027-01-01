@@ -6,7 +6,7 @@ export const neonIssuer: IssuerKind<NeonSpec> = {
   ...neonIssuerRules,
   connect: ({ projectId, branchId, database, roles }, admin, fetch) =>
     new NeonIssuer({
-      admin: async () => admin,
+      admin,
       projectId,
       branchId,
       database,

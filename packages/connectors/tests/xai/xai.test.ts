@@ -35,7 +35,7 @@ function xai(keys: FakeXaiKey[] = [OLD], options: Partial<FakeXai> = {}) {
     return served(url, init);
   };
   const issuer = new XaiIssuer({
-    admin: async () => new Secret(ADMIN),
+    admin: new Secret(ADMIN),
     fetch,
     now: () => NOW,
     sleep: async (ms) => void sleeps.push(ms),
@@ -50,7 +50,7 @@ function routed(override: (url: URL, method: string) => Response | null, fake = 
 
 const withFetch = (fetch: Fetch) =>
   new XaiIssuer({
-    admin: async () => new Secret(ADMIN),
+    admin: new Secret(ADMIN),
     fetch,
     now: () => NOW,
     sleep: async () => {},

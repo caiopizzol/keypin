@@ -74,7 +74,7 @@ function twilio(
     });
     return inner(url, init);
   };
-  const issuer = new TwilioIssuer({ admin: async () => new Secret(admin), fetch });
+  const issuer = new TwilioIssuer({ admin: new Secret(admin), fetch });
   return { issuer, fake, world, effects, calls };
 }
 

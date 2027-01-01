@@ -20,7 +20,7 @@ describe("the issuer contract", () => {
     };
     return {
       issuer: new NeonIssuer({
-        admin: async () => new Secret(admin),
+        admin: new Secret(admin),
         projectId: "proj-1",
         branchId: "br-main",
         database: "appdb",

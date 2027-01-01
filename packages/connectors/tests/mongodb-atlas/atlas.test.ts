@@ -64,7 +64,7 @@ function setup(
     return inner(url, init);
   };
   const atlas = new AtlasIssuer({
-    admin: async () => new Secret(SECRET),
+    admin: new Secret(SECRET),
     clientId: CLIENT,
     projectId: PROJECT,
     fetch,
@@ -278,7 +278,7 @@ describe("refusals", () => {
   test("a programmatic API key is refused before any request", async () => {
     const { atlas, requests } = setup(
       {},
-      { admin: async () => new Secret("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0") },
+      { admin: new Secret("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0") },
     );
     const check = await refused(atlas);
     expect(check.facts).toBe("the admin item holds the private key of a programmatic API key");
@@ -399,7 +399,7 @@ describe("create errors", () => {
       effect: () => undefined,
     });
     const racing = new AtlasIssuer({
-      admin: async () => new Secret(SECRET),
+      admin: new Secret(SECRET),
       clientId: CLIENT,
       projectId: PROJECT,
       fetch: async (url, init) =>

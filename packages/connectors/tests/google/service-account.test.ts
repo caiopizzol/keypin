@@ -52,7 +52,7 @@ function iam(keys: FakeIamKey[] = [{ id: OLD_ID }], options: Partial<FakeIam> = 
   };
   const sleeps: number[] = [];
   const issuer = new ServiceAccountKeyIssuer({
-    admin: async () => new Secret(admin),
+    admin: new Secret(admin),
     fetch,
     sleep: async (ms) => void sleeps.push(ms),
   });
@@ -421,7 +421,7 @@ describe("Google Cloud service account key issuer", () => {
     await checked(subject);
     const inner = iamFetch(subject.fake);
     const failing = new ServiceAccountKeyIssuer({
-      admin: async () => new Secret(ADMIN),
+      admin: new Secret(ADMIN),
       fetch: (url, init) =>
         init.method === "DELETE"
           ? Promise.resolve(

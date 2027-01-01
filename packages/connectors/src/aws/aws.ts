@@ -23,7 +23,7 @@ const POLLS = 30;
 const ARN = /^arn:aws[a-z-]*:(?:iam|sts)::(\d{12}):(?:user\/(?:[^/]+\/)*([^/]+)$)?/;
 
 export interface AwsIssuerOptions {
-  admin: () => Promise<Secret>;
+  admin: Secret;
   fetch?: Fetch;
   now?: () => Date;
   sleep?: (ms: number) => Promise<void>;
@@ -53,15 +53,14 @@ function full({ user, current, others }: Target): string {
 }
 
 export class AwsIssuer implements Issuer {
-  readonly #admin: () => Promise<Secret>;
+  readonly #admin: Credentials | Refusal;
   readonly #fetch: Fetch;
   readonly #now: () => Date;
   readonly #sleep: (ms: number) => Promise<void>;
-  #credentials: Promise<Credentials | Refusal> | undefined;
   #target: Target | null = null;
 
   constructor(options: AwsIssuerOptions) {
-    this.#admin = options.admin;
+    this.#admin = adminCredentials(options.admin);
     this.#fetch = options.fetch ?? globalThis.fetch;
     this.#now = options.now ?? (() => new Date());
     this.#sleep = options.sleep ?? ((ms) => new Promise((done) => setTimeout(done, ms)));
@@ -80,7 +79,7 @@ export class AwsIssuer implements Issuer {
 
   async checkAccount(currentId: string | null, current: Secret): Promise<IssuerCheck> {
     this.#target = null;
-    const admin = await this.#adminKey();
+    const admin = this.#admin;
     if ("facts" in admin) return { ok: false, ...admin };
     const refused = refusesId(currentId);
     if (refused) return { ok: false, ...refused };
@@ -283,7 +282,7 @@ export class AwsIssuer implements Issuer {
   }
 
   async #iam(action: string, params: Record<string, string>): Promise<Reply> {
-    const admin = await this.#adminKey();
+    const admin = this.#admin;
     if ("facts" in admin) throw new Error(`${admin.reason}: ${admin.fix}`);
     return this.#query("iam", admin, action, params);
   }
@@ -295,11 +294,6 @@ export class AwsIssuer implements Issuer {
     params: Record<string, string>,
   ): Promise<Reply> {
     return query(this.#fetch, service, credentials, action, params, this.#now());
-  }
-
-  #adminKey(): Promise<Credentials | Refusal> {
-    this.#credentials ??= this.#admin().then(adminCredentials);
-    return this.#credentials;
   }
 }
 

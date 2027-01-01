@@ -12,7 +12,7 @@ export const cloudflareIssuer: IssuerKind<CloudflareTokenSpec> = {
   adminExpiry: true,
   connect: ({ accountId }, admin, fetch) =>
     new CloudflareIssuer({
-      admin: async () => admin,
+      admin,
       ...(accountId === undefined ? {} : { accountId }),
       ...(fetch === undefined ? {} : { fetch }),
     }),
@@ -23,7 +23,7 @@ export const cloudflareR2Issuer: IssuerKind<R2CredentialsSpec> = {
   adminExpiry: true,
   connect: ({ accountId, bucket }, admin, fetch) =>
     new CloudflareIssuer({
-      admin: async () => admin,
+      admin,
       accountId,
       r2: true,
       ...(bucket === undefined ? {} : { bucket }),

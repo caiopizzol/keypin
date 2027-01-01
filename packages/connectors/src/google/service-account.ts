@@ -33,7 +33,7 @@ const WAITS_MS = [1000, 2000, 4000, 8000, 15000, 30000, 30000, 30000];
 const WAITED_MS = WAITS_MS.reduce((sum, ms) => sum + ms, 0);
 
 export interface ServiceAccountKeyIssuerOptions {
-  admin: () => Promise<Secret>;
+  admin: Secret;
   fetch?: Fetch;
   now?: () => Date;
   sleep?: (ms: number) => Promise<void>;
@@ -91,7 +91,7 @@ export class ServiceAccountKeyIssuer implements Issuer {
 
   async checkAccount(currentId: string | null, current: Secret): Promise<IssuerCheck> {
     this.#target = null;
-    const admin = await this.#session.account();
+    const admin = this.#session.account();
     if ("facts" in admin) return { ok: false, ...admin };
     const vault = vaultKey(current);
     if ("facts" in vault) return { ok: false, ...vault };
@@ -248,7 +248,7 @@ export class ServiceAccountKeyIssuer implements Issuer {
         `it's in project ${key.project}, not in project ${vault.project}, which owns the vault's key`,
       );
     if (key.id === vault.id) throw new RevokeRefused("it's the key the vault holds");
-    const admin = await this.#session.account();
+    const admin = this.#session.account();
     if (!("facts" in admin) && admin.email === key.email && admin.keyId === key.id)
       throw new RevokeRefused("it's the key keypin signs in with");
     return this.#delete(key);

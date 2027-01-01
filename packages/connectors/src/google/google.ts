@@ -23,7 +23,7 @@ const SCOPE = "https://www.googleapis.com/auth/apikeys";
 const ADMIN_FIX = adminFix("API Keys Admin");
 
 export interface GoogleIssuerOptions {
-  admin: () => Promise<Secret>;
+  admin: Secret;
   projectNumber: string;
   fetch?: Fetch;
   now?: () => Date;

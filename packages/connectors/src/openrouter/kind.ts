@@ -6,7 +6,7 @@ export const openrouterIssuer: IssuerKind<OpenRouterSpec> = {
   ...openrouterIssuerRules,
   connect: (_spec, admin, fetch) =>
     new OpenRouterIssuer({
-      admin: async () => admin,
+      admin,
       ...(fetch === undefined ? {} : { fetch }),
     }),
 };

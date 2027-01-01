@@ -48,7 +48,7 @@ function aws(
     return inner(url, init);
   };
   const issuer = new AwsIssuer({
-    admin: async () => new Secret(admin),
+    admin: new Secret(admin),
     fetch,
     now: () => new Date("2026-11-17T12:00:00Z"),
     sleep: async (ms) => void sleeps.push(ms),

@@ -21,7 +21,7 @@ describe("the issuer contract", () => {
     };
     return {
       issuer: new OpenAIIssuer({
-        admin: async () => new Secret(admin),
+        admin: new Secret(admin),
         projectId: "proj_1",
         scopes: [],
         fetch: openaiFetch(fake),
@@ -39,7 +39,7 @@ describe("the issuer contract", () => {
 describe("the fake OpenAI", () => {
   test("never hands out an ID or value twice, even after another key is revoked", async () => {
     const issuer = new OpenAIIssuer({
-      admin: async () => new Secret("sk-admin-fake"),
+      admin: new Secret("sk-admin-fake"),
       projectId: "proj_1",
       scopes: [],
       fetch: openaiFetch({

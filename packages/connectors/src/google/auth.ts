@@ -130,7 +130,7 @@ export async function accessToken(
 }
 
 interface SessionOptions {
-  admin: () => Promise<Secret>;
+  admin: Secret;
   fetch: Fetch;
   now: () => Date;
   scope: string;
@@ -145,14 +145,14 @@ export class Session {
     this.#options = options;
   }
 
-  async account(): Promise<ServiceAccount | Refusal> {
-    return serviceAccount(await this.#options.admin(), this.#options.fix);
+  account(): ServiceAccount | Refusal {
+    return serviceAccount(this.#options.admin, this.#options.fix);
   }
 
   async bearer(): Promise<string | Refusal> {
     const { fetch, now, scope } = this.#options;
     if (this.#token && this.#token.until > now().getTime()) return this.#token.token;
-    const account = await this.account();
+    const account = this.account();
     if ("facts" in account) return account;
     const token = await accessToken(fetch, account, scope, now());
     if ("facts" in token) return token;

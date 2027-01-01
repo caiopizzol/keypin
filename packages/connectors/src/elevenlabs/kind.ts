@@ -6,7 +6,7 @@ export const elevenlabsIssuer: IssuerKind<ElevenLabsSpec> = {
   ...elevenlabsIssuerRules,
   connect: (_spec, admin, fetch) =>
     new ElevenLabsIssuer({
-      admin: async () => admin,
+      admin,
       ...(fetch === undefined ? {} : { fetch }),
     }),
 };

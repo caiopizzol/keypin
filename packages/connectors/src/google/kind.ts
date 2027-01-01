@@ -40,7 +40,7 @@ export const googleIssuer: IssuerKind<GoogleSpec> = {
   ...googleIssuerRules,
   connect: ({ projectNumber }, admin, fetch) =>
     new GoogleIssuer({
-      admin: async () => admin,
+      admin,
       projectNumber,
       ...(fetch === undefined ? {} : { fetch }),
     }),
@@ -50,7 +50,7 @@ export const googleServiceAccountIssuer: IssuerKind<GoogleServiceAccountSpec> = 
   ...googleServiceAccountIssuerRules,
   connect: (_spec, admin, fetch) =>
     new ServiceAccountKeyIssuer({
-      admin: async () => admin,
+      admin,
       ...(fetch === undefined ? {} : { fetch }),
     }),
 };

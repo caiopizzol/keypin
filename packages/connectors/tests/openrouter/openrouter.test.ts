@@ -33,7 +33,7 @@ function openrouter(keys: FakeOpenRouterKey[] = [OLD], options: Partial<FakeOpen
     return served(url, init);
   };
   const issuer = new OpenRouterIssuer({
-    admin: async () => new Secret(ADMIN),
+    admin: new Secret(ADMIN),
     fetch,
     now: () => NOW,
   });
@@ -52,7 +52,7 @@ const answering =
       : new Response(JSON.stringify(body), { status });
 
 const withFetch = (fetch: Fetch) =>
-  new OpenRouterIssuer({ admin: async () => new Secret(ADMIN), fetch, now: () => NOW });
+  new OpenRouterIssuer({ admin: new Secret(ADMIN), fetch, now: () => NOW });
 
 function expectNoSecret(...seen: unknown[]) {
   const text = JSON.stringify(

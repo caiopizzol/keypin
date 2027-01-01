@@ -19,7 +19,7 @@ const DASHBOARD = "https://resend.com/api-keys";
 const DOMAINS = "https://resend.com/domains";
 
 export interface ResendIssuerOptions {
-  admin: () => Promise<Secret>;
+  admin: Secret;
   permission: "full_access" | "sending_access";
   domainId?: string;
   fetch?: Fetch;
@@ -31,11 +31,10 @@ interface Reply {
 }
 
 export class ResendIssuer implements Issuer {
-  readonly #admin: () => Promise<Secret>;
+  readonly #admin: Secret;
   readonly #permission: ResendIssuerOptions["permission"];
   readonly #domainId: string | undefined;
   readonly #fetch: Fetch;
-  #key: Promise<Secret> | undefined;
   #passed = false;
 
   constructor(options: ResendIssuerOptions) {
@@ -197,8 +196,7 @@ export class ResendIssuer implements Issuer {
   }
 
   async #request(method: string, path: string, body?: unknown, as?: Secret): Promise<Reply> {
-    this.#key ??= this.#admin();
-    const key = as ?? (await this.#key);
+    const key = as ?? this.#admin;
     const response = await this.#fetch(`${API}${path}`, {
       method,
       headers: {

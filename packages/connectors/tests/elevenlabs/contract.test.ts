@@ -20,7 +20,7 @@ describe("the issuer contract", () => {
     };
     return {
       issuer: new ElevenLabsIssuer({
-        admin: async () => new Secret(admin),
+        admin: new Secret(admin),
         fetch: elevenlabsFetch(fake),
       }),
       current: new Secret(VAULT),
@@ -37,7 +37,7 @@ describe("the issuer contract", () => {
 describe("the fake ElevenLabs", () => {
   test("never hands out a key ID or value twice, even after another key is revoked", async () => {
     const issuer = new ElevenLabsIssuer({
-      admin: async () => new Secret("sk_admin_fake_0000"),
+      admin: new Secret("sk_admin_fake_0000"),
       fetch: elevenlabsFetch({
         admin: "sk_admin_fake_0000",
         valuePrefix: "sk_fake_",

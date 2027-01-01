@@ -31,7 +31,7 @@ describe("the issuer contract", () => {
     };
     return {
       issuer: new AwsIssuer({
-        admin: async () => new Secret(accessKeyJson(admin.id, admin.secret)),
+        admin: new Secret(accessKeyJson(admin.id, admin.secret)),
         fetch: awsFetch(fake),
         sleep: async () => {},
       }),

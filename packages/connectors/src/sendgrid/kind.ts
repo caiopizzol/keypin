@@ -6,7 +6,7 @@ export const sendgridIssuer: IssuerKind<SendGridSpec> = {
   ...sendgridIssuerRules,
   connect: ({ subuser, region }, admin, fetch) =>
     new SendGridIssuer({
-      admin: async () => admin,
+      admin,
       ...(subuser === undefined ? {} : { subuser }),
       ...(region === undefined ? {} : { region }),
       ...(fetch === undefined ? {} : { fetch }),

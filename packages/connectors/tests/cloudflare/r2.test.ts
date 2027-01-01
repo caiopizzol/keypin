@@ -58,7 +58,7 @@ function r2(tokens: FakeToken[] = [OLD], options: Partial<FakeTokens> = {}, buck
   });
   const outage = { verify: false };
   const issuer = new CloudflareIssuer({
-    admin: async () => new Secret(ADMIN),
+    admin: new Secret(ADMIN),
     accountId: ACCOUNT,
     r2: true,
     ...(bucket === undefined ? {} : { bucket }),
@@ -461,7 +461,7 @@ describe("create and revoke for R2 credentials", () => {
   });
 
   test("an R2 issuer needs the account its buckets belong to", () => {
-    expect(() => new CloudflareIssuer({ admin: async () => new Secret(ADMIN), r2: true })).toThrow(
+    expect(() => new CloudflareIssuer({ admin: new Secret(ADMIN), r2: true })).toThrow(
       "R2 credentials need the Cloudflare account ID their buckets belong to",
     );
   });

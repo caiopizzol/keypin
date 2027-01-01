@@ -18,7 +18,7 @@ const SECRET = "sb_secret_";
 const NAME_LIMIT = 64;
 
 export interface SupabaseIssuerOptions {
-  admin: () => Promise<Secret>;
+  admin: Secret;
   projectRef: string;
   fetch?: Fetch;
 }
@@ -31,10 +31,9 @@ interface Listed {
 }
 
 export class SupabaseIssuer implements Issuer {
-  readonly #admin: () => Promise<Secret>;
+  readonly #admin: Secret;
   readonly #ref: string;
   readonly #fetch: Fetch;
-  #key: Promise<Secret> | undefined;
   #passed = false;
 
   constructor(options: SupabaseIssuerOptions) {
@@ -215,8 +214,7 @@ export class SupabaseIssuer implements Issuer {
   }
 
   async #request(method: string, path: string, body?: unknown): Promise<Reply> {
-    this.#key ??= this.#admin();
-    return supabaseRequest(this.#fetch, (await this.#key).reveal(), method, path, body);
+    return supabaseRequest(this.#fetch, this.#admin.reveal(), method, path, body);
   }
 }
 

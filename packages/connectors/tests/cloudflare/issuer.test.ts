@@ -52,7 +52,7 @@ function cloudflare(
     return served(url, init);
   };
   const issuer = new CloudflareIssuer({
-    admin: async () => new Secret(ADMIN),
+    admin: new Secret(ADMIN),
     fetch,
     now: () => NOW,
     ...(accountId === undefined ? {} : { accountId }),
@@ -72,7 +72,7 @@ function answering(replies: Record<string, { status: number; body?: object }>): 
 
 const withFetch = (fetch: Fetch, accountId?: string) =>
   new CloudflareIssuer({
-    admin: async () => new Secret(ADMIN),
+    admin: new Secret(ADMIN),
     fetch,
     now: () => NOW,
     ...(accountId === undefined ? {} : { accountId }),
@@ -173,7 +173,7 @@ describe("checkAccount", () => {
   ])("refuses an admin item holding %s before any request", async (admin, kind) => {
     const requests: string[] = [];
     const issuer = new CloudflareIssuer({
-      admin: async () => new Secret(admin),
+      admin: new Secret(admin),
       fetch: async (url) => {
         requests.push(url);
         return new Response("{}", { status: 500 });
@@ -423,7 +423,7 @@ describe("create", () => {
     await issuer.checkAccount(null, new Secret(VAULT));
     const first = await issuer.create("API_TOKEN 1");
     const next = new CloudflareIssuer({
-      admin: async () => new Secret(ADMIN),
+      admin: new Secret(ADMIN),
       fetch: tokensFetch(fake),
       now: () => NOW,
     });

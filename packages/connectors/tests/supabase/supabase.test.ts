@@ -35,7 +35,7 @@ function supabase(options: Partial<FakeSupabase> = {}, keys: SupabaseKey[] = KEY
     ...options,
   });
   const issuer = new SupabaseIssuer({
-    admin: async () => new Secret(ADMIN),
+    admin: new Secret(ADMIN),
     projectRef: REF,
     fetch: async (url, init) => {
       requests.push(`${init.method} ${new URL(url).pathname}${new URL(url).search}`);

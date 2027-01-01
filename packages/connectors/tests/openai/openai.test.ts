@@ -46,7 +46,7 @@ function openai(
     return served(url, init);
   };
   const issuer = new OpenAIIssuer({
-    admin: async () => new Secret(ADMIN),
+    admin: new Secret(ADMIN),
     projectId: "proj_1",
     scopes,
     fetch,
@@ -60,7 +60,7 @@ function answering(status: number, body: object = {}): Fetch {
 
 const withFetch = (fetch: Fetch) =>
   new OpenAIIssuer({
-    admin: async () => new Secret(ADMIN),
+    admin: new Secret(ADMIN),
     projectId: "proj_1",
     scopes: [],
     fetch,

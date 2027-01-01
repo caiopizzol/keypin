@@ -19,7 +19,7 @@ const MAX_LIFETIME = 90 * 86_400;
 const DAY = 86_400;
 
 export interface ElevenLabsIssuerOptions {
-  admin: () => Promise<Secret>;
+  admin: Secret;
   fetch?: Fetch;
   now?: () => Date;
 }
@@ -41,10 +41,9 @@ const CONCURRENCY = [
 ] as const;
 
 export class ElevenLabsIssuer implements Issuer {
-  readonly #admin: () => Promise<Secret>;
+  readonly #admin: Secret;
   readonly #fetch: Fetch;
   readonly #now: () => Date;
-  #key: Promise<Secret> | undefined;
   #copy: Copy | null = null;
   readonly #names = new Map<string, string>();
 
@@ -64,7 +63,7 @@ export class ElevenLabsIssuer implements Issuer {
 
   async checkAccount(currentId: string | null, current: Secret): Promise<IssuerCheck> {
     this.#copy = null;
-    if ((await this.#adminKey()).equals(current))
+    if (this.#admin.equals(current))
       return {
         ok: false,
         facts: "the admin item and the key's item hold the same key",
@@ -322,13 +321,8 @@ export class ElevenLabsIssuer implements Issuer {
     return { ok: true, facts, notes: { create: copies(this.#copy, key.accountName) } };
   }
 
-  #adminKey(): Promise<Secret> {
-    this.#key ??= this.#admin();
-    return this.#key;
-  }
-
   async #request(method: string, path: string, as?: Secret, body?: unknown): Promise<Reply> {
-    const key = as ?? (await this.#adminKey());
+    const key = as ?? this.#admin;
     const response = await this.#fetch(`${API}${path}`, {
       method,
       headers: {

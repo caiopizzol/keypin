@@ -16,8 +16,8 @@ Publish a Resend sending key and rotate it for the first time.
    secretspec run -- npm run dev
    ```
 
-4. Add the TOML `keypin check` prints for your production keys, then save each value in your vault. A secret that is
-   only in GitHub or Cloudflare can't be read back, so make a new key at the provider for it.
+4. Add the TOML `keypin check` prints for your production keys, save each value in your vault, then publish. A
+   secret that is only in GitHub or Cloudflare can't be read back, so make a new key at the provider for it.
 
    ```sh
    secretspec set RESEND_API_KEY --profile production
@@ -35,7 +35,7 @@ Publish a Resend sending key and rotate it for the first time.
    keypin rotate RESEND_API_KEY
    ```
 
-   Redeploy each app and check that it sends mail with the new key. Once nothing uses the imported key, delete it
-   at [Resend](https://resend.com/api-keys). keypin doesn't know its ID.
+   Redeploy each app and check that it sends mail with the new key. Once nothing uses the old key, delete it at
+   [Resend](https://resend.com/api-keys) yourself: this first time, keypin doesn't know which key it replaced.
 
 See [Scheduled rotation](../guides/scheduled-rotation.md) to run this in GitHub Actions.

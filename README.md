@@ -23,7 +23,8 @@ The keypin CLI is free and open source. No account, no server, and it never stor
 
 ## Get started
 
-Install [secretspec](https://secretspec.dev/quick-start/), then follow [Your first project](https://github.com/caiopizzol/keypin/blob/main/docs/get-started/your-first-project.md).
+Install [secretspec](https://secretspec.dev/quick-start/), then follow
+[Your first project](https://github.com/caiopizzol/keypin/blob/main/docs/get-started/your-first-project.md).
 
 ```sh
 npm install -g keypin
@@ -33,9 +34,8 @@ keypin check                    # what the project uses, what's missing, and wha
 keypin publish --all            # write production keys to their destinations
 ```
 
-For Resend, save a separate full-access key in your vault and
+Before you run `keypin rotate RESEND_API_KEY`, save a separate full-access Resend key in your vault and
 [add the issuer](https://github.com/caiopizzol/keypin/blob/main/docs/guides/rotating-a-key.md) to `secretspec.toml`.
-Then run `keypin rotate RESEND_API_KEY`.
 
 <a name="what-is-keypin"></a>
 

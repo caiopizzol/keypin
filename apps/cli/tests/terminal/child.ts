@@ -505,7 +505,6 @@ const supabase = supabaseFetch({
   admin: SUPABASE_ADMIN,
   projectRef: "abcdefghijklmnopqrst",
   valuePrefix: SUPABASE_PREFIX,
-  loseCreated: run.supabase?.loseCreated ?? false,
   prefixOnly: run.supabase?.prefixOnly ?? false,
   world: {
     load() {

@@ -1,6 +1,6 @@
 import { assert, describe, expect, test } from "vite-plus/test";
 import { type Fetch, readSecretspec, Secret } from "@keypin/core";
-import { expectNoneOf } from "@keypin/core/testing";
+import { caught, expectNoneOf } from "@keypin/core/testing";
 import {
   NetlifyEnvDestination,
   netlifyProject,
@@ -12,15 +12,6 @@ import { onePasswordVault } from "../../src/onepassword/index";
 
 const VALUE = "netlify-value-sentinel-5d1a";
 const TOKEN = "netlify-token-sentinel-92ce";
-
-async function caught(promise: Promise<unknown>): Promise<Error> {
-  const outcome = await promise.then(
-    () => null,
-    (error: unknown) => error,
-  );
-  assert(outcome instanceof Error, "expected a rejection");
-  return outcome;
-}
 
 function setup(
   fake: Partial<FakeNetlify> = {},

@@ -1,12 +1,6 @@
-import { spawnSync } from "node:child_process";
-import { copyFile, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { isRecord } from "@keypin/core";
-import { afterAll, beforeAll, expect, test } from "vite-plus/test";
+import { beforeAll, expect, test } from "vite-plus/test";
+import { lintFiles } from "./lint";
 
-const REPO = fileURLToPath(new URL("../../..", import.meta.url));
 const IMPORTS = "eslint(no-restricted-imports)";
 const AMBIENT = "keypin(no-ambient)";
 const CLOCK = "keypin(no-hidden-clock)";
@@ -198,43 +192,19 @@ const cases: Record<string, { code: string; flags: string[] }> = {
   },
 };
 
-let temp = "";
 let flagged = new Map<string, string[]>();
 
 beforeAll(async () => {
-  temp = await realpath(await mkdtemp(join(tmpdir(), "keypin-guardrails-")));
-  const checkout = join(temp, "keypin");
-  await mkdir(checkout, { recursive: true });
-  for (const name of ["package.json", "vite.config.ts", "lint-plugin.ts"])
-    await copyFile(join(REPO, name), join(checkout, name));
-  await symlink(join(REPO, "node_modules"), join(checkout, "node_modules"));
-
-  for (const [path, { code }] of Object.entries(cases)) {
-    await mkdir(dirname(join(checkout, path)), { recursive: true });
-    await writeFile(join(checkout, path), code + "\n");
-  }
-
-  const lint = spawnSync(
-    process.execPath,
-    [join(checkout, "node_modules/.bin/vp"), "lint", "-f", "json", ...Object.keys(cases)],
-    { cwd: checkout, encoding: "utf8" },
+  const files = Object.fromEntries(
+    Object.entries(cases).map(([path, { code }]) => [path, `${code}\n`]),
   );
-  const report: unknown = JSON.parse(lint.stdout);
-  if (!isRecord(report) || !Array.isArray(report.diagnostics))
-    throw new Error("vp lint printed no diagnostics list");
   flagged = new Map();
-  for (const diagnostic of report.diagnostics) {
-    if (!isRecord(diagnostic)) continue;
-    const code = String(diagnostic.code);
+  for (const { file, code, message, help } of await lintFiles(files)) {
     if (![IMPORTS, AMBIENT, CLOCK].includes(code)) continue;
-    const text = `${String(diagnostic.message)} ${String(diagnostic.help)}`;
-    if (!text.includes("docs/development.md#guardrails")) continue;
-    const file = relative(checkout, resolve(checkout, String(diagnostic.filename)));
+    if (!`${message} ${help}`.includes("docs/development.md#guardrails")) continue;
     flagged.set(file, [...(flagged.get(file) ?? []), code]);
   }
 }, 30_000);
-
-afterAll(() => rm(temp, { recursive: true, force: true }));
 
 test.each(Object.keys(cases))("%s", (path) => {
   expect((flagged.get(path) ?? []).toSorted()).toEqual(cases[path]?.flags.toSorted());

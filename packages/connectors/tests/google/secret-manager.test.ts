@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { assert, describe, expect, test } from "vite-plus/test";
 import { type Fetch, readSecretspec, Secret } from "@keypin/core";
-import { expectNoneOf } from "@keypin/core/testing";
+import { caught, expectNoneOf } from "@keypin/core/testing";
 import {
   CREDENTIALS_VARIABLE,
   gcloudRunner,
@@ -82,15 +82,6 @@ function setup({
     fetch,
   });
   return { fake, google, requests, destination, run };
-}
-
-async function caught(promise: Promise<unknown>): Promise<Error> {
-  const outcome = await promise.then(
-    () => null,
-    (error: unknown) => error,
-  );
-  assert(outcome instanceof Error, "expected a rejection");
-  return outcome;
 }
 
 describe("writing", () => {

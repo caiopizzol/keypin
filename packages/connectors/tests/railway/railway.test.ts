@@ -1,6 +1,6 @@
 import { assert, describe, expect, test } from "vite-plus/test";
 import { type Fetch, readSecretspec, Secret } from "@keypin/core";
-import { expectNoneOf } from "@keypin/core/testing";
+import { caught, expectNoneOf } from "@keypin/core/testing";
 import { onePasswordVault } from "../../src/onepassword/index";
 import {
   RailwayVariablesDestination,
@@ -14,15 +14,6 @@ const VALUE = "railway-value-sentinel-7c2b";
 const TOKEN = "railway-token-sentinel-41fa";
 const PROJECT = "1d01c0c0-4554-4747-93b8-34ce3448ab95";
 const OTHER = "2e02d1d1-5665-4858-a4c9-45df4459bc06";
-
-async function caught(promise: Promise<unknown>): Promise<Error> {
-  const outcome = await promise.then(
-    () => null,
-    (error: unknown) => error,
-  );
-  assert(outcome instanceof Error, "expected a rejection");
-  return outcome;
-}
 
 function setup(
   fake: Partial<FakeRailway> = {},

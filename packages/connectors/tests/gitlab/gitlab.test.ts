@@ -1,6 +1,6 @@
 import { assert, describe, expect, test } from "vite-plus/test";
 import { readSecretspec, parseObject, Secret } from "@keypin/core";
-import { expectNoneOf } from "@keypin/core/testing";
+import { caught, expectNoneOf } from "@keypin/core/testing";
 import { onePasswordVault } from "../../src/onepassword/index";
 import {
   GitLabSignInFailed,
@@ -15,15 +15,6 @@ import type { Glab } from "../../src/gitlab/token";
 
 const VALUE = "gitlab-value-sentinel-5c1d";
 const TOKEN = "glpat-gitlab-token-sentinel-93fa";
-
-async function caught(promise: Promise<unknown>): Promise<Error> {
-  const outcome = await promise.then(
-    () => null,
-    (error: unknown) => error,
-  );
-  assert(outcome instanceof Error, "expected a rejection");
-  return outcome;
-}
 
 type Setup = {
   owner?: "project" | "group";

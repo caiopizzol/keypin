@@ -1,6 +1,6 @@
 import { assert, describe, expect, test } from "vite-plus/test";
 import { type Fetch, readSecretspec, Secret } from "@keypin/core";
-import { expectNoneOf } from "@keypin/core/testing";
+import { caught, expectNoneOf } from "@keypin/core/testing";
 import { onePasswordVault } from "../../src/onepassword/index";
 import {
   SupabaseSecretsDestination,
@@ -13,15 +13,6 @@ import { type FakeSecrets, secretsFetch } from "../../src/supabase/testing";
 const REF = "abcdefghijklmnopqrst";
 const VALUE = "supabase-value-sentinel-5d1a";
 const TOKEN = "sbp_token_sentinel_9e2b";
-
-async function caught(promise: Promise<unknown>): Promise<Error> {
-  const outcome = await promise.then(
-    () => null,
-    (error: unknown) => error,
-  );
-  assert(outcome instanceof Error, "expected a rejection");
-  return outcome;
-}
 
 function setup(fake: Partial<FakeSecrets> = {}) {
   const state: FakeSecrets = { token: TOKEN, username: "alice", projects: { [REF]: {} }, ...fake };

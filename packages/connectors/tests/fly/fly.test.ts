@@ -1,6 +1,6 @@
 import { assert, describe, expect, test } from "vite-plus/test";
 import { type Fetch, readSecretspec, Secret } from "@keypin/core";
-import { expectNoneOf } from "@keypin/core/testing";
+import { caught, expectNoneOf } from "@keypin/core/testing";
 import { FlySecretsDestination, flyApp, flySignIn, TOKEN_VARIABLE } from "../../src/fly/index";
 import { type FakeFly, flyFetch } from "../../src/fly/testing";
 import { onePasswordVault } from "../../src/onepassword/index";
@@ -10,15 +10,6 @@ const SECRET_PART = "fm2_token-sentinel-9e4a";
 const DEPLOY = `FlyV1 ${SECRET_PART}`;
 const ORG = "org-token-sentinel-2b7f";
 const READ_ONLY = "read-only-sentinel-8d0c";
-
-async function caught(promise: Promise<unknown>): Promise<Error> {
-  const outcome = await promise.then(
-    () => null,
-    (error: unknown) => error,
-  );
-  assert(outcome instanceof Error, "expected a rejection");
-  return outcome;
-}
 
 function setup({
   token = DEPLOY,

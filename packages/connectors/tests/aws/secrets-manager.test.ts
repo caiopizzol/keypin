@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import { type Fetch, Secret, SignInFailed, WriteRefused } from "@keypin/core";
-import { day, expectNoneOf } from "@keypin/core/testing";
+import { caught, day, expectNoneOf } from "@keypin/core/testing";
 import {
   type AwsSignIn,
   awsSignIn,
@@ -21,15 +21,6 @@ const TEMPORARY = { id: "ASIAAPPAPPAPPAPP0002", secret: "sm/secret/0002", token:
 const NOW = new Date("2026-11-18T12:00:00Z");
 const SENTINEL = "sentinel-value-3c9b1e";
 const ROTATED = day("2026-11-18");
-
-async function caught(promise: Promise<unknown> | undefined): Promise<Error> {
-  const outcome = await Promise.resolve(promise).then(
-    () => null,
-    (error: unknown) => error,
-  );
-  if (!(outcome instanceof Error)) throw new Error("expected a rejection with an Error");
-  return outcome;
-}
 
 const expectNoSentinel = (...seen: unknown[]) => expectNoneOf([SENTINEL], ...seen);
 

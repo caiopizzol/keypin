@@ -462,7 +462,7 @@ describe("the kind", () => {
     const run = host("hangs");
     for (const secret of ["stripe-key", "resend-key"]) {
       const made = await googleSecretManager.publisher?.(run, "/p");
-      const fields = { signInEnv: {}, signInVariables: [], ...made?.fields };
+      const fields = { signInEnv: {}, signInVariables: [], ...made };
       expect(
         (await googleSecretManager.connect({ ...target, secret }, fields).checkAccount()).ok,
       ).toBe(false);

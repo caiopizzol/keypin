@@ -4,11 +4,8 @@ import { parse as parseYaml } from "yaml";
 export interface WorkflowRefs {
   secrets: string[];
   named: string[];
-  vars: string[];
-  environments: string[];
   uses: SecretUse[];
   hidesUses: boolean;
-  secretspec: (string | null)[];
   runs: SecretspecRun[];
   keypin: string[];
 }
@@ -42,7 +39,7 @@ function stored(secrets: readonly string[]): boolean {
 const COMPUTED_SECRET = /(?<![\w.])secrets\s*\[(?!\s*'[A-Za-z_][A-Za-z0-9_]*'\s*\])/i;
 
 const CONTEXT_REF =
-  /(?<![\w.])(secrets|vars)\s*(?:\.\s*([A-Za-z_][A-Za-z0-9_]*)|\[\s*'([A-Za-z_][A-Za-z0-9_]*)'\s*\])/gi;
+  /(?<![\w.])secrets\s*(?:\.\s*([A-Za-z_][A-Za-z0-9_]*)|\[\s*'([A-Za-z_][A-Za-z0-9_]*)'\s*\])/gi;
 
 export function workflowRefs(text: string): WorkflowRefs | null {
   let data: unknown;
@@ -54,8 +51,6 @@ export function workflowRefs(text: string): WorkflowRefs | null {
   const refs = {
     secrets: new Set<string>(),
     named: new Set<string>(),
-    vars: new Set<string>(),
-    environments: new Set<string>(),
     hidesUses: false,
   };
   const secretsIn = (root: unknown, skip: unknown, callerOwned = false): Set<string> => {
@@ -64,9 +59,8 @@ export function workflowRefs(text: string): WorkflowRefs | null {
       if (/toJSON\(\s*secrets\s*\)/i.test(expression) || COMPUTED_SECRET.test(expression))
         refs.hidesUses = true;
       for (const match of expression.matchAll(CONTEXT_REF)) {
-        const name = (match[2] ?? match[3])?.toUpperCase();
-        if (!name) continue;
-        (match[1]?.toLowerCase() === "secrets" ? secrets : refs.vars).add(name);
+        const name = (match[1] ?? match[2])?.toUpperCase();
+        if (name) secrets.add(name);
       }
     };
     const seen = new Set<unknown>([skip]);
@@ -98,14 +92,12 @@ export function workflowRefs(text: string): WorkflowRefs | null {
     { environment: null, secrets: inherited, fromCaller: passedByCaller, secretspec: [] },
   ];
   const top: Record<string, unknown> = isRecord(data) ? data : {};
-  const profiles = new Set<Profile>();
   const runs: SecretspecRun[] = [];
   const pins = new Set<string>();
   for (const job of Object.values(jobs ?? {})) {
     const environment = isRecord(job) ? job.environment : undefined;
     const name = isRecord(environment) ? environment.name : environment;
     const named = typeof name === "string" && name.trim() ? name : null;
-    if (named !== null) refs.environments.add(named);
     const callerOwned = passedByCaller && named === null;
     const steps = isRecord(job) && Array.isArray(job.steps) ? job.steps : [];
     for (const step of steps)
@@ -122,7 +114,6 @@ export function workflowRefs(text: string): WorkflowRefs | null {
         secretspec: [...new Set(found.map((run) => run.profile))],
       };
     });
-    for (const part of parts) for (const profile of part.secretspec) profiles.add(profile);
     const all = [...own, ...parts.flatMap((part) => part.secrets)];
     if (named?.includes("${{") && stored([...all, ...inherited])) refs.hidesUses = true;
     const everyStep = parts.reduce<Profile[]>(
@@ -140,11 +131,8 @@ export function workflowRefs(text: string): WorkflowRefs | null {
   return {
     secrets: [...refs.secrets],
     named: [...refs.named],
-    vars: [...refs.vars],
-    environments: [...refs.environments],
     uses: uses.filter((use) => use.secrets.length),
     hidesUses: refs.hidesUses,
-    secretspec: [...profiles],
     runs,
     keypin: [...pins],
   };

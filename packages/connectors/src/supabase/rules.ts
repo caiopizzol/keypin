@@ -27,7 +27,7 @@ export const supabaseIssuerRules = {
       "project_ref",
       "the Supabase project ref",
     );
-    const projectRef = given !== undefined && /^[a-z]{20}$/.test(given) ? given : undefined;
+    const projectRef = given !== undefined && REF.test(given) ? given : undefined;
     if (given !== undefined && !projectRef)
       read.fail(`field "project_ref" must be the project's 20-letter ref, from its dashboard URL`);
     if (!admin || !projectRef) return undefined;

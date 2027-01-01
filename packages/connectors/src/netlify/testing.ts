@@ -2,7 +2,6 @@ import { type Fetch, isRecord } from "@keypin/core";
 
 export interface FakeValue {
   context: string;
-  context_parameter?: string;
 }
 
 export interface FakeVariable {

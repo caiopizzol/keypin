@@ -6,7 +6,7 @@ export async function publisherFor(
   deps: Deps,
   folder = deps.cwd,
   refreshLogins = true,
-): Promise<{ publisher: Publisher; notes: string[] }> {
+): Promise<Publisher> {
   let publisher: Publisher = {
     githubLogin: null,
     workerSignIn: null,
@@ -14,12 +14,9 @@ export async function publisherFor(
     refreshLogins,
     signInVariables: signInVariables([...deps.vaults, ...deps.destinations]),
   };
-  const notes: string[] = [];
   for (const kind of deps.destinations) {
     if (!kind.publisher || !targets.some((target) => target.to === kind.kind)) continue;
-    const part = await kind.publisher(deps, folder);
-    publisher = { ...publisher, ...part.fields, refreshLogins };
-    notes.push(...(part.notes ?? []));
+    publisher = { ...publisher, ...(await kind.publisher(deps, folder)) };
   }
-  return { publisher, notes };
+  return publisher;
 }

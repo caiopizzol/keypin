@@ -1,7 +1,7 @@
 import type { Environment } from "./contracts";
 import type { PublishTarget } from "./destination";
 
-export interface ProjectEntry {
+interface ProjectEntry {
   readonly name: string;
   readonly kind: "file" | "folder" | "other";
 }
@@ -27,13 +27,13 @@ export interface ProjectReader {
   unknown(what: string, reason: string): void;
 }
 
-export interface OnlyFrom {
+interface OnlyFrom {
   readonly environments: readonly Environment[];
   readonly source: string;
   readonly thing: string;
 }
 
-export interface Slot {
+interface Slot {
   readonly name: string;
   readonly detail: string;
   of(target: PublishTarget): { name: string; detail: string } | undefined;
@@ -89,7 +89,7 @@ export interface KeypinPin {
   readonly version: string;
 }
 
-export interface Scanned {
+interface Scanned {
   finish(): Promise<Discovered>;
 }
 

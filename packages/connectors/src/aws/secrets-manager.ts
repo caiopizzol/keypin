@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   type Day,
   type Fetch,
+  hideSecrets,
   type IdToken,
   isRecord,
   type KeyRef,
@@ -26,7 +27,7 @@ import {
   type SecretsManagerRef as Ref,
   type SecretsManagerScope as Scope,
 } from "./reference";
-import { hidden, problem, refusedSignIn } from "./secrets-manager-problems";
+import { problem, refusedSignIn } from "./secrets-manager-problems";
 import {
   dateOf,
   type Fail,
@@ -125,7 +126,7 @@ export function secretsManagerBackend(
       const message = text(reply.xml, "Message");
       const said = `${returned("AssumeRoleWithWebIdentity", reply)}${message ? `: ${message}` : ""}`;
       throw failed(
-        `AWS STS refused GitHub's OIDC token for the role ${role} (${hidden(said, jwt)}); keypin asked GitHub for a token for the audience ${audience}, so check that the role's trust policy allows that audience and this job's subject`,
+        `AWS STS refused GitHub's OIDC token for the role ${role} (${hideSecrets(said, [jwt])}); keypin asked GitHub for a token for the audience ${audience}, so check that the role's trust policy allows that audience and this job's subject`,
       );
     }
     const id = text(reply.xml, "AccessKeyId");

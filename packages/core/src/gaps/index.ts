@@ -20,7 +20,7 @@ import { tomlToAdd } from "./toml-to-add";
 const PUBLISH_PROFILE = "production";
 const PUBLIC = /^(VITE|NEXT_PUBLIC|PUBLIC|EXPO_PUBLIC|REACT_APP|GATSBY)_/;
 
-export type { Fix, Gaps, LocalFile, Need, ProjectScan } from "./report";
+export type { Fix, Gaps, ProjectScan } from "./report";
 export { providerLines, type ProviderLines } from "./providers";
 
 export function findGaps(

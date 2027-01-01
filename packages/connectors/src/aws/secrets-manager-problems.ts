@@ -13,10 +13,6 @@ export function problem(ref: Ref, action: string, reply: JsonReply): string {
   return said;
 }
 
-export function hidden(text: string, secret: string): string {
-  return text.replaceAll(secret, "[hidden]");
-}
-
 export function refusedSignIn(
   reply: { status: number; code: string | null },
   source: string,

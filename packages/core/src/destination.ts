@@ -1,6 +1,6 @@
 import type { Destination } from "./contracts";
 import type { Discovery } from "./discovery";
-import type { LoginProject, Prerequisite, PublisherPart } from "./login";
+import type { LoginProject, Prerequisite } from "./login";
 
 export interface PublishTarget {
   readonly to: string;
@@ -40,7 +40,7 @@ export interface DestinationKind<
   readonly signInVariables?: readonly string[];
   readonly writeNote?: string;
   readonly revokeNote?: string;
-  publisher?(host: H, folder: string): Promise<PublisherPart<P>>;
+  publisher?(host: H, folder: string): Promise<Partial<P>>;
   prerequisites?(project: LoginProject<T>, host: H): Promise<readonly Prerequisite[]>;
   discovery?: Discovery<H>;
   connect(target: T, publisher: P): Destination;

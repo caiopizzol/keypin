@@ -33,7 +33,6 @@ export const convexDeployment: DestinationKind<ConvexTarget, ConvexPublisher, Co
   login: () => `the deploy key in ${TOKEN_VARIABLE}`,
   signInVariables: [TOKEN_VARIABLE],
   writeNote: INVALIDATES,
-  publisher: async (host) => ({ fields: { signInEnv: host.env } }),
   prerequisites: async ({ targets }, host) => (targets.length ? prerequisites(host.env) : []),
   connect: ({ url }, { signInEnv }) =>
     new ConvexEnvDestination({ url, key: () => convexSignIn(signInEnv).key() }),

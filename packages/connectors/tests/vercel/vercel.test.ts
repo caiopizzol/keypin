@@ -5,7 +5,6 @@ import { onePasswordVault } from "../../src/onepassword/index";
 import {
   TOKEN_VARIABLE,
   VercelEnvDestination,
-  VercelSignInFailed,
   vercelProject,
   vercelSignIn,
 } from "../../src/vercel/index";
@@ -213,12 +212,11 @@ describe("refusals", () => {
 
 describe("sign-in", () => {
   test("reads the token from KEYPIN_VERCEL_TOKEN", async () => {
-    expect(await vercelSignIn({ [TOKEN_VARIABLE]: ` ${TOKEN} ` }).token()).toBe(TOKEN);
+    expect(await vercelSignIn.token({ [TOKEN_VARIABLE]: ` ${TOKEN} ` })).toBe(TOKEN);
   });
 
   test("without it, says how to make one, and that VERCEL_TOKEN isn't used", async () => {
-    const failed = await caught(vercelSignIn({ VERCEL_TOKEN: TOKEN }).token());
-    assert(failed instanceof VercelSignInFailed);
+    const failed = await caught(vercelSignIn.token({ VERCEL_TOKEN: TOKEN }));
     expect(failed.message).toContain(`${TOKEN_VARIABLE}, which isn't set`);
     expect(failed.message).toContain("VERCEL_TOKEN is set, but keypin doesn't sign in with it");
     expectNoneOf([TOKEN], failed);
@@ -233,12 +231,11 @@ describe("sign-in", () => {
     } as const;
     const destination = vercelProject.connect(target, { signInEnv: {} });
     const failed = await caught(destination.checkAccount());
-    assert(failed instanceof VercelSignInFailed);
     expect(failed.message).toContain(TOKEN_VARIABLE);
   });
 
   test("an empty token is refused", async () => {
-    const failed = await caught(vercelSignIn({ [TOKEN_VARIABLE]: " " }).token());
+    const failed = await caught(vercelSignIn.token({ [TOKEN_VARIABLE]: " " }));
     expect(failed.message).toContain("is set but empty");
   });
 

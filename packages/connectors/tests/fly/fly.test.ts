@@ -1,13 +1,7 @@
 import { assert, describe, expect, test } from "vite-plus/test";
 import { type Fetch, readSecretspec, Secret } from "@keypin/core";
 import { expectNoneOf } from "@keypin/core/testing";
-import {
-  FlySecretsDestination,
-  FlySignInFailed,
-  flyApp,
-  flySignIn,
-  TOKEN_VARIABLE,
-} from "../../src/fly/index";
+import { FlySecretsDestination, flyApp, flySignIn, TOKEN_VARIABLE } from "../../src/fly/index";
 import { type FakeFly, flyFetch } from "../../src/fly/testing";
 import { onePasswordVault } from "../../src/onepassword/index";
 
@@ -166,12 +160,11 @@ describe("refusals", () => {
 
 describe("sign-in", () => {
   test("reads the token from KEYPIN_FLY_API_TOKEN, FlyV1 prefix and all", async () => {
-    expect(await flySignIn({ [TOKEN_VARIABLE]: ` ${DEPLOY} ` }).token()).toBe(DEPLOY);
+    expect(await flySignIn.token({ [TOKEN_VARIABLE]: ` ${DEPLOY} ` })).toBe(DEPLOY);
   });
 
   test("without it, says how to make one, and that FLY_API_TOKEN isn't used", async () => {
-    const failed = await caught(flySignIn({ FLY_API_TOKEN: DEPLOY }).token());
-    assert(failed instanceof FlySignInFailed);
+    const failed = await caught(flySignIn.token({ FLY_API_TOKEN: DEPLOY }));
     expect(failed.message).toContain(`${TOKEN_VARIABLE}, which isn't set`);
     expect(failed.message).toContain("FLY_API_TOKEN is set, but keypin doesn't sign in with it");
     expect(failed.message).toContain("fly tokens create deploy");
@@ -179,7 +172,7 @@ describe("sign-in", () => {
   });
 
   test("an empty token is refused", async () => {
-    const failed = await caught(flySignIn({ [TOKEN_VARIABLE]: " " }).token());
+    const failed = await caught(flySignIn.token({ [TOKEN_VARIABLE]: " " }));
     expect(failed.message).toContain("is set but empty");
   });
 
@@ -188,7 +181,7 @@ describe("sign-in", () => {
   test("the account check stops without a token, before any request", async () => {
     const destination = flyApp.connect(target, { signInEnv: {} });
     const failed = await caught(destination.checkAccount());
-    assert(failed instanceof FlySignInFailed);
+    expect(failed.message).toContain(TOKEN_VARIABLE);
   });
 
   test("check lists the sign-in step only when a key publishes to Fly.io", async () => {

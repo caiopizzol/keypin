@@ -1,31 +1,17 @@
+import { tokenSignIn } from "@keypin/core";
+
 export const TOKEN_VARIABLE = "KEYPIN_CONVEX_DEPLOY_KEY";
 export const SETTINGS_PAGE = "https://dashboard.convex.dev/deployment/settings";
 export const PERMISSION = "deployment:env:write";
 
-export class ConvexSignInFailed extends Error {}
-
-interface ConvexSignIn {
-  key(): Promise<string>;
-}
-
-export function convexSignIn(env: Readonly<Record<string, string | undefined>>): ConvexSignIn {
-  const value = env[TOKEN_VARIABLE];
-  return {
-    key: async () => {
-      const key = value?.trim() ?? "";
-      if (key) return key;
-      throw new ConvexSignInFailed(signInProblem(env));
-    },
-  };
-}
-
-export function signInProblem(env: Readonly<Record<string, string | undefined>>): string {
-  const set = env[TOKEN_VARIABLE] === undefined ? "isn't set" : "is set but empty";
-  const ambient = env.CONVEX_DEPLOY_KEY
-    ? "; CONVEX_DEPLOY_KEY is set, but keypin doesn't sign in with it, so it stays a key secretspec.toml can declare"
-    : "";
-  return `keypin signs in to Convex with ${TOKEN_VARIABLE}, which ${set}${ambient}. Generate a deploy key with ${PERMISSION} in the deployment's settings (${SETTINGS_PAGE}) and set ${TOKEN_VARIABLE}; keypin doesn't read the npx convex login`;
-}
+export const convexSignIn = tokenSignIn({
+  name: "Convex",
+  variable: TOKEN_VARIABLE,
+  ambient: ["CONVEX_DEPLOY_KEY"],
+  needs: `a Convex deploy key with ${PERMISSION} (${SETTINGS_PAGE})`,
+  create: `Generate a deploy key with ${PERMISSION} in the deployment's settings (${SETTINGS_PAGE})`,
+  login: "npx convex",
+});
 
 type KeyKind =
   | { kind: "deployment"; type: string; name: string }

@@ -3,7 +3,6 @@ import { type Fetch, readSecretspec, Secret } from "@keypin/core";
 import { expectNoneOf } from "@keypin/core/testing";
 import {
   NetlifyEnvDestination,
-  NetlifySignInFailed,
   netlifyProject,
   netlifySignIn,
   TOKEN_VARIABLE,
@@ -191,12 +190,11 @@ describe("refusals", () => {
 
 describe("sign-in", () => {
   test("reads the token from KEYPIN_NETLIFY_TOKEN", async () => {
-    expect(await netlifySignIn({ [TOKEN_VARIABLE]: ` ${TOKEN} ` }).token()).toBe(TOKEN);
+    expect(await netlifySignIn.token({ [TOKEN_VARIABLE]: ` ${TOKEN} ` })).toBe(TOKEN);
   });
 
   test("without it, says how to make one, and that NETLIFY_AUTH_TOKEN isn't used", async () => {
-    const failed = await caught(netlifySignIn({ NETLIFY_AUTH_TOKEN: TOKEN }).token());
-    assert(failed instanceof NetlifySignInFailed);
+    const failed = await caught(netlifySignIn.token({ NETLIFY_AUTH_TOKEN: TOKEN }));
     expect(failed.message).toContain(`${TOKEN_VARIABLE}, which isn't set`);
     expect(failed.message).toContain(
       "NETLIFY_AUTH_TOKEN is set, but keypin doesn't sign in with it",
@@ -205,7 +203,7 @@ describe("sign-in", () => {
   });
 
   test("an empty token is refused", async () => {
-    const failed = await caught(netlifySignIn({ [TOKEN_VARIABLE]: " " }).token());
+    const failed = await caught(netlifySignIn.token({ [TOKEN_VARIABLE]: " " }));
     expect(failed.message).toContain("is set but empty");
   });
 
@@ -219,7 +217,6 @@ describe("sign-in", () => {
   test("the account check stops without a token, before any request", async () => {
     const destination = netlifyProject.connect(target, { signInEnv: {} });
     const failed = await caught(destination.checkAccount());
-    assert(failed instanceof NetlifySignInFailed);
     expect(failed.message).toContain(TOKEN_VARIABLE);
   });
 

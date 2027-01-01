@@ -3,7 +3,6 @@ import { type Fetch, readSecretspec, Secret } from "@keypin/core";
 import { expectNoneOf } from "@keypin/core/testing";
 import {
   ConvexEnvDestination,
-  ConvexSignInFailed,
   convexDeployment,
   convexSignIn,
   TOKEN_VARIABLE,
@@ -160,12 +159,11 @@ describe("refusals", () => {
 
 describe("sign-in", () => {
   test("reads the deploy key from KEYPIN_CONVEX_DEPLOY_KEY", async () => {
-    expect(await convexSignIn({ [TOKEN_VARIABLE]: ` ${KEY} ` }).key()).toBe(KEY);
+    expect(await convexSignIn.token({ [TOKEN_VARIABLE]: ` ${KEY} ` })).toBe(KEY);
   });
 
   test("without it, says how to make one, and that CONVEX_DEPLOY_KEY isn't used", async () => {
-    const failed = await caught(convexSignIn({ CONVEX_DEPLOY_KEY: KEY }).key());
-    assert(failed instanceof ConvexSignInFailed);
+    const failed = await caught(convexSignIn.token({ CONVEX_DEPLOY_KEY: KEY }));
     expect(failed.message).toContain(`${TOKEN_VARIABLE}, which isn't set`);
     expect(failed.message).toContain(
       "CONVEX_DEPLOY_KEY is set, but keypin doesn't sign in with it",
@@ -174,7 +172,7 @@ describe("sign-in", () => {
   });
 
   test("an empty key is refused", async () => {
-    const failed = await caught(convexSignIn({ [TOKEN_VARIABLE]: " " }).key());
+    const failed = await caught(convexSignIn.token({ [TOKEN_VARIABLE]: " " }));
     expect(failed.message).toContain("is set but empty");
   });
 
@@ -183,7 +181,7 @@ describe("sign-in", () => {
   test("the account check stops without a key, before any request", async () => {
     const destination = convexDeployment.connect(target, { signInEnv: {} });
     const failed = await caught(destination.checkAccount());
-    assert(failed instanceof ConvexSignInFailed);
+    expect(failed.message).toContain(TOKEN_VARIABLE);
   });
 
   test("check lists the sign-in step only when a key publishes to Convex", async () => {

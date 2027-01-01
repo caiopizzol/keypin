@@ -4,7 +4,6 @@ import { expectNoneOf } from "@keypin/core/testing";
 import { onePasswordVault } from "../../src/onepassword/index";
 import {
   SupabaseSecretsDestination,
-  SupabaseSignInFailed,
   supabaseFunctions,
   supabaseSignIn,
   TOKEN_VARIABLE,
@@ -146,12 +145,11 @@ describe("refusals", () => {
 
 describe("sign-in", () => {
   test("reads the token from KEYPIN_SUPABASE_ACCESS_TOKEN", async () => {
-    expect(await supabaseSignIn({ [TOKEN_VARIABLE]: ` ${TOKEN} ` }).token()).toBe(TOKEN);
+    expect(await supabaseSignIn.token({ [TOKEN_VARIABLE]: ` ${TOKEN} ` })).toBe(TOKEN);
   });
 
   test("without it, says how to make one, and that SUPABASE_ACCESS_TOKEN isn't used", async () => {
-    const failed = await caught(supabaseSignIn({ SUPABASE_ACCESS_TOKEN: TOKEN }).token());
-    assert(failed instanceof SupabaseSignInFailed);
+    const failed = await caught(supabaseSignIn.token({ SUPABASE_ACCESS_TOKEN: TOKEN }));
     expect(failed.message).toContain(`${TOKEN_VARIABLE}, which isn't set`);
     expect(failed.message).toContain("SUPABASE_ACCESS_TOKEN is set, but keypin doesn't sign in");
     expect(failed.message).toContain("Edge Function Secrets Read-write");
@@ -159,7 +157,7 @@ describe("sign-in", () => {
   });
 
   test("an empty token is refused", async () => {
-    const failed = await caught(supabaseSignIn({ [TOKEN_VARIABLE]: " " }).token());
+    const failed = await caught(supabaseSignIn.token({ [TOKEN_VARIABLE]: " " }));
     expect(failed.message).toContain("is set but empty");
   });
 
@@ -167,7 +165,7 @@ describe("sign-in", () => {
     const target = { to: "supabase-functions", account: REF } as const;
     const destination = supabaseFunctions.connect(target, { signInEnv: {} });
     const failed = await caught(destination.checkAccount());
-    assert(failed instanceof SupabaseSignInFailed);
+    expect(failed.message).toContain(TOKEN_VARIABLE);
   });
 
   test("check lists the sign-in step only when a key publishes to Supabase", async () => {

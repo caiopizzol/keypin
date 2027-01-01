@@ -2,7 +2,8 @@
 
 `keypin rotate <VARIABLE>` makes a new key at the provider and publishes it to the key's destinations.
 
-Give the key an `issuer` so keypin can make the new key. This is Resend's; each section below shows another provider's:
+Give the key an `issuer` so keypin can make the new key. A Resend key limited to one domain also needs `domain_id`, or
+its replacement can send from every domain. This is Resend's table; each section below shows another provider's:
 
 ```toml
 [profiles.production]
@@ -18,9 +19,8 @@ Without an issuer, rotate by hand:
 
 1. Make a new value at the provider.
 2. Save it with `secretspec set <VARIABLE> --profile production`, and set its rotated date to today. For a `ref`
-   secretspec only reads, such as
-   [AWS Secrets Manager's](../integrations/vaults/aws-secrets-manager.md#addresses), change it in the vault,
-   keeping a JSON secret's other keys, and set the date as that page says.
+   secretspec only reads, such as [AWS Secrets Manager's](../integrations/vaults/aws-secrets-manager.md#addresses),
+   change it in the vault, keeping a JSON secret's other keys, and set the date as that page says.
 3. Run `keypin publish <VARIABLE>`.
 4. Once everything uses the new value, revoke the old one at the provider.
 

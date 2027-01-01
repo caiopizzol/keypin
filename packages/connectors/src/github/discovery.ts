@@ -178,7 +178,7 @@ async function lookUp(
   if (origin && "repo" in origin) {
     github.repo = origin.repo;
     if (uses) {
-      login = await configuredLogin(host, project);
+      login = await configuredLogin(host, project.root);
       const read = await reading(origin.repo);
       github.read = read;
       const repo = "repo" in read ? read.repo : origin.repo;
@@ -233,11 +233,11 @@ async function lookUp(
   };
 }
 
-async function configuredLogin(host: WorkflowHost, project: ProjectReader) {
-  return (await host.git(project.root, ["config", "--get", "github.account"]))?.trim() || null;
+export async function configuredLogin(host: WorkflowHost, folder: string): Promise<string | null> {
+  return (await host.git(folder, ["config", "--get", "github.account"]))?.trim() || null;
 }
 
-function describeLogin(login: string | null): string {
+export function describeLogin(login: string | null): string {
   return login === null ? "the active gh login" : `${login} (git config github.account)`;
 }
 

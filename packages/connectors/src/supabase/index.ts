@@ -1,6 +1,5 @@
 export { supabaseIssuer } from "./kind";
-export { type SupabaseFunctionsTarget, type SupabaseSpec } from "./rules";
-export { SupabaseIssuer, type SupabaseIssuerOptions } from "./supabase";
-export { SupabaseSecretsDestination, type SupabaseSecretsOptions } from "./functions";
-export { supabaseFunctions, type SupabaseHost, type SupabasePublisher } from "./kind-functions";
+export { SupabaseIssuer } from "./supabase";
+export { SupabaseSecretsDestination } from "./functions";
+export { supabaseFunctions } from "./kind-functions";
 export { SupabaseSignInFailed, supabaseSignIn, TOKEN_VARIABLE } from "./token";

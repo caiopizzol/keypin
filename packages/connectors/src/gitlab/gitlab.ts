@@ -32,14 +32,6 @@ export interface GitLabVariablesOptions {
 }
 
 type Reply = { status: number; body: Record<string, unknown> };
-type Listed = {
-  key: string;
-  environmentScope: string;
-  masked: boolean;
-  hidden: boolean;
-  protected: boolean;
-  raw: boolean;
-};
 
 export class GitLabVariablesDestination implements Destination {
   readonly #owner: Owner;
@@ -169,11 +161,11 @@ export class GitLabVariablesDestination implements Destination {
     };
   }
 
-  async #existing(name: string): Promise<Listed | null> {
+  async #existing(name: string): Promise<{ raw: boolean } | null> {
     let after: string | null = null;
     do {
       const page = await this.#graphql(
-        `query($path: ID!, $after: String) { ${this.#owner}(fullPath: $path) { ciVariables(first: 100, after: $after) { nodes { key environmentScope masked hidden protected raw } pageInfo { hasNextPage endCursor } } } }`,
+        `query($path: ID!, $after: String) { ${this.#owner}(fullPath: $path) { ciVariables(first: 100, after: $after) { nodes { key environmentScope raw } pageInfo { hasNextPage endCursor } } } }`,
         { path: this.#path, after },
       );
       if (page.status !== 200) throw failure("POST", "/api/graphql", page);
@@ -187,15 +179,7 @@ export class GitLabVariablesDestination implements Destination {
       const mine = nodes
         .filter(isRecord)
         .find((v) => v.key === name && (v.environmentScope ?? "*") === this.#scope);
-      if (mine)
-        return {
-          key: name,
-          environmentScope: this.#scope,
-          masked: mine.masked === true,
-          hidden: mine.hidden === true,
-          protected: mine.protected === true,
-          raw: mine.raw !== false,
-        };
+      if (mine) return { raw: mine.raw !== false };
       const info = objectField(variables, "pageInfo");
       after =
         info.hasNextPage === true && typeof info.endCursor === "string" ? info.endCursor : null;

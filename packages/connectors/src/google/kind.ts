@@ -121,7 +121,7 @@ export const googleSecretManager: DestinationKind<
   signInVariables: [CREDENTIALS_VARIABLE],
   writeNote: NEW_REVISION,
   revokeNote: NEW_REVISION,
-  publisher: async (host) => ({ fields: { googleLogin: shared(host) } }),
+  publisher: async (host) => ({ googleLogin: shared(host) }),
   prerequisites: async ({ targets }, host) => (targets.length ? prerequisites(host) : []),
   connect: ({ project, secret }, { googleLogin, signInEnv, signInVariables: signIn }) =>
     new SecretManagerDestination({

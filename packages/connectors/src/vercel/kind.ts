@@ -34,7 +34,6 @@ export const vercelProject: DestinationKind<VercelTarget, VercelPublisher, Verce
   signInVariables: [TOKEN_VARIABLE],
   writeNote: REDEPLOY,
   revokeNote: REDEPLOY,
-  publisher: async (host) => ({ fields: { signInEnv: host.env } }),
   prerequisites: async ({ targets }, host) => (targets.length ? prerequisites(host.env) : []),
   connect: ({ account, project, environment }, { signInEnv }) =>
     new VercelEnvDestination({

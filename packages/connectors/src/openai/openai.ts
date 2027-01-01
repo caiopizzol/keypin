@@ -33,7 +33,6 @@ interface Reply {
 
 interface ProjectKey {
   id: string;
-  name: string;
   redacted: string;
   owner: { type: string; id: string; name: string };
   lifetime: number | null;
@@ -340,7 +339,6 @@ function projectKey(item: unknown): ProjectKey[] {
   return [
     {
       id: item.id,
-      name: typeof item.name === "string" ? item.name : item.id,
       redacted: typeof item.redacted_value === "string" ? item.redacted_value : "",
       owner: { type, id, name: typeof who.name === "string" && who.name ? who.name : id },
       lifetime,

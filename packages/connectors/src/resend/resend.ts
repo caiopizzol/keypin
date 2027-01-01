@@ -57,7 +57,7 @@ export class ResendIssuer implements Issuer {
     this.#passed = false;
     const list = await this.#request("GET", "/api-keys");
     if (list.status !== 200) return refused(list);
-    const ids = keysOf(list).map((key) => key.id);
+    const ids = keysOf(list);
     let facts = `the admin key lists ${ids.length} API key${ids.length === 1 ? "" : "s"}`;
     if (this.#domainId !== undefined) {
       const domain = await this.#request("GET", `/domains/${encodeURIComponent(this.#domainId)}`);
@@ -173,7 +173,7 @@ export class ResendIssuer implements Issuer {
   async has(id: string): Promise<boolean> {
     const list = await this.#request("GET", "/api-keys");
     if (list.status !== 200) throw failure("GET", "/api-keys", list);
-    return keysOf(list).some((key) => key.id === id);
+    return keysOf(list).includes(id);
   }
 
   async #vaultKey(
@@ -186,7 +186,7 @@ export class ResendIssuer implements Issuer {
   > {
     const reply = await this.#request("GET", "/api-keys", undefined, current);
     const kind = errorName(reply);
-    if (reply.status === 200) return { kind: "listed", ids: keysOf(reply).map((key) => key.id) };
+    if (reply.status === 200) return { kind: "listed", ids: keysOf(reply) };
     if (reply.status === 401 && kind === "restricted_api_key") return { kind: "sending" };
     if (reply.status === 403 && kind === "restricted_api_key")
       return { kind: "disabled", why: "isn't active" };
@@ -238,10 +238,10 @@ function refused(reply: Reply): IssuerCheck {
   throw failure("GET", "/api-keys", reply);
 }
 
-function keysOf(reply: Reply): { id: string; name: unknown }[] {
+function keysOf(reply: Reply): string[] {
   const keys = Array.isArray(reply.body.data) ? reply.body.data : [];
   return keys.flatMap((key: unknown) =>
-    isRecord(key) && typeof key.id === "string" ? [{ id: key.id, name: key.name }] : [],
+    isRecord(key) && typeof key.id === "string" ? [key.id] : [],
   );
 }
 

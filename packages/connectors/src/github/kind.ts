@@ -1,5 +1,5 @@
 import { type DestinationKind, type Prerequisite, sentence } from "@keypin/core";
-import { workflowDiscovery, type WorkflowHost } from "./discovery";
+import { configuredLogin, describeLogin, workflowDiscovery, type WorkflowHost } from "./discovery";
 import { GitHubSecretDestination } from "./github";
 import { githubActionsRules, type GitHubTarget } from "./rules";
 import { envTokens, ghToken, tokenOnly } from "./token";
@@ -13,10 +13,6 @@ export interface GitHubPublisher {
 export interface GitHubHost extends WorkflowHost {
   readonly env: Readonly<Record<string, string | undefined>>;
   ghLogin(login: string | null): Promise<"ok" | "not installed" | "not logged in">;
-}
-
-async function configuredLogin(host: GitHubHost, folder: string): Promise<string | null> {
-  return (await host.git(folder, ["config", "--get", "github.account"]))?.trim() || null;
 }
 
 const SIGN_IN = "gh auth login --hostname github.com";
@@ -65,11 +61,8 @@ export const githubActions: DestinationKind<GitHubTarget, GitHubPublisher, GitHu
   ...githubActionsRules,
   where: ({ repo, environment }) =>
     `${repo}${environment === undefined ? "" : ` (environment ${environment})`}`,
-  login: (_target, { githubLogin }) =>
-    githubLogin === null ? "the active gh login" : `${githubLogin} (git config github.account)`,
-  publisher: async (host, folder) => ({
-    fields: { githubLogin: await configuredLogin(host, folder) },
-  }),
+  login: (_target, { githubLogin }) => describeLogin(githubLogin),
+  publisher: async (host, folder) => ({ githubLogin: await configuredLogin(host, folder) }),
   discovery: workflowDiscovery,
   prerequisites: async ({ folder, targets, used }, host) =>
     used || targets.length ? ghPrerequisites(host, folder) : [],

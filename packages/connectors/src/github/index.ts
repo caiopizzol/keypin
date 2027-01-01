@@ -4,5 +4,4 @@ export { ghToken } from "./token";
 export { listRepoSecrets } from "./list";
 export { sshHostname } from "./ssh";
 export { workflowRefs } from "./workflows";
-export { type GitHubHost, githubActions, type GitHubPublisher } from "./kind";
-export { type GitHubTarget } from "./rules";
+export { githubActions } from "./kind";

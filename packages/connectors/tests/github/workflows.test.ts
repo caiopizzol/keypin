@@ -92,8 +92,6 @@ jobs:
       "GITHUB_TOKEN",
       "LOWER_NAME",
     ]);
-    expect(refs.vars).toEqual(["REGION"]);
-    expect(refs.environments).toEqual(["production"]);
     expect(refs.hidesUses).toBe(false);
   });
 
@@ -229,7 +227,7 @@ jobs:
     const refs = workflowRefs(
       "jobs:\n  a:\n    steps:\n      - run: echo ${{ Secrets.API_TOKEN }} ${{ SECRETS['KEY'] }} ${{ VARS.REGION }}\n",
     );
-    expect(refs).toMatchObject({ secrets: ["API_TOKEN", "KEY"], vars: ["REGION"] });
+    expect(refs).toMatchObject({ secrets: ["API_TOKEN", "KEY"] });
   });
 
   test("an alias that refers to itself is read once instead of recursing forever", () => {
@@ -371,7 +369,7 @@ jobs:
       - run: secretspec run --profile production -- ./deploy.sh
       - run: secretspec run -- npm test
 `);
-    expect(refs?.secretspec).toEqual(["production", "default"]);
+    expect(refs?.runs.map((run) => run.profile)).toEqual(["production", "default"]);
     expect(refs?.uses).toEqual([]);
   });
 

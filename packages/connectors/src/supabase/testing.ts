@@ -85,7 +85,6 @@ export function supabaseFetch(fake: FakeSupabase): Fetch {
     const id = decodeURIComponent(pathname.slice(keys.length + 1));
     const key = world.keys.find((listed) => listed.id === id);
     if (!key) return missing();
-    if (init.method === "GET") return reply(200, shown(key));
     if (init.method !== "DELETE") return missing();
     fake.world.save({ ...world, keys: world.keys.filter((listed) => listed.id !== id) });
     fake.effect(`supabase revoke ${id}`);

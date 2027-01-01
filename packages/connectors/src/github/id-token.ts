@@ -1,7 +1,6 @@
-import { type Fetch, type IdToken, NoIdToken, parseObject } from "@keypin/core";
+import { type Fetch, type IdToken, NoIdToken, OIDC_TOKEN_REQUEST, parseObject } from "@keypin/core";
 
-const REQUEST_URL = "ACTIONS_ID_TOKEN_REQUEST_URL";
-const REQUEST_TOKEN = "ACTIONS_ID_TOKEN_REQUEST_TOKEN";
+const [REQUEST_URL, REQUEST_TOKEN] = OIDC_TOKEN_REQUEST;
 
 export function githubIdToken(
   env: Readonly<Record<string, string | undefined>>,

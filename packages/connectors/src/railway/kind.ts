@@ -34,7 +34,6 @@ export const railwayService: DestinationKind<RailwayTarget, RailwayPublisher, Ra
   signInVariables: [TOKEN_VARIABLE],
   writeNote: REDEPLOY,
   revokeNote: REDEPLOY,
-  publisher: async (host) => ({ fields: { signInEnv: host.env } }),
   prerequisites: async ({ targets }, host) => (targets.length ? prerequisites(host.env) : []),
   connect: ({ account, environment, service }, { signInEnv }) =>
     new RailwayVariablesDestination({

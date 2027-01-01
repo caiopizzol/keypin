@@ -81,7 +81,7 @@ async function destinationLogins(
   for (const { entry } of covered)
     for (const target of entry.publish) places.set(checkId(target, deps.destinations), target);
   if (!places.size) return;
-  const { publisher } = await publisherFor([...places.values()], deps);
+  const publisher = await publisherFor([...places.values()], deps);
   for (const target of places.values()) {
     const where = kindOf(deps.destinations, target.to).named(target);
     try {

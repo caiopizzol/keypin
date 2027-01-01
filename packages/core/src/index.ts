@@ -1,5 +1,5 @@
 export { adoptionFor, isCheckName, provesAdoption } from "./adoption";
-export { Secret, generationOf, hashText, keyIdText, type Generation } from "./secret";
+export { Secret, generationOf, keyIdText, type Generation } from "./secret";
 export { type Fetch } from "./fetch";
 export { type IdToken, NoIdToken } from "./id-token";
 export {
@@ -50,9 +50,8 @@ export {
   type IssuerSpec,
   readsAdminExpiry,
 } from "./issuer";
-export { type ExpiryVerdict, judgeExpiry } from "./expiry";
+export { judgeExpiry } from "./expiry";
 export {
-  envFileProfile,
   envFlag,
   ignores,
   isEnvironmentName,
@@ -81,7 +80,7 @@ export {
 export { type Files } from "./files";
 export { messageOf } from "./error";
 export { isRecord, objectField, parseObject } from "./record";
-export { loadRegistry, register, unregister, type Registry } from "./registry";
+export { loadRegistry, register, unregister } from "./registry";
 export {
   emptyState,
   type Issued,
@@ -118,7 +117,6 @@ export {
   type StatusEntryRead,
   statusDates,
   statusEntries,
-  type StatusFile,
   statusFile,
   writeStatusFile,
 } from "./status-file";
@@ -137,8 +135,8 @@ export {
   waitsForRevoke,
   writeRotationFile,
 } from "./rotation-file";
-export { type DateProblem, type DueChoice, dueKeys, dueRefs, type Progress } from "./due";
-export { envFileKind, envFileSuffix, envNames, envValues, type EnvFileKind } from "./dotenv";
+export { type DueChoice, dueKeys, dueRefs, type Progress } from "./due";
+export { envFileKind, envFileSuffix, envNames, envValues } from "./dotenv";
 export {
   type Discovered,
   type Discovery,
@@ -148,37 +146,27 @@ export {
   type KeypinPin,
   type MapView,
   type Needs,
-  type OnlyFrom,
   type Place,
-  type ProjectEntry,
   type ProjectFiles,
   type ProjectReader,
-  type Scanned,
-  type Slot,
   type RepoRead,
   type StoreRead,
 } from "./discovery";
 export {
-  type LoginProject,
   type NewKeys,
   type Prerequisite,
-  type PrerequisiteStatus,
-  type PublisherPart,
   type SecretspecAt,
   type SecretspecProvider,
   sentence,
   type VaultKind,
   type VaultKinds,
   type VaultRules,
-  type VaultUse,
 } from "./login";
 export {
   findGaps,
   providerLines,
   type Fix,
   type Gaps,
-  type LocalFile,
-  type Need,
   type ProjectScan,
   type ProviderLines,
 } from "./gaps";

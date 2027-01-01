@@ -4,7 +4,7 @@ import { type EnvEntry, type KeyEntry, type KeysMap, pairedWith } from "./map";
 
 export type Progress = { kind: "unfinished" | "waiting"; since: string; revokes: boolean } | null;
 
-export type DateProblem = "missing" | "unread";
+type DateProblem = "missing" | "unread";
 
 export type DueChoice =
   | { keyId: KeyId; action: "rotate" | "finish"; why: string }

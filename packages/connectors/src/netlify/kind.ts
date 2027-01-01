@@ -34,7 +34,6 @@ export const netlifyProject: DestinationKind<NetlifyTarget, NetlifyPublisher, Ne
   signInVariables: [TOKEN_VARIABLE],
   writeNote: REBUILD,
   revokeNote: REBUILD,
-  publisher: async (host) => ({ fields: { signInEnv: host.env } }),
   prerequisites: async ({ targets }, host) => (targets.length ? prerequisites(host.env) : []),
   connect: ({ account, project, context }, { signInEnv }) =>
     new NetlifyEnvDestination({

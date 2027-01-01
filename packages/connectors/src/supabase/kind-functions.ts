@@ -38,7 +38,6 @@ export const supabaseFunctions: DestinationKind<
   login: () => `the token in ${TOKEN_VARIABLE}`,
   signInVariables: [TOKEN_VARIABLE],
   writeNote: LIVE,
-  publisher: async (host) => ({ fields: { signInEnv: host.env } }),
   prerequisites: async ({ targets }, host) => (targets.length ? prerequisites(host.env) : []),
   connect: ({ account }, { signInEnv }) =>
     new SupabaseSecretsDestination({

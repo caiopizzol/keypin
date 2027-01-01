@@ -89,8 +89,6 @@ export function elevenlabsFetch(fake: FakeElevenLabs): Fetch {
     const many = /^\/v1\/service-accounts\/([^/]+)\/api-keys$/.exec(pathname);
     const account = fake.accounts.find((a) => a.id === decodeURIComponent(many?.[1] ?? ""));
     if (many && !account) return reply(404, { detail: { code: "not_found", status: "not_found" } });
-    if (many && account && init.method === "GET")
-      return reply(200, { "api-keys": keys.filter((k) => k.account === account.id).map(listed) });
     if (many && account && init.method === "POST") {
       if (fake.failCreate !== undefined)
         return reply(fake.failCreate, { detail: { code: "internal_error", message: token } });

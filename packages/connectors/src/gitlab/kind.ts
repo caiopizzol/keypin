@@ -50,7 +50,6 @@ export const gitlabProject: DestinationKind<GitLabProjectTarget, GitLabPublisher
   login: ({ host }, publisher) => loginOf(host, publisher),
   signInVariables: [TOKEN_VARIABLE],
   writeNote: NEXT_PIPELINE,
-  publisher: async (host) => ({ fields: { signInEnv: host.env } }),
   prerequisites: async ({ targets }, host) => (targets.length ? prerequisites(host.env) : []),
   connect: ({ project, host, environment_scope }, publisher) => {
     const login = signIn(host, publisher);
@@ -71,7 +70,6 @@ export const gitlabGroup: DestinationKind<GitLabGroupTarget, GitLabPublisher, Gi
   login: ({ host }, publisher) => loginOf(host, publisher),
   signInVariables: [TOKEN_VARIABLE],
   writeNote: NEXT_PIPELINE,
-  publisher: async (host) => ({ fields: { signInEnv: host.env } }),
   prerequisites: async ({ targets }, host) => (targets.length ? prerequisites(host.env) : []),
   connect: ({ group, host }, publisher) => {
     const login = signIn(host, publisher);

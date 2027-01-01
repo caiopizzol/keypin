@@ -17,7 +17,7 @@ describe("the issuer contract", () => {
     };
     return {
       issuer: new ResendIssuer({
-        admin: async () => new Secret(admin),
+        admin: new Secret(admin),
         permission: "sending_access",
         fetch: resendFetch(fake),
       }),
@@ -35,7 +35,7 @@ describe("the issuer contract", () => {
 describe("the fake Resend", () => {
   test("never hands out an ID or token twice, even after another key is revoked", async () => {
     const issuer = new ResendIssuer({
-      admin: async () => new Secret("re_admin"),
+      admin: new Secret("re_admin"),
       permission: "sending_access",
       fetch: resendFetch({
         tokenPrefix: "re_fake_",

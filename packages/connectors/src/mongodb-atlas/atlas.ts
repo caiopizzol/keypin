@@ -33,7 +33,7 @@ const LONGEST_WAIT_MS = 5000;
 const POLLS = 60;
 
 export interface AtlasIssuerOptions {
-  admin: () => Promise<Secret>;
+  admin: Secret;
   clientId: string;
   projectId: string;
   fetch?: Fetch;
@@ -53,7 +53,7 @@ interface Copy {
 type Refusal = Extract<IssuerCheck, { ok: false }>;
 
 export class AtlasIssuer implements Issuer {
-  readonly #admin: () => Promise<Secret>;
+  readonly #admin: Secret;
   readonly #clientId: string;
   readonly #projectId: string;
   readonly #password: () => string;
@@ -309,7 +309,7 @@ export class AtlasIssuer implements Issuer {
 
   async #signIn(): Promise<Refusal | null> {
     if (this.#token && this.#token.until > this.#now()) return null;
-    const secret = (await this.#admin()).reveal().trim();
+    const secret = this.#admin.reveal().trim();
     if (/(^|:)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(secret))
       return {
         ok: false,

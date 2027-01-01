@@ -37,7 +37,7 @@ function neon(
   };
   const issuer = () =>
     new NeonIssuer({
-      admin: async () => new Secret(ADMIN),
+      admin: new Secret(ADMIN),
       projectId: "proj-1",
       branchId: "br-main",
       database: "appdb",
@@ -214,7 +214,7 @@ describe("which role keypin resets", () => {
       return response;
     };
     const each = new NeonIssuer({
-      admin: async () => new Secret(ADMIN),
+      admin: new Secret(ADMIN),
       projectId: "proj-1",
       branchId: "br-main",
       database: "appdb",

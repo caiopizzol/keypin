@@ -31,7 +31,7 @@ const DONE = ["finished", "skipped"];
 const FAILED = ["failed", "error", "cancelled"];
 
 export interface NeonIssuerOptions {
-  admin: () => Promise<Secret>;
+  admin: Secret;
   projectId: string;
   branchId: string;
   database: string;
@@ -42,14 +42,13 @@ export interface NeonIssuerOptions {
 
 export class NeonIssuer implements Issuer {
   readonly createResetsOld = true;
-  readonly #admin: () => Promise<Secret>;
+  readonly #admin: Secret;
   readonly #projectId: string;
   readonly #branchId: string;
   readonly #database: string;
   readonly #roles: readonly [string, string];
   readonly #fetch: Fetch;
   readonly #sleep: (ms: number) => Promise<void>;
-  #key: Promise<Secret> | undefined;
   #passed = false;
   #idle: { role: string; at: string } | null = null;
   #vault: URL | null = null;
@@ -341,11 +340,10 @@ export class NeonIssuer implements Issuer {
   }
 
   async #request(method: string, path: string): Promise<Reply> {
-    this.#key ??= this.#admin();
     const response = await this.#fetch(`${API}${path}`, {
       method,
       headers: {
-        Authorization: `Bearer ${(await this.#key).reveal()}`,
+        Authorization: `Bearer ${this.#admin.reveal()}`,
         Accept: "application/json",
         "User-Agent": "keypin",
       },

@@ -35,7 +35,6 @@ function happyRoutes(): Routes {
 function issuer(routes: Routes, options: Partial<ResendIssuerOptions> = {}) {
   const requests: { method: string; url: string; headers: Record<string, string>; body: string }[] =
     [];
-  let reads = 0;
   const fetch: Fetch = async (url, init) => {
     requests.push({ method: init.method, url, headers: init.headers, body: init.body ?? "" });
     const asVault = init.headers.Authorization === `Bearer ${VAULT.reveal()}`;
@@ -49,15 +48,12 @@ function issuer(routes: Routes, options: Partial<ResendIssuerOptions> = {}) {
     });
   };
   const resend = new ResendIssuer({
-    admin: async () => {
-      reads++;
-      return new Secret(ADMIN);
-    },
+    admin: new Secret(ADMIN),
     permission: "sending_access",
     fetch,
     ...options,
   });
-  return { resend, requests, reads: () => reads };
+  return { resend, requests };
 }
 
 function expectNoSecret(...seen: unknown[]) {
@@ -70,8 +66,8 @@ function expectNoSecret(...seen: unknown[]) {
 }
 
 describe("checkAccount", () => {
-  test("lists keys with the admin key, a User-Agent, and reads the admin key once", async () => {
-    const { resend, requests, reads } = issuer(happyRoutes());
+  test("lists keys with the admin key and a User-Agent", async () => {
+    const { resend, requests } = issuer(happyRoutes());
     expect(await resend.checkAccount(null, VAULT)).toEqual({
       ok: true,
       facts: "the admin key lists 1 API key",
@@ -86,7 +82,6 @@ describe("checkAccount", () => {
       url: "https://api.resend.com/api-keys",
       headers: { Authorization: `Bearer ${ADMIN}`, "User-Agent": "keypin" },
     });
-    expect(reads()).toBe(1);
   });
 
   test("the key keypin issued last time must be listed, or the admin key is another team's", async () => {

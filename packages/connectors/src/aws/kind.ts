@@ -16,7 +16,7 @@ import { ROTATED_TAG } from "./secrets-manager";
 export const awsIssuer: IssuerKind<AwsSpec> = {
   ...awsIssuerRules,
   connect: (_spec, admin, fetch) =>
-    new AwsIssuer({ admin: async () => admin, ...(fetch === undefined ? {} : { fetch }) }),
+    new AwsIssuer({ admin, ...(fetch === undefined ? {} : { fetch }) }),
 };
 
 interface SecretsManagerHost {

@@ -6,7 +6,7 @@ export const xaiIssuer: IssuerKind<XaiSpec> = {
   ...xaiIssuerRules,
   connect: (_spec, admin, fetch) =>
     new XaiIssuer({
-      admin: async () => admin,
+      admin,
       ...(fetch === undefined ? {} : { fetch }),
     }),
 };

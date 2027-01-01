@@ -15,18 +15,17 @@ import { idOf, type Listed, listed, parseId, text, type VaultKey, vaultKey } fro
 import { failure, notManagement, type Reply, refused } from "./reply";
 
 export interface XaiIssuerOptions {
-  admin: () => Promise<Secret>;
+  admin: Secret;
   fetch?: Fetch;
   now?: () => Date;
   sleep?: (ms: number) => Promise<void>;
 }
 
 export class XaiIssuer implements Issuer {
-  readonly #admin: () => Promise<Secret>;
+  readonly #admin: Secret;
   readonly #fetch: Fetch;
   readonly #now: () => Date;
   readonly #sleep: (ms: number) => Promise<void>;
-  #key: Promise<Secret> | undefined;
   #copy: Copy | null = null;
   readonly #names = new Map<string, string>();
 
@@ -47,7 +46,7 @@ export class XaiIssuer implements Issuer {
 
   async checkAccount(currentId: string | null, current: Secret): Promise<IssuerCheck> {
     this.#copy = null;
-    if ((await this.#adminKey()).equals(current))
+    if (this.#admin.equals(current))
       return {
         ok: false,
         facts: "the admin item and the key's item hold the same key",
@@ -367,11 +366,6 @@ export class XaiIssuer implements Issuer {
     throw new Error(`xAI team ${team} lists more than ${PAGE * PAGES} API keys`);
   }
 
-  #adminKey(): Promise<Secret> {
-    this.#key ??= this.#admin();
-    return this.#key;
-  }
-
   async #request(
     base: string,
     method: string,
@@ -379,7 +373,7 @@ export class XaiIssuer implements Issuer {
     body?: unknown,
     as?: Secret,
   ): Promise<Reply> {
-    const key = as ?? (await this.#adminKey());
+    const key = as ?? this.#admin;
     const response = await this.#fetch(`${base}${path}`, {
       method,
       headers: {

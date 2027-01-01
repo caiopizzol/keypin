@@ -20,7 +20,7 @@ describe("the issuer contract", () => {
     };
     return {
       issuer: new SendGridIssuer({
-        admin: async () => new Secret(admin),
+        admin: new Secret(admin),
         fetch: sendgridFetch(fake),
       }),
       current: new Secret(OLD),

@@ -61,7 +61,7 @@ function google(
   };
   let now = new Date("2026-11-17T12:00:00Z");
   const issuer = new GoogleIssuer({
-    admin: async () => new Secret(admin),
+    admin: new Secret(admin),
     projectNumber,
     fetch,
     now: () => now,

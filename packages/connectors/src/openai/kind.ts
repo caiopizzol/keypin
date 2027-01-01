@@ -6,7 +6,7 @@ export const openaiIssuer: IssuerKind<OpenAISpec> = {
   ...openaiIssuerRules,
   connect: ({ projectId, scopes }, admin, fetch) =>
     new OpenAIIssuer({
-      admin: async () => admin,
+      admin,
       projectId,
       scopes,
       ...(fetch === undefined ? {} : { fetch }),

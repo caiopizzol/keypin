@@ -18,16 +18,15 @@ const PAGE = 100;
 const PAGES = 100;
 
 export interface OpenRouterIssuerOptions {
-  admin: () => Promise<Secret>;
+  admin: Secret;
   fetch?: Fetch;
   now?: () => Date;
 }
 
 export class OpenRouterIssuer implements Issuer {
-  readonly #admin: () => Promise<Secret>;
+  readonly #admin: Secret;
   readonly #fetch: Fetch;
   readonly #now: () => Date;
-  #key: Promise<Secret> | undefined;
   #copy: Copy | null = null;
   readonly #names = new Map<string, string>();
 
@@ -47,7 +46,7 @@ export class OpenRouterIssuer implements Issuer {
 
   async checkAccount(currentId: string | null, current: Secret): Promise<IssuerCheck> {
     this.#copy = null;
-    if ((await this.#adminKey()).equals(current))
+    if (this.#admin.equals(current))
       return {
         ok: false,
         facts: "the admin item and the key's item hold the same key",
@@ -360,13 +359,8 @@ export class OpenRouterIssuer implements Issuer {
     throw new Error(`OpenRouter GET ${path} lists more than ${PAGE * PAGES} items`);
   }
 
-  #adminKey(): Promise<Secret> {
-    this.#key ??= this.#admin();
-    return this.#key;
-  }
-
   async #request(method: string, path: string, body?: unknown, as?: Secret): Promise<Reply> {
-    const key = as ?? (await this.#adminKey());
+    const key = as ?? this.#admin;
     const response = await this.#fetch(`${API}${path}`, {
       method,
       headers: {

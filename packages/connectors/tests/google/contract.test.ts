@@ -48,7 +48,7 @@ describe("the issuer contract", () => {
     };
     return {
       issuer: new GoogleIssuer({
-        admin: async () => new Secret(serviceAccountJson(EMAIL, PRIVATE_KEY, sentinel)),
+        admin: new Secret(serviceAccountJson(EMAIL, PRIVATE_KEY, sentinel)),
         projectNumber: "481537286014",
         fetch: googleFetch(fake),
         sleep: async () => {},
@@ -80,7 +80,7 @@ describe("the service account key issuer contract", () => {
     };
     return {
       issuer: new ServiceAccountKeyIssuer({
-        admin: async () => new Secret(serviceAccountJson(EMAIL, PRIVATE_KEY, sentinel)),
+        admin: new Secret(serviceAccountJson(EMAIL, PRIVATE_KEY, sentinel)),
         fetch: iamFetch(fake),
       }),
       current: new Secret(iamKeyFile(APP, "acme-prod", serviceAccountKeyId(0xf00), "vault-pem")),

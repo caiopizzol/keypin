@@ -34,7 +34,7 @@ describe("the issuer contract", () => {
     };
     return {
       issuer: new SupabaseIssuer({
-        admin: async () => new Secret(admin),
+        admin: new Secret(admin),
         projectRef: REF,
         fetch: supabaseFetch(fake),
       }),
@@ -74,7 +74,7 @@ describe("the destination contract", () => {
 describe("the fake Supabase", () => {
   test("never hands out an ID or value twice, even after another key is revoked", async () => {
     const issuer = new SupabaseIssuer({
-      admin: async () => new Secret("sbp_admin"),
+      admin: new Secret("sbp_admin"),
       projectRef: REF,
       fetch: supabaseFetch({
         projectRef: REF,

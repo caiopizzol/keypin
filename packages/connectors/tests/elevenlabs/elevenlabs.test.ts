@@ -50,7 +50,7 @@ function elevenlabs(keys: FakeElevenLabsKey[] = [OLD], options: Partial<FakeElev
     return served(url, init);
   };
   const issuer = new ElevenLabsIssuer({
-    admin: async () => new Secret(ADMIN),
+    admin: new Secret(ADMIN),
     fetch,
     now: () => NOW,
   });
@@ -63,7 +63,7 @@ const answering =
     new Response(JSON.stringify(body), { status });
 
 const withFetch = (fetch: Fetch) =>
-  new ElevenLabsIssuer({ admin: async () => new Secret(ADMIN), fetch, now: () => NOW });
+  new ElevenLabsIssuer({ admin: new Secret(ADMIN), fetch, now: () => NOW });
 
 function expectNoSecret(...seen: unknown[]) {
   const text = JSON.stringify(

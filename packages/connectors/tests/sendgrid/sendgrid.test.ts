@@ -53,16 +53,12 @@ function setup(
     requests.push({ method: init.method, url, headers: init.headers, body: init.body ?? "" });
     return inner(url, init);
   };
-  let reads = 0;
   const sendgrid = new SendGridIssuer({
-    admin: async () => {
-      reads++;
-      return new Secret(ADMIN);
-    },
+    admin: new Secret(ADMIN),
     fetch,
     ...options,
   });
-  return { sendgrid, effects, requests, world, reads: () => reads };
+  return { sendgrid, effects, requests, world };
 }
 
 function routed(routes: Record<string, { status: number; body?: unknown }>) {
@@ -72,7 +68,7 @@ function routed(routes: Record<string, { status: number; body?: unknown }>) {
       status: reply.status,
     });
   };
-  return new SendGridIssuer({ admin: async () => new Secret(ADMIN), fetch });
+  return new SendGridIssuer({ admin: new Secret(ADMIN), fetch });
 }
 
 const SCOPES_OK = { status: 200, body: { scopes: ADMIN_SCOPES } };
@@ -98,7 +94,7 @@ async function caught(promise: Promise<unknown>): Promise<Error> {
 
 describe("checkAccount", () => {
   test("finds the vault's key by the ID inside it and plans a copy of its scopes", async () => {
-    const { sendgrid, requests, reads } = setup();
+    const { sendgrid, requests } = setup();
     const check = await sendgrid.checkAccount(null, VAULT);
     expect(check).toEqual({
       ok: true,
@@ -115,7 +111,6 @@ describe("checkAccount", () => {
       "User-Agent": "keypin",
     });
     expect(requests.every((r) => r.headers.Authorization === `Bearer ${ADMIN}`)).toBe(true);
-    expect(reads()).toBe(1);
     expect(sendgrid.label("OldKeyId")).toBe('"mailer"');
     expectNoSecret(check);
   });

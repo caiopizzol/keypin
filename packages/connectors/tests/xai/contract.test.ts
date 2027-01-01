@@ -19,7 +19,7 @@ describe("the issuer contract", () => {
     };
     return {
       issuer: new XaiIssuer({
-        admin: async () => new Secret(admin),
+        admin: new Secret(admin),
         fetch: xaiFetch(fake),
         sleep: async () => {},
       }),
@@ -36,7 +36,7 @@ describe("the issuer contract", () => {
 describe("the fake xAI", () => {
   test("never hands out an ID or value twice, even after another key is revoked", async () => {
     const issuer = new XaiIssuer({
-      admin: async () => new Secret("xai-token-mgmt-fake"),
+      admin: new Secret("xai-token-mgmt-fake"),
       fetch: xaiFetch({
         admin: "xai-token-mgmt-fake",
         team: "team_1",

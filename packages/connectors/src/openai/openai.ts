@@ -20,7 +20,7 @@ const PAGES = 100;
 const LONGEST_LIFETIME = 31_536_000;
 
 export interface OpenAIIssuerOptions {
-  admin: () => Promise<Secret>;
+  admin: Secret;
   projectId: string;
   scopes: readonly string[];
   fetch?: Fetch;
@@ -41,11 +41,10 @@ interface ProjectKey {
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export class OpenAIIssuer implements Issuer {
-  readonly #admin: () => Promise<Secret>;
+  readonly #admin: Secret;
   readonly #projectId: string;
   readonly #scopes: readonly string[];
   readonly #fetch: Fetch;
-  #key: Promise<Secret> | undefined;
   #passed = false;
   #project = "";
   #serviceAccount = "";
@@ -301,8 +300,7 @@ export class OpenAIIssuer implements Issuer {
   }
 
   async #request(method: string, path: string, body?: unknown, as?: Secret): Promise<Reply> {
-    this.#key ??= this.#admin();
-    const key = as ?? (await this.#key);
+    const key = as ?? this.#admin;
     const response = await this.#fetch(`${API}${path}`, {
       method,
       headers: {

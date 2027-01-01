@@ -17,7 +17,7 @@ const MANAGE = ["api_keys.create", "api_keys.read", "api_keys.delete"];
 const ADMIN_FIX = `put a key with Full Access, or with API Keys Full Access, in the admin item; create one at ${DASHBOARD}`;
 
 export interface SendGridIssuerOptions {
-  admin: () => Promise<Secret>;
+  admin: Secret;
   subuser?: string;
   region?: "eu";
   fetch?: Fetch;
@@ -31,11 +31,10 @@ interface Reply {
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export class SendGridIssuer implements Issuer {
-  readonly #admin: () => Promise<Secret>;
+  readonly #admin: Secret;
   readonly #subuser: string | undefined;
   readonly #api: string;
   readonly #fetch: Fetch;
-  #key: Promise<Secret> | undefined;
   #scopes: string[] | null = null;
   readonly #names = new Map<string, string>();
 
@@ -56,7 +55,7 @@ export class SendGridIssuer implements Issuer {
 
   async checkAccount(currentId: string | null, current: Secret): Promise<IssuerCheck> {
     this.#scopes = null;
-    const admin = await this.#adminKey();
+    const admin = this.#admin;
     const adminId = idIn(admin);
     if (admin.equals(current) || (adminId !== null && adminId === (currentId ?? idIn(current))))
       return {
@@ -170,7 +169,7 @@ export class SendGridIssuer implements Issuer {
       throw new Error("refusing to revoke a SendGrid key: checkAccount hasn't passed");
     const held = idIn(current);
     if (id === held) throw new RevokeRefused("it's the key the vault holds");
-    if (id === idIn(await this.#adminKey())) throw new RevokeRefused("it's the admin key");
+    if (id === idIn(this.#admin)) throw new RevokeRefused("it's the admin key");
     if (!(await this.has(id))) return "already gone";
     if (held === null)
       throw new RevokeRefused(
@@ -221,13 +220,8 @@ export class SendGridIssuer implements Issuer {
     throw failure("GET", "/v3/scopes", reply);
   }
 
-  #adminKey(): Promise<Secret> {
-    this.#key ??= this.#admin();
-    return this.#key;
-  }
-
   async #request(method: string, path: string, body?: unknown, onBehalf = true): Promise<Reply> {
-    const key = await this.#adminKey();
+    const key = this.#admin;
     const response = await this.#fetch(`${this.#api}${path}`, {
       method,
       headers: {

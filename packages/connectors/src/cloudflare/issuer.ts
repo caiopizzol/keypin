@@ -51,7 +51,7 @@ const POLLS = 30;
 type Token = NonNullable<ReturnType<typeof parseToken>>;
 
 export interface CloudflareIssuerOptions {
-  admin: () => Promise<Secret>;
+  admin: Secret;
   accountId?: string;
   r2?: boolean;
   bucket?: string;
@@ -61,14 +61,13 @@ export interface CloudflareIssuerOptions {
 }
 
 export class CloudflareIssuer implements Issuer {
-  readonly #admin: () => Promise<Secret>;
+  readonly #admin: Secret;
   readonly #account: string | null;
   readonly #r2: boolean;
   readonly #bucket: string | undefined;
   readonly #fetch: Fetch;
   readonly #now: () => Date;
   readonly #sleep: (ms: number) => Promise<void>;
-  #key: Promise<Secret> | undefined;
   #copy: Copy | null = null;
   readonly #names = new Map<string, string>();
 
@@ -102,7 +101,7 @@ export class CloudflareIssuer implements Issuer {
     const facts = `the vault holds ${/^[aeiouAEIOU]/.test(held) ? "an" : "a"} ${held}`;
     const refused = refusesValue(current, this.#account);
     if (refused) return { ok: false, facts, ...refused };
-    const admin = await this.#adminKey();
+    const admin = this.#admin;
     const adminProblem = adminRefused(admin, this.#account);
     if (adminProblem) return adminProblem;
     if (admin.equals(current))
@@ -135,7 +134,7 @@ export class CloudflareIssuer implements Issuer {
     const refused = refusesPair(currentId, current);
     if (refused) return { ok: false, ...refused };
     const id = currentId ?? "";
-    const admin = await this.#adminKey();
+    const admin = this.#admin;
     const adminProblem = adminRefused(admin, this.#account);
     if (adminProblem) return adminProblem;
     if (idOf(await this.#verifyAdmin()) === id)
@@ -273,7 +272,7 @@ export class CloudflareIssuer implements Issuer {
         `the admin token can't create Cloudflare tokens with these permissions (${returned("POST", this.#base(), created)}): ${adminFix(this.#account)}`,
       );
     if (created.status !== 200) {
-      const hidden = [(await this.#adminKey()).reveal()];
+      const hidden = [this.#admin.reveal()];
       const where = returned("POST", this.#base(), created, hidden);
       throw created.status >= 400 && created.status < 500
         ? new NothingChanged(where)
@@ -380,17 +379,12 @@ export class CloudflareIssuer implements Issuer {
   async #verifyAdmin(): Promise<Reply> {
     const reply = await this.#request("GET", "/verify");
     if (this.#account === null || idOf(reply) !== null) return reply;
-    const user = await call(this.#fetch, (await this.#adminKey()).reveal(), "GET", USER_VERIFY);
+    const user = await call(this.#fetch, this.#admin.reveal(), "GET", USER_VERIFY);
     return idOf(user) === null ? reply : user;
   }
 
-  #adminKey(): Promise<Secret> {
-    this.#key ??= this.#admin();
-    return this.#key;
-  }
-
   async #request(method: string, rest: string, body?: unknown, as?: Secret): Promise<Reply> {
-    const key = as ?? (await this.#adminKey());
+    const key = as ?? this.#admin;
     return call(this.#fetch, key.reveal(), method, `${this.#base()}${rest}`, body);
   }
 }

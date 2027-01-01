@@ -26,7 +26,7 @@ describe("the issuer contract", () => {
     };
     return {
       issuer: new AtlasIssuer({
-        admin: async () => new Secret(secret),
+        admin: new Secret(secret),
         clientId: "mdb_sa_id_app",
         projectId: PROJECT,
         fetch: atlasFetch(fake),

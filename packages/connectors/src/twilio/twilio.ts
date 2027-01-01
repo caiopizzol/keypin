@@ -27,7 +27,7 @@ const NAME_LIMIT = 64;
 const NOT_AUTHORIZED = 70051;
 
 export interface TwilioIssuerOptions {
-  admin: () => Promise<Secret>;
+  admin: Secret;
   fetch?: Fetch;
 }
 
@@ -46,13 +46,12 @@ interface Target {
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export class TwilioIssuer implements Issuer {
-  readonly #admin: () => Promise<Secret>;
+  readonly #admin: Admin | Refusal;
   readonly #fetch: Fetch;
-  #credentials: Promise<Admin | Refusal> | undefined;
   #target: Target | null = null;
 
   constructor(options: TwilioIssuerOptions) {
-    this.#admin = options.admin;
+    this.#admin = adminCredentials(options.admin);
     this.#fetch = options.fetch ?? globalThis.fetch;
   }
 
@@ -66,7 +65,7 @@ export class TwilioIssuer implements Issuer {
 
   async checkAccount(currentId: string | null, current: Secret): Promise<IssuerCheck> {
     this.#target = null;
-    const admin = await this.#adminKey();
+    const admin = this.#admin;
     if ("facts" in admin) return { ok: false, ...admin };
     const refused = refusesId(currentId);
     if (refused) return { ok: false, ...refused };
@@ -166,7 +165,7 @@ export class TwilioIssuer implements Issuer {
     const target = this.#target;
     if (!target)
       throw new NothingChanged("refusing to create a Twilio API key: checkAccount hasn't passed");
-    const admin = await this.#adminKey();
+    const admin = this.#admin;
     if ("facts" in admin) throw new NothingChanged(`${admin.reason}: ${admin.fix}`);
     const form: Record<string, string> = {
       AccountSid: target.account,
@@ -201,7 +200,7 @@ export class TwilioIssuer implements Issuer {
     const target = this.#target;
     if (!target) throw new Error("refusing to delete a Twilio API key: checkAccount hasn't passed");
     if (!KEY_SID.test(id)) return "already gone";
-    const admin = await this.#adminKey();
+    const admin = this.#admin;
     if ("facts" in admin) throw new Error(`${admin.reason}: ${admin.fix}`);
     if (id === admin.key) throw new RevokeRefused("it's the admin key");
     if (!(await this.#found(admin, id))) return "already gone";
@@ -224,7 +223,7 @@ export class TwilioIssuer implements Issuer {
 
   async has(id: string): Promise<boolean> {
     if (!KEY_SID.test(id)) return false;
-    const admin = await this.#adminKey();
+    const admin = this.#admin;
     if ("facts" in admin) throw new Error(`${admin.reason}: ${admin.fix}`);
     return this.#found(admin, id);
   }
@@ -254,11 +253,6 @@ export class TwilioIssuer implements Issuer {
     const body = parseObject(await response.text());
     const code = typeof body.code === "number" ? body.code : null;
     return { status: response.status, code, body };
-  }
-
-  #adminKey(): Promise<Admin | Refusal> {
-    this.#credentials ??= this.#admin().then(adminCredentials);
-    return this.#credentials;
   }
 }
 

@@ -58,7 +58,7 @@ describe("the issuer contract", () => {
     };
     return {
       issuer: new CloudflareIssuer({
-        admin: async () => new Secret(admin),
+        admin: new Secret(admin),
         fetch: tokensFetch(fake),
       }),
       current: new Secret(VAULT),
@@ -102,7 +102,7 @@ describe("the issuer contract for R2 credentials", () => {
     };
     return {
       issuer: new CloudflareIssuer({
-        admin: async () => new Secret(admin),
+        admin: new Secret(admin),
         accountId: ACCOUNT,
         r2: true,
         fetch: tokensFetch(fake),

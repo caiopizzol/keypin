@@ -6,7 +6,7 @@ export const resendIssuer: IssuerKind<ResendSpec> = {
   ...resendIssuerRules,
   connect: ({ permission, domainId }, admin, fetch) =>
     new ResendIssuer({
-      admin: async () => admin,
+      admin,
       permission,
       ...(domainId === undefined ? {} : { domainId }),
       ...(fetch === undefined ? {} : { fetch }),

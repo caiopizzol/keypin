@@ -4,11 +4,13 @@ import {
   type Issuer,
   type IssuerSpec,
   keyIdText,
+  type KeyOwner,
   latestPerSecret,
   type NextRotation,
   ownedBy,
   type PlanStep,
   proves,
+  type Receipt,
   receiptSecretKey,
   recordIssued,
   type RemovedDestination,
@@ -21,7 +23,7 @@ import {
 import { inTerminal, terminalCommand } from "../../approval";
 import { confirm } from "../../output";
 import { ROTATION_FILE } from "../../project";
-import { type Job, terminalArgs } from "./job";
+import { type Context, type Job, terminalArgs } from "./job";
 import { inUseStop, revokeRefused, shown } from "./messages";
 import { showRemoved } from "../../publishing";
 
@@ -52,6 +54,15 @@ export function resetHeld(
     : null;
 }
 
+export function latestReceipts(
+  { committed, map, deps }: Context,
+  owner: KeyOwner,
+  state: State,
+): Receipt[] {
+  const receipts = [...state.receipts, ...(committed ? committedReceipts(committed, map) : [])];
+  return latestPerSecret(receipts, deps.destinations).filter((r) => ownedBy(r, owner));
+}
+
 export function resetInUse(
   job: Job,
   issuer: Issuer,
@@ -60,12 +71,9 @@ export function resetInUse(
   state: State,
 ): number | null {
   if (!issuer.createResetsOld || next.action !== "create") return null;
-  const { committed, map, entry, owner, deps, out } = job;
+  const { entry, owner, deps, out } = job;
   const kinds = deps.destinations;
-  const receipts = [...state.receipts, ...(committed ? committedReceipts(committed, map) : [])];
-  const behind = latestPerSecret(receipts, kinds).filter(
-    (r) => ownedBy(r, owner) && r.generation !== generation,
-  );
+  const behind = latestReceipts(job, owner, state).filter((r) => r.generation !== generation);
   const secrets = entry.publish.map((target) => secretKey(target, owner.keyId, kinds));
   const listed = behind.filter((r) => secrets.includes(receiptSecretKey(r, kinds)));
   const unattended = job.yes || job.check;

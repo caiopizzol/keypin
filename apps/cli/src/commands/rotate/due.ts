@@ -29,6 +29,7 @@ import { NEEDS_APPROVAL } from "../../approval";
 import { lookUpIds } from "../../publishing";
 import { type Flags, type Context, jobFor, keepsNoDates } from "./job";
 import { rotateLocked } from "./rotate-key";
+import { latestReceipts } from "./unfinished-rotation";
 import { behindVault, waitsNotice } from "./messages";
 import { checkCredentials, type MayRead } from "./credentials";
 
@@ -162,20 +163,20 @@ function showChoices(
 
 async function deliveryProblem(context: Context, choice: DueChoice, state: State) {
   if (choice.action !== "skip" || choice.date !== "later") return null;
-  const { map, environment, committed, deps, envArgs } = context;
+  const { map, environment, deps, envArgs } = context;
   const { keyId } = choice;
   const owner = { keyId, environment, mapFile: map.file };
   const key = map.keys.find((k) => k.name === keyId);
   const entry = key?.environments[environment];
   if (!key || !entry?.publish.length || waitsForRevoke(issuedFor(state, owner))) return null;
-  if (!committed?.published.some((p) => p.key === keyId && p.environment === environment))
-    return null;
+  const latest = latestReceipts(context, owner, state);
+  if (!latest.length) return null;
   const holds = await vaultGeneration(context, key, entry, state, true);
   if (typeof holds !== "string")
     return `${keyId}: couldn't verify the published value. Run keypin rotate --check ${envArgs.join(" ")}`.trim();
   if (
     entry.publish.every((target) =>
-      deliveredTo(committed, state.receipts, owner, target, holds, deps.destinations),
+      deliveredTo(null, latest, owner, target, holds, deps.destinations),
     )
   )
     return null;

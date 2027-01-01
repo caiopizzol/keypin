@@ -28,6 +28,7 @@ const ROTATION = "/work/billing/.keypin/rotation.json";
 const STATUS = "/work/billing/.keypin/status.json";
 const DESTINATION = "github-actions:acme/mailer:RESEND_API_KEY";
 const WEB = "github-actions:acme/web:RESEND_API_KEY";
+const NEWER = "re_newer_sentinel_value_5c1b";
 const RERUN =
   "cd /work/billing && /opt/bun/bin/bun --no-env-file /home/me/keypin/apps/cli/src/main.ts";
 
@@ -566,6 +567,44 @@ describe("keypin rotate --due without a terminal, Resend to GitHub Actions", () 
     expect(next.stderr.text).not.toContain("Nothing is due");
     expect(w.effects).toHaveLength(1);
   });
+
+  test("an older committed receipt does not hide a newer local write", async () => {
+    const w = await rotatedOnceOnALaptop();
+    w.dates.set(ITEM, "2026-11-09");
+    const committed = w.value();
+    const laptop = machine(w, { terminal: true, answers: ["y"] });
+    for (const [path, text] of w.repo.contents) laptop.disk.contents.set(path, text);
+    w.inner.values.set(ITEM, NEWER);
+    w.known[NEWER] = "newer-1";
+    w.keys.save({ ...w.keys.load(), live: [...w.keys.load().live, "newer-1"] });
+    expect(await cli(["publish", "RESEND_API_KEY"], laptop.deps), laptop.stderr.text).toBe(0);
+    expect(w.github.value("acme/mailer", "RESEND_API_KEY")).not.toBe(committed);
+    w.inner.values.set(ITEM, committed);
+
+    expect(await laptop.run("--due"), laptop.stderr.text).toBe(1);
+    expect(laptop.stderr.text).not.toContain("Nothing is due");
+    expect(laptop.stderr.text).toContain("keypin publish RESEND_API_KEY");
+  });
+
+  test.each(["--due", "--check"])(
+    "%s compares receipts kept only on this machine",
+    async (flag) => {
+      const w = await world();
+      w.dates.set(ITEM, "2026-11-09");
+      const laptop = machine(w, { terminal: true, answers: ["y"] });
+      laptop.disk.contents.set(MAP_FILE, MAP);
+      expect(await cli(["publish", "RESEND_API_KEY"], laptop.deps), laptop.stderr.text).toBe(0);
+      expect(laptop.disk.contents.get(ROTATION)).toBeUndefined();
+      w.inner.values.set(ITEM, NEWER);
+      w.known[NEWER] = "newer-1";
+      w.keys.save({ ...w.keys.load(), live: ["key-0", "newer-1"] });
+
+      expect(await laptop.run(flag), laptop.stderr.text).toBe(1);
+      expect(laptop.stderr.text).toContain(
+        "the vault's value doesn't match every published receipt",
+      );
+    },
+  );
 
   test("checking a future date respects the vault item approved for publication", async () => {
     const w = await rotatedOnceOnALaptop();

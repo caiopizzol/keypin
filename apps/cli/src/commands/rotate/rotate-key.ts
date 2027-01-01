@@ -185,7 +185,7 @@ export async function rotateLocked(job: Job): Promise<number> {
   const settled =
     onlyRevoke && (await settlesUnproven(job, issuer, next, read.secret, state, lost));
   if (typeof settled === "number") return settled;
-  const inUse = resetInUse(job, issuer, next, generation, state);
+  const inUse = resetInUse(job, issuer, next, { generation, ids: read.ids }, state);
   if (inUse !== null) return inUse;
   if (next.action === "create" && !(await vaultTakesWrites(job))) return 1;
 

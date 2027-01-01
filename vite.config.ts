@@ -123,6 +123,7 @@ export default defineConfig({
       "keypin/no-reveal": "error",
       "keypin/no-ambient": "error",
       "keypin/no-hidden-clock": "error",
+      "keypin/no-hand-copied-output": "error",
       "typescript/no-explicit-any": "error",
       "typescript/consistent-type-assertions": ["error", { assertionStyle: "never" }],
       "typescript/no-non-null-assertion": "error",
@@ -206,10 +207,6 @@ export default defineConfig({
       {
         files: ["packages/*/src/**", "apps/*/src/**"],
         rules: { "keypin/no-error-text-matching": "error" },
-      },
-      {
-        files: ["packages/*/tests/**", "apps/*/tests/**"],
-        rules: { "keypin/no-hand-copied-output": "error" },
       },
       {
         files: ["packages/core/tests/sigv4.test.ts"],

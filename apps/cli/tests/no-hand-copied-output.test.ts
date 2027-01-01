@@ -54,7 +54,12 @@ const rejected: Record<string, string> = {
 };
 
 const TESTS = "apps/cli/tests";
-const outsideTests = ["apps/cli/src/copied.ts", "packages/core/tests/sigv4.test.ts"];
+const elsewhere = [
+  "apps/cli/src/copied.ts",
+  "packages/core/src/copied.test.ts",
+  "scripts/copied.test.ts",
+];
+const EXEMPT = "packages/core/tests/sigv4.test.ts";
 
 let temp = "";
 let flagged = new Map<string, number>();
@@ -70,7 +75,7 @@ beforeAll(async () => {
   const files: Record<string, string> = {};
   for (const [name, code] of Object.entries({ ...allowed, ...rejected }))
     files[`${TESTS}/${name}`] = code;
-  for (const path of outsideTests) files[path] = COPIED;
+  for (const path of [...elsewhere, EXEMPT]) files[path] = COPIED;
   for (const [path, code] of Object.entries(files)) {
     await mkdir(dirname(join(checkout, path)), { recursive: true });
     await writeFile(join(checkout, path), `${HEADER}${code}\nexport {};\n`);
@@ -102,6 +107,10 @@ test.each(Object.entries(rejected))("a test may not write %s: %s", (name) => {
   expect(flagged.get(`${TESTS}/${name}`)).toBe(1);
 });
 
-test.each(outsideTests)("%s is not checked", (path) => {
-  expect(flagged.get(path)).toBeUndefined();
+test.each(elsewhere)("%s is checked too", (path) => {
+  expect(flagged.get(path)).toBe(1);
+});
+
+test(`${EXEMPT} may write out AWS's published signatures`, () => {
+  expect(flagged.get(EXEMPT)).toBeUndefined();
 });

@@ -1,7 +1,7 @@
 # Bitwarden
 
 keypin reads and rotates keys in [Bitwarden Secrets Manager](https://bitwarden.com/products/secrets-manager/)
-projects. `check`, `status`, `publish` and `rotate` work.
+projects.
 
 A secret's name doesn't include the profile, so profiles on one provider read the same secret. Give each profile
 its own project and provider, or production setup overwrites your laptop's value.

@@ -1,7 +1,6 @@
 # Doppler
 
-keypin reads and rotates keys in [Doppler](https://www.doppler.com) configs. `check`, `status`, `publish` and
-`rotate` work.
+keypin reads and rotates keys in [Doppler](https://www.doppler.com) configs.
 
 Set `DOPPLER_TOKEN` to a [service account](https://docs.doppler.com/docs/service-accounts) token or a
 [service token](https://docs.doppler.com/docs/service-tokens). The provider is in

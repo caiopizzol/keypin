@@ -325,6 +325,21 @@ describe("an old key that waits for approval in another checkout on the same mac
     expect(w.resets).toEqual(["neon reset app_a"]);
   });
 
+  test("once this checkout revokes it from the committed record, --due --yes rotates here", async () => {
+    const w = await publishedFromThisCheckout();
+    const rotated = w.machine({ state: w.state });
+    expect(await rotated.run("rotate", "--due", "--yes"), rotated.stderr.text).toBe(0);
+    rotated.commit();
+    const approve = w.machine({ folder: OTHER_CHECKOUT, state: rotated.state(), answers: ["y"] });
+    const args = ["rotate", "DATABASE_URL", "--approve-revoke"];
+    expect(await approve.run(...args), approve.stderr.text).toBe(0);
+    w.resets.length = 0;
+    w.due.on = "2026-08-01";
+    const other = w.machine({ folder: OTHER_CHECKOUT, state: approve.state() });
+    expect(await other.run("rotate", "--due", "--yes"), other.stderr.text).toBe(0);
+    expect(w.resets).toEqual(["neon reset app_a"]);
+  });
+
   test("--check passes before the key is due", async () => {
     const w = await waitsInThisCheckout();
     const other = w.machine({ folder: OTHER_CHECKOUT, state: w.state });

@@ -86,7 +86,7 @@ export function jobFor(context: Context, keyId: string, flags: Flags): Omit<Job,
     );
   if (!spec)
     throw new Error(
-      `[tool.keypin.${environment}.${keyId}] has no issuer in ${map.file}, so keypin can't make a new key. Add one (see docs/guides/rotating-a-key.md), or rotate it by hand.`,
+      `[tool.keypin.${environment}.${keyId}] has no issuer in ${map.file}, so keypin can't make a new key. Add one (see https://keypin.dev/docs/guides/rotating-a-key/), or rotate it by hand.`,
     );
   const pairKey = map.keys.find((k) => k.name === entry.idKey);
   const pairEntry = pairKey?.environments[environment];

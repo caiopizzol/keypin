@@ -4,17 +4,18 @@ import {
   findGaps,
   formatReference,
   type Gaps,
-  kindOf,
-  providerLines,
   type KeyRef,
   type KeysMap,
+  kindOf,
+  plural,
+  providerLines,
   type PublishTarget,
   secretKey,
   sentence,
   vaultAccounts,
 } from "@keypin/core";
 import { type Deps } from "../../deps";
-import { count, output } from "../../output";
+import { output, printable } from "../../output";
 import { locateMap, MAP_FILE, readMap } from "../../project";
 import { publisherFor } from "../../publisher";
 import { registerProject } from "../../register";
@@ -115,16 +116,13 @@ export async function build(
     const all = [...setup.map((p) => p.step), ...steps];
     const counts = scanned.read
       .map(({ noun, count: n, others }) =>
-        others ? `${count(n, noun)} (${others} not in scan_files)` : count(n, noun),
+        others ? `${plural(n, noun)} (${others} not in scan_files)` : plural(n, noun),
       )
       .join(", ");
     const read = [`read ${counts}`, ...scanned.about].join("; ");
     const fixes = gaps?.fixes ?? [];
     const name = parsed?.ok ? parsed.map.project : basename(root);
-    const title = name.replace(
-      /\p{Cc}/gu,
-      (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`,
-    );
+    const title = printable(name);
     const planned = plan(report, all, fixes, gaps?.providers ?? null, empty);
     return { report, steps: planned, read, title };
   };
@@ -173,7 +171,7 @@ export async function build(
   for (const vault of deps.vaults)
     report.notes.push(...(vault.itemNotes?.(refs, { signIn, env: deps.env }) ?? []));
   report.notes.push(ITEM_NOTE);
-  const lookup = `${count(refs.length, "item")} in ${vaultAccounts(refs, deps.vaults)}, not the values`;
+  const lookup = `${plural(refs.length, "item")} in ${vaultAccounts(refs, deps.vaults)}, not the values`;
   await out.step(
     `Looking up ${lookup}`,
     async () => {
@@ -198,7 +196,7 @@ export async function build(
     for (const target of entry.publish) targets.set(placeOf(target), target);
   const publisher = await publisherFor([...targets.values()], deps, root, false);
   const destinations = new Map<string, DestinationResult>();
-  const accounts = count(targets.size, "account");
+  const accounts = plural(targets.size, "account");
   if (targets.size)
     await out.step(
       `Checking ${accounts}`,

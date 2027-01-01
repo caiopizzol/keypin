@@ -139,21 +139,31 @@ async function readsRoutinely(
   }
 }
 
-export async function rotateDue(context: Context, flags: Flags, path: string): Promise<number> {
-  const { map, environment, deps, out } = context;
+async function dueChoices(context: Context, path: string, check: boolean) {
+  const { map, environment, deps } = context;
   const metadata = await readDates(deps, dueRefs(map, environment));
   const dated = (ref: KeyRef) => metadata.dates.get(refKey(ref)) ?? null;
-  const choices = dueKeys({
-    map,
-    environment,
-    today: localDay(deps.now()),
-    metadata: dated,
-    progress: await progressOf(context, path),
-  });
-  const shown = { rotate: "rotate", finish: "finish", skip: "skip", waiting: "wait" } as const;
+  const today = localDay(deps.now());
+  const progress = await progressOf(context, path, { check });
+  const choices = dueKeys({ map, environment, today, metadata: dated, progress });
+  return { dated, progress, choices };
+}
+
+function showChoices(
+  { environment, out }: Context,
+  choices: readonly DueChoice[],
+  action: (choice: DueChoice) => string,
+): void {
   out.line(`\nKeys in ${environment}`);
-  const rows = columns(choices.map((c) => [c.keyId, shown[c.action]]));
+  const rows = columns(choices.map((c) => [c.keyId, action(c)]));
   choices.forEach((c, i) => out.line(`  ${(rows[i] ?? []).join("  ")}  ${out.dim(c.why)}`));
+}
+
+export async function rotateDue(context: Context, flags: Flags, path: string): Promise<number> {
+  const { deps, out } = context;
+  const { dated, choices } = await dueChoices(context, path, false);
+  const shown = { rotate: "rotate", finish: "finish", skip: "skip", waiting: "wait" } as const;
+  showChoices(context, choices, (c) => shown[c.action]);
   const picked = choices.filter((c) => c.action === "rotate" || c.action === "finish");
   const waiting = choices.filter((c) => c.action === "waiting");
   const blocked = waiting.filter((c) => c.blocked !== undefined);
@@ -201,20 +211,9 @@ function readRefs(
 
 export async function checkDue(context: Context, path: string): Promise<number> {
   const { map, environment, deps, out } = context;
-  const metadata = await readDates(deps, dueRefs(map, environment));
-  const dated = (ref: KeyRef) => metadata.dates.get(refKey(ref)) ?? null;
-  const progress = await progressOf(context, path, { check: true });
-  const choices = dueKeys({
-    map,
-    environment,
-    today: localDay(deps.now()),
-    metadata: dated,
-    progress,
-  });
+  const { dated, progress, choices } = await dueChoices(context, path, true);
   const checks = (c: DueChoice) => c.action !== "skip" || c.date !== undefined;
-  out.line(`\nKeys in ${environment}`);
-  const rows = columns(choices.map((c) => [c.keyId, checks(c) ? "check" : "skip"]));
-  choices.forEach((c, i) => out.line(`  ${(rows[i] ?? []).join("  ")}  ${out.dim(c.why)}`));
+  showChoices(context, choices, (c) => (checks(c) ? "check" : "skip"));
   const picked = choices.filter(checks);
   if (!picked.length) {
     out.line(
@@ -227,7 +226,7 @@ export async function checkDue(context: Context, path: string): Promise<number> 
     out.line("");
     const key = map.keys.find((each) => each.name === choice.keyId);
     const ref = key?.environments[environment]?.ref;
-    const read = ref !== undefined && metadata.dates.get(refKey(ref)) != null;
+    const read = ref !== undefined && dated(ref) !== null;
     const keepsNoDate = read && vaultKindOf(deps.vaults, ref.kind).keepsRotated === false;
     if (key?.rotateEvery?.days != null && keepsNoDate) {
       const { keyId } = choice;
@@ -283,7 +282,7 @@ export async function approveAll(
   context: Context,
   keyId: string | undefined,
   path: string,
-  requireAdoption = false,
+  requireAdoption: boolean,
 ): Promise<number> {
   const { map, environment, out } = context;
   if (keyId !== undefined) jobFor(context, keyId, NO_FLAGS);

@@ -1,11 +1,12 @@
 import {
   type Fetch,
+  isRecord,
   type IssuedKey,
   type Issuer,
   type IssuerCheck,
-  isRecord,
   NothingChanged,
   parseObject,
+  plural,
   RevokeRefused,
   Secret,
 } from "@keypin/core";
@@ -122,7 +123,7 @@ export class NeonIssuer implements Issuer {
       ];
       return {
         ok: false,
-        facts: `branch ${this.#branchId} has ${passwords.size} role${passwords.size === 1 ? "" : "s"}`,
+        facts: `branch ${this.#branchId} has ${plural(passwords.size, "role")}`,
         reason: `Neon branch ${this.#branchId} has no ${gaps.join(" and no ")}`,
         fix: fixes.join("; "),
       };

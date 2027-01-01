@@ -1,12 +1,13 @@
 import {
   type Fetch,
+  isRecord,
   type IssuedKey,
   type Issuer,
   type IssuerCheck,
-  isRecord,
   NothingChanged,
   objectField,
   parseObject,
+  plural,
   RevokeRefused,
   Secret,
 } from "@keypin/core";
@@ -37,8 +38,6 @@ interface ProjectKey {
   owner: { type: string; id: string; name: string };
   lifetime: number | null;
 }
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export class OpenAIIssuer implements Issuer {
   readonly #admin: Secret;

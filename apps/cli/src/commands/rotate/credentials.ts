@@ -12,6 +12,7 @@ import {
   kindOf,
   localDay,
   messageOf,
+  plural,
   type PublishTarget,
   readsAdminExpiry,
   rotates,
@@ -146,7 +147,7 @@ function judged(
 ): void {
   const verdict = judgeExpiry(expires.at, now, needed?.day ?? null);
   if (!verdict) return;
-  const left = `${verdict.daysLeft} ${verdict.daysLeft === 1 ? "day" : "days"}`;
+  const left = plural(verdict.daysLeft, "day");
   const when = `${expires.credential} expires ${verdict.day}, in ${left}`;
   if (verdict.level === "ok") return report("ok", `${where}: ${when}`);
   const early = needed && verdict.neededUntil !== null && verdict.day < verdict.neededUntil;

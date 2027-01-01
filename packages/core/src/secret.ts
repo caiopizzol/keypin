@@ -1,3 +1,5 @@
+import { hex, hmac, sha256Hex } from "./hash";
+
 const HIDDEN = "[secret]";
 
 export class Secret {
@@ -51,23 +53,9 @@ export function generationOf(secret: Secret): Promise<Generation> {
 }
 
 export async function hashText(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0"))
-    .join("")
-    .slice(0, 16);
+  return (await sha256Hex(text)).slice(0, 16);
 }
 
 export async function signedBy(secret: Secret, text: string): Promise<string> {
-  const encode = (value: string) => new TextEncoder().encode(value);
-  const key = await crypto.subtle.importKey(
-    "raw",
-    encode(`keypin:${secret.reveal()}`),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const signature = await crypto.subtle.sign("HMAC", key, encode(text));
-  return Array.from(new Uint8Array(signature), (byte) => byte.toString(16).padStart(2, "0")).join(
-    "",
-  );
+  return hex(await hmac(`keypin:${secret.reveal()}`, text));
 }

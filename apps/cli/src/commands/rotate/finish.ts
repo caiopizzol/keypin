@@ -1,12 +1,13 @@
 import {
   generationOf,
-  proves,
-  provesAdoption,
-  RevokeRefused,
   type Issued,
   messageOf,
   type PlanStep,
+  plural,
+  proves,
+  provesAdoption,
   recordIssued,
+  RevokeRefused,
   saveState,
   Secret,
   type State,
@@ -23,7 +24,7 @@ import {
 } from "../../approval";
 import { showPlan, showRemoved, writeEach, writesFor } from "../../publishing";
 import { type Job, type Ready } from "./job";
-import { saveId, itemIdsAfterSave } from "./vault-and-issuer";
+import { itemIdsAfterSave, revokeKey, saveId } from "./vault-and-issuer";
 import { unprovenRevoke, warnBehind } from "./unfinished-rotation";
 import {
   revokeRow,
@@ -90,7 +91,7 @@ export async function resume(
     args: job.args,
     command: "rotate",
     needsApproval,
-    question: `Write ${total} secret${total === 1 ? "" : "s"}?`,
+    question: `Write ${plural(total, "secret")}?`,
   });
   if (!ok) return NEEDS_APPROVAL;
   if (pair && unsavedId) {
@@ -230,14 +231,7 @@ async function revokeOld(
     }
   }
   try {
-    await out.step(
-      `${where}  revoking ${shown(issuer, old)}`,
-      () => revoke(old, current),
-      (result) => ({
-        ok: true,
-        text: `${where}  ${result === "revoked" ? "revoked" : "already gone:"} ${shown(issuer, old)}`,
-      }),
-    );
+    await revokeKey(job, issuer, () => revoke(old, current), old);
   } catch (error) {
     if (error instanceof RevokeRefused) {
       out.line(revokeRefused(issuer, old, error.message));

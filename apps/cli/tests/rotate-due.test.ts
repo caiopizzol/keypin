@@ -469,6 +469,28 @@ describe("keypin rotate --due without a terminal, Resend to GitHub Actions", () 
     expect(w.effects.at(-1)).toBe("resend revoke re-new-1");
   });
 
+  test("a run that crosses midnight leaves a key due the next day alone", async () => {
+    const w = await rotatedOnceOnALaptop();
+    w.dates.set(ITEM, "2026-08-12");
+    const runner = ci(w);
+    let today = new Date(2026, 10, 9, 23, 59, 59);
+    let dated = false;
+    runner.deps.now = () => today;
+    const metadata = w.vault.metadata.bind(w.vault);
+    w.vault.metadata = async (ref) => {
+      dated = true;
+      return metadata(ref);
+    };
+    const read = runner.disk.files.read.bind(runner.disk.files);
+    runner.disk.files.read = async (path) => {
+      if (dated) today = new Date(2026, 10, 10, 0, 0, 1);
+      return read(path);
+    };
+    expect(await runner.run("--due", "--yes")).toBe(0);
+    expect(today.getDate()).toBe(10);
+    expect(w.effects).toEqual(["resend create re-new-1"]);
+  });
+
   test("a first write to a destination stops before reading anything, and nothing due is success", async () => {
     const w = await world();
     const first = ci(w);

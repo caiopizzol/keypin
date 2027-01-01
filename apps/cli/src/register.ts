@@ -1,4 +1,4 @@
-import { loadRegistry, register } from "@keypin/core";
+import { loadRegistry, messageOf, register } from "@keypin/core";
 import type { Deps } from "./deps";
 import { output, tilde } from "./output";
 import { registryLocked } from "./publishing";
@@ -16,7 +16,7 @@ export async function registerProject(deps: Deps, folder: string): Promise<boole
     if (added) out.line(`${out.mark(true)} keypin status now lists ${where}`);
     return true;
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
+    const reason = messageOf(error);
     out.warn(`keypin status can't list ${where}: ${reason}`);
     return false;
   }

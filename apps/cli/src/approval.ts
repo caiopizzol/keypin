@@ -69,7 +69,6 @@ export async function confirmed(
     question: string;
   },
   nothing = "Nothing was written.",
-  hint = "Add --yes, or confirm in a terminal.",
 ): Promise<boolean> {
   const say = (text: string) => deps.stderr.write(`${text}\n`);
   if (request.yes && !request.needsApproval) return true;
@@ -81,7 +80,7 @@ export async function confirmed(
   say(
     request.needsApproval
       ? `Stopped: this plan needs approval, and --yes can't give it. ${nothing}`
-      : `Stopped: no terminal to confirm on. ${nothing} ${hint}`,
+      : `Stopped: no terminal to confirm on. ${nothing} Add --yes, or confirm in a terminal.`,
   );
   say(rerun(deps, request.command, request.args));
   return false;

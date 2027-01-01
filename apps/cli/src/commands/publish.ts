@@ -5,26 +5,27 @@ import {
   type EnvEntry,
   type Environment,
   formatReference,
-  messageOf,
-  vaultAccount,
-  vaultAccounts,
   type Generation,
+  generationOf,
   type ItemIds,
   type KeyEntry,
   type KeyOwner,
   type KeysMap,
-  generationOf,
   loadState,
+  messageOf,
   planPublish,
+  plural,
   publishEnvironment,
   type Secret,
+  vaultAccount,
+  vaultAccounts,
 } from "@keypin/core";
 import { type Deps, UsageError } from "../deps";
-import { findMap, MAP_FILE, pickEnvironment } from "../project";
+import { declaredKey, findMap, MAP_FILE, pickEnvironment } from "../project";
 import { registerProject } from "../register";
 import { approval, signInFor } from "../sign-in";
 import { confirmed, NEEDS_APPROVAL, planOnly, unattendedApproval } from "../approval";
-import { count, type Output, output } from "../output";
+import { type Output, output } from "../output";
 import {
   type Checked,
   checkAccounts,
@@ -103,11 +104,7 @@ function jobsFor(request: Request, map: KeysMap, say: (text: string) => void): J
     owner: { keyId: key.name, environment, mapFile: map.file },
   });
   if (keyId !== null) {
-    const key = map.keys.find((k) => k.name === keyId);
-    if (!key) throw new Error(`${map.file} has no key "${keyId}"`);
-    const entry = key.environments[environment];
-    if (!entry)
-      throw new Error(`${keyId} isn't a secret of [profiles.${environment}] in ${map.file}`);
+    const { key, entry } = declaredKey(map, keyId, environment);
     return [job(key, entry)];
   }
   const jobs = map.keys.flatMap((key) => {
@@ -236,7 +233,7 @@ async function publishLocked(
   writeTogether(jobsToWrite, deps.destinations);
   const total = pending.reduce((sum, job) => sum + job.writes.length, 0);
   say("");
-  const question = `Write ${count(total, "secret")}?`;
+  const question = `Write ${plural(total, "secret")}?`;
   if (!(await confirmed(deps, { ...request, command: "publish", needsApproval, question })))
     return NEEDS_APPROVAL;
 
@@ -248,7 +245,7 @@ async function publishLocked(
       return 1;
     }
     say(
-      `Published ${out.bold(job.key.name)} (${environment}) to ${count(job.writes.length, "destination")}.`,
+      `Published ${out.bold(job.key.name)} (${environment}) to ${plural(job.writes.length, "destination")}.`,
     );
   }
   return 0;
@@ -263,7 +260,7 @@ function readValues(checks: Checks[], deps: Deps, out: Output): Promise<Read> {
     checks.map((job) => job.entry.ref),
     deps.vaults,
   );
-  const values = count(checks.length, "value");
+  const values = plural(checks.length, "value");
   return out.step(
     `Reading ${values} from ${accounts}`,
     async (): Promise<Read> => {

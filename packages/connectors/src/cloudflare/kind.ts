@@ -1,4 +1,4 @@
-import { type DestinationKind, type Prerequisite, sentence } from "@keypin/core";
+import { type DestinationKind, messageOf, type Prerequisite, sentence } from "@keypin/core";
 import { WorkerSecretDestination } from "./cloudflare";
 import { wranglerDiscovery, type WranglerHost } from "./discovery";
 import { cloudflareWorkerRules, type WorkerTarget } from "./rules";
@@ -24,7 +24,7 @@ async function signInPrerequisites(signIn: CloudflareSignIn): Promise<Prerequisi
   } catch (error) {
     const failed = error instanceof CloudflareSignInFailed ? error : null;
     const kind = failed?.kind ?? "failed";
-    const message = error instanceof Error ? error.message : String(error);
+    const message = messageOf(error);
     const step = { name: "Cloudflare", coversFailures: true };
     const or = `Or set ${API_TOKEN_VARIABLE} to a Cloudflare API token.`;
     if (failed?.kind === "no-wrangler")

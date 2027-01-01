@@ -1,4 +1,4 @@
-import { fitKeyName, isRecord, objectField, type Secret } from "@keypin/core";
+import { fitKeyName, isRecord, objectField, plural, type Secret } from "@keypin/core";
 
 export const DAY = 86_400_000;
 const NAME_LIMIT = 120;
@@ -96,16 +96,8 @@ export function copies(copy: Copy): string {
   const expires =
     copy.lifetime === null
       ? "no expiry"
-      : `expiring ${plural(Math.ceil(copy.lifetime / DAY), "day", "days")} after it starts`;
+      : `expiring ${plural(Math.ceil(copy.lifetime / DAY), "day")} after it starts`;
   return `with ${list}; ${expires}`;
-}
-
-export function plural(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`;
-}
-
-export function timestamp(ms: number): string {
-  return new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
 export function fitName(name: string): string {

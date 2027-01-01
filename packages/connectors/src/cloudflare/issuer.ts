@@ -6,8 +6,10 @@ import {
   type IssuerCheck,
   NothingChanged,
   objectField,
+  plural,
   RevokeRefused,
   Secret,
+  timestamp,
 } from "@keypin/core";
 import { call, idOf, type Reply, returned } from "./api";
 import {
@@ -31,16 +33,7 @@ import {
   signsIn,
   unproven,
 } from "./r2";
-import {
-  type Copy,
-  copies,
-  DAY,
-  fitName,
-  parseToken,
-  plural,
-  timestamp,
-  tokenKind,
-} from "./token-record";
+import { type Copy, copies, DAY, fitName, parseToken, tokenKind } from "./token-record";
 
 const ACCOUNT_ID = /^[0-9a-f]{32}$/;
 const BROAD = /\badmin\b|API Tokens (?:Write|Edit)/i;

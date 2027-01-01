@@ -7,36 +7,37 @@ import {
   type DestinationKinds,
   envFlag,
   issuedFor,
-  kindOf,
   type KeyRef,
   type KeysMap,
+  kindOf,
   loadRegistry,
+  loadRotationFile,
   loadState,
   localDay,
   type MapResult,
   messageOf,
+  plural,
   publishEnvironment,
-  loadRotationFile,
   restoreIssued,
   rotates as rotationEntry,
-  rotationRecord,
   type RotationFile,
+  rotationRecord,
   type Status,
-  type StatusRow,
   statusDates,
   statusFile,
+  type StatusRow,
   targetOf,
-  type VaultKinds,
-  vaultKindOf,
-  type VaultMetadata,
   vaultAccounts,
+  vaultKindOf,
+  type VaultKinds,
+  type VaultMetadata,
   waitsForRevoke,
   writeStatusFile,
 } from "@keypin/core";
 import { type Deps, UsageError } from "../deps";
 import { registryPath, statePath } from "../paths";
 import { findMap, MAP_FILE, ROTATION_FILE, STATUS_FILE, readMap } from "../project";
-import { columns, count, type Output, output, tilde } from "../output";
+import { columns, type Output, output, printable, tilde } from "../output";
 import { approval } from "../sign-in";
 import { distinctRefs, refKey } from "../vault";
 
@@ -213,7 +214,7 @@ export async function readDates(
   const dates = new Map<string, VaultMetadata | null>();
   const errors: string[] = [];
   if (refs.length) {
-    const counted = count(refs.length, "rotated date");
+    const counted = plural(refs.length, "rotated date");
     const from = `from ${vaultAccounts(refs, deps.vaults)}, not the values`;
     await output(deps.stderr, deps.styled.stderr, deps.columns).step(
       `Reading ${counted}`,
@@ -265,10 +266,7 @@ function nameOf(
   return (project) => {
     const name = named(project);
     const shared = projects.filter((other) => named(other) === name).length > 1;
-    return (shared ? basename(project) : name).replace(
-      /\p{Cc}/gu,
-      (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`,
-    );
+    return printable(shared ? basename(project) : name);
   };
 }
 
@@ -297,7 +295,7 @@ function render(result: Status, projects: readonly string[], context: Context): 
   for (const severity of ["problem", "notice"] as const) {
     const found = result.problems.filter((p) => p.severity === severity);
     if (!found.length) continue;
-    const title = count(found.length, severity);
+    const title = plural(found.length, severity);
     lines.push("", severity === "problem" ? out.red(title) : out.bold(title));
     for (const p of found) {
       const where = p.keyId === undefined ? "" : `${out.dim(name(p.project))} `;
@@ -334,8 +332,8 @@ function due(row: StatusRow, { out, today }: Context): string {
   if (row.rotateEvery === "never") return out.dim("never rotates");
   if (row.due === null) return out.red("rotation unknown");
   const days = daysBetween(today, row.due);
-  if (days < 0) return out.red(`${count(-days, "day")} overdue`);
-  return days === 0 ? "due today" : `due in ${count(days, "day")}`;
+  if (days < 0) return out.red(`${plural(-days, "day")} overdue`);
+  return days === 0 ? "due today" : `due in ${plural(days, "day")}`;
 }
 
 function places(row: StatusRow, context: Context): string[] {

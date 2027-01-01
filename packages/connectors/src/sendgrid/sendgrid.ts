@@ -1,11 +1,12 @@
 import {
   type Fetch,
+  isRecord,
   type IssuedKey,
   type Issuer,
   type IssuerCheck,
-  isRecord,
   NothingChanged,
   parseObject,
+  plural,
   RevokeRefused,
   Secret,
 } from "@keypin/core";
@@ -27,8 +28,6 @@ interface Reply {
   status: number;
   body: Record<string, unknown>;
 }
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export class SendGridIssuer implements Issuer {
   readonly #admin: Secret;

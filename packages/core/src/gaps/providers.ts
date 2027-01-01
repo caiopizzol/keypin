@@ -1,12 +1,10 @@
-import { parse as parseToml } from "smol-toml";
 import type { Environment } from "../contracts";
 import type { VaultKinds } from "../login";
 import { isLocal } from "../map/secretspec";
+import { parsedToml, table } from "../map/table";
 import { isRecord } from "../record";
 
 const DEFAULT = "default";
-
-type Table = Record<string, unknown>;
 
 export interface ProviderLines {
   readonly toml: string;
@@ -18,7 +16,7 @@ export function providerLines(
   profiles: readonly Environment[],
   vaults: VaultKinds,
 ): ProviderLines | null {
-  const data = parsed(text);
+  const data = parsedToml(text);
   if (data === null) return null;
   const creates = vaults.find((vault) => vault.newKeys && vault.secretspec);
   if (!creates?.newKeys || !creates.secretspec) return null;
@@ -72,18 +70,6 @@ export function providerLines(
   }
   if (!blocks.length) return null;
   return { toml: `${blocks.map((block) => block.join("\n")).join("\n\n")}\n`, existing };
-}
-
-function parsed(text: string): Table | null {
-  try {
-    return parseToml(text);
-  } catch {
-    return null;
-  }
-}
-
-function table(value: unknown): Table {
-  return isRecord(value) ? value : {};
 }
 
 function list(value: unknown): string[] | null {

@@ -8,11 +8,12 @@ import {
   kindOf,
   placeId,
   type PlanStep,
+  plural,
   type RemovedDestination,
   type RotationFile,
   sentence,
-  vaultName,
   shellWord,
+  vaultName,
 } from "@keypin/core";
 import { type Deps } from "../../deps";
 import { ROTATION_FILE } from "../../project";
@@ -21,14 +22,7 @@ import { type Checked, type PlanRow, publishRows } from "../../publishing";
 import { type Pair, type Job, type Context, terminalArgs } from "./job";
 
 export function waitsNotice(
-  {
-    map,
-    committed,
-    deps,
-    out,
-    envArgs,
-    environment,
-  }: Pick<Context, "map" | "committed" | "deps" | "out" | "envArgs" | "environment">,
+  { map, committed, deps, out, envArgs, environment }: Context,
   keyId: string,
 ): void {
   const args = [keyId, ...envArgs, "--approve-revoke"];
@@ -58,7 +52,7 @@ export function shortLifetime(
   const every = key.rotateEvery?.days ?? null;
   if (lifetimeDays === undefined || every === null || lifetimeDays > every) return null;
   const lasts = Math.floor(lifetimeDays);
-  return `${key.name} (${owner.environment}): a new key lasts ${lasts} ${lasts === 1 ? "day" : "days"}, and rotate_every is ${key.rotateEvery?.text}, so the published key would expire before the next rotation. Give the current key a longer lifetime at ${issuer.dashboard()}, or set rotate_every under ${lasts} days in [tool.keypin.${owner.environment}.${key.name}].`;
+  return `${key.name} (${owner.environment}): a new key lasts ${plural(lasts, "day")}, and rotate_every is ${key.rotateEvery?.text}, so the published key would expire before the next rotation. Give the current key a longer lifetime at ${issuer.dashboard()}, or set rotate_every under ${lasts} days in [tool.keypin.${owner.environment}.${key.name}].`;
 }
 
 export function resetStop(

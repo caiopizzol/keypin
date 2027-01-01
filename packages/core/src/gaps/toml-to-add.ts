@@ -1,7 +1,7 @@
-import { parse as parseToml } from "smol-toml";
 import type { Environment } from "../contracts";
 import type { Place } from "../discovery";
 import type { KeyEntry, KeysMap } from "../map";
+import { parsedToml, table } from "../map/table";
 import { isRecord } from "../record";
 import { type Found, proposedIn } from "./places";
 
@@ -100,29 +100,13 @@ function sentence(text: string): string {
 }
 
 function rawTool(text: string, name: string, environment: Environment): unknown {
-  const keypin = table(table(parsed(text).tool).keypin);
+  const keypin = table(table(parsedToml(text)?.tool).keypin);
   return table(keypin[environment])[name];
 }
 
-function parsed(text: string): Record<string, unknown> {
-  try {
-    return parseToml(text);
-  } catch {
-    return {};
-  }
-}
-
-function table(value: unknown): Record<string, unknown> {
-  return isRecord(value) ? value : {};
-}
-
 function appends(text: string, blocks: readonly string[][]): boolean {
-  try {
-    parseToml(`${text}\n${blocks.map((block) => block.join("\n")).join("\n\n")}\n`);
-    return true;
-  } catch {
-    return false;
-  }
+  const blocked = blocks.map((block) => block.join("\n")).join("\n\n");
+  return parsedToml(`${text}\n${blocked}\n`) !== null;
 }
 
 const NAMED = 2;

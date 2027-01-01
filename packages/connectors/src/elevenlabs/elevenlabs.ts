@@ -6,6 +6,7 @@ import {
   NothingChanged,
   objectField,
   parseObject,
+  plural,
   RevokeRefused,
   Secret,
 } from "@keypin/core";
@@ -354,8 +355,4 @@ function copies(copy: Copy, accountName: string): string {
 function accountOf(keys: Listed[], account: string): string {
   const name = keys.find((key) => key.account === account)?.accountName;
   return name ? `service account "${name}"` : `service account ${account}`;
-}
-
-function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? "" : "s"}`;
 }

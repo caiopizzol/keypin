@@ -35,6 +35,6 @@
 18 docs/rotation.md
 3 docs/scheduled-rotation.md
 3 docs/service-account.md
-79 README.md
+77 README.md
 18 SECURITY.md
 49 skills/keypin/SKILL.md

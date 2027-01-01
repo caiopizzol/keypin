@@ -1,0 +1,43 @@
+$ keypin rotate MONGODB_URI
+exit 0
+
+--- given scenario ---
+"atlas"
+
+--- given answers ---
+[
+  "y",
+  "y"
+]
+
+--- calls that change outside services ---
+atlas create billing-b with readWrite@billing on Cluster0
+1password update my.1password.com/Private/app mongodb uri (136 chars)
+destination write github-actions:acme/billing MONGODB_URI (136 chars)
+atlas delete billing
+
+--- screen ---
+MONGODB_URI prod  from op://Private/app mongodb uri/password in 1Password account my.1password.com
+✓ Read the key and the admin key op://Private/atlas service account/credential  <time>
+✓ MongoDB Atlas  the service account reaches project app; cluster Cluster0, user billing  <time>
+✓ GitHub  acme/billing  as acme, account acme  <time>
+
+Plan
+  + MongoDB Atlas         create a new key
+    creates database user billing-b with billing's roles and scopes
+  ~ 1Password             save it to op://Private/app mongodb uri/password, rotated today
+  + GitHub  acme/billing  first write  needs approval
+  - MongoDB Atlas         revoke the old key billing, after a second y
+    deletes database user billing: every connection string that uses it stops working
+
+Rotate MONGODB_URI? [y/N] y
+✓ MongoDB Atlas  created billing-mongodb-uri-prod-<random> (billing-b)  <time>
+✓ 1Password  op://Private/app mongodb uri/password  saved, rotated <date>  <time>
+✓ GitHub  acme/billing  wrote MONGODB_URI  <time>
+
+Rotated MONGODB_URI (prod): the new key is in 1Password and the destination in secretspec.toml.
+The old key billing still works. Revoke it once nothing uses it.
+Revoke the old key at MongoDB Atlas? [y/N] y
+✓ MongoDB Atlas  revoked billing  <time>
+
+This rotation is recorded only on this machine: .keypin/rotation.json doesn't exist. For scheduled rotation, run keypin rotate --due and commit .keypin/.

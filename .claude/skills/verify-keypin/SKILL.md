@@ -15,8 +15,8 @@ with a sandboxed HOME.
 bun apps/cli/tests/terminal/drive.ts --scenario ready --answer y publish STRIPE_KEY
 ```
 
-Lock it in with a journey in `apps/cli/tests/terminal/journeys.test.ts`. Undo your source change once and confirm the
-new test fails, so you know it checks the change.
+Lock it in with a journey in `apps/cli/tests/terminal/journeys.test.ts`, or in `rotations.test.ts` beside it, which
+records a full rotation. Undo your source change once and confirm the new test fails, so you know it checks the change.
 
 ```sh
 bun --bun vp test apps/cli/tests/terminal

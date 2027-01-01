@@ -1,0 +1,42 @@
+$ keypin rotate XAI_API_KEY
+exit 0
+
+--- given scenario ---
+"xai"
+
+--- given answers ---
+[
+  "y",
+  "y"
+]
+
+--- calls that change outside services ---
+xai create key_new1 in team_1 with acls api-key:model:grok-4.7 api-key:endpoint:chat, qpm 100
+1password update my.1password.com/Private/chat xai key (21 chars)
+destination write github-actions:acme/billing XAI_API_KEY (21 chars)
+xai revoke key_old
+
+--- screen ---
+XAI_API_KEY prod  from op://Private/chat xai key/credential in 1Password account my.1password.com
+✓ Read the key and the admin key op://Private/xai management key/credential  <time>
+✓ xAI  team team_1 lists 1 API key; the vault holds "chat"  <time>
+✓ GitHub  acme/billing  as acme, account acme  <time>
+
+Plan
+  + xAI                   create a new key
+    with ACLs api-key:model:grok-4.7, api-key:endpoint:chat; 100 requests a minute; no expiry
+  ~ 1Password             save it to op://Private/chat xai key/credential, rotated today
+  + GitHub  acme/billing  first write  needs approval
+  - xAI                   revoke the old key "chat", after a second y
+
+Rotate XAI_API_KEY? [y/N] y
+✓ xAI  created billing-xai-api-key-prod-<random> (key_new1)  <time>
+✓ 1Password  op://Private/chat xai key/credential  saved, rotated <date>  <time>
+✓ GitHub  acme/billing  wrote XAI_API_KEY  <time>
+
+Rotated XAI_API_KEY (prod): the new key is in 1Password and the destination in secretspec.toml.
+The old key "chat" still works. Revoke it once nothing uses it.
+Revoke the old key at xAI? [y/N] y
+✓ xAI  revoked "chat"  <time>
+
+This rotation is recorded only on this machine: .keypin/rotation.json doesn't exist. For scheduled rotation, run keypin rotate --due and commit .keypin/.

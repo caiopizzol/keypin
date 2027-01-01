@@ -1,0 +1,48 @@
+$ keypin rotate DATABASE_URL
+exit 0
+
+--- given scenario ---
+"neon"
+
+--- given answers ---
+[
+  "y",
+  "y"
+]
+
+--- calls that change outside services ---
+neon reset app_b
+1password update my.1password.com/Private/app database url (135 chars)
+destination write github-actions:acme/billing DATABASE_URL (135 chars)
+destination write cloudflare-worker:billing DATABASE_URL (135 chars)
+neon reset app_a
+
+--- screen ---
+DATABASE_URL prod  from op://Private/app database url/password in 1Password account my.1password.com
+✓ Read the key and the admin key op://Private/neon api key/credential  <time>
+✓ Neon  roles app_a and app_b, database appdb; the vault uses app_a  <time>
+✓ GitHub      acme/billing  as acme, account acme  <time>
+✓ Cloudflare  billing       as 11111111111111111111111111111111, account 11111111111111111111111111111111  <time>
+
+Plan
+  + Neon                      create a new key
+    resets the password of role app_b, which the vault's URL doesn't use; every open connection drops
+  ~ 1Password                 save it to op://Private/app database url/password, rotated today
+  + GitHub      acme/billing  first write  needs approval
+  + Cloudflare  billing       first write  needs approval
+    writing a Worker secret deploys a new version of the Worker
+  - Neon                      revoke the old key app_a@2026-11-15T12:00:00Z, after a second y
+    resets the password of role app_a: every connection string that uses app_a stops working, and every open connection drops
+
+Rotate DATABASE_URL? [y/N] y
+✓ Neon  created billing-database-url-prod-<random> (app_b@2026-11-15T12:00:01Z)  <time>
+✓ 1Password  op://Private/app database url/password  saved, rotated <date>  <time>
+✓ GitHub      acme/billing  wrote DATABASE_URL  <time>
+✓ Cloudflare  billing       wrote DATABASE_URL  <time>
+
+Rotated DATABASE_URL (prod): the new key is in 1Password and the 2 destinations in secretspec.toml.
+The old key app_a@2026-11-15T12:00:00Z still works. Revoke it once nothing uses it.
+Revoke the old key at Neon? [y/N] y
+✓ Neon  revoked app_a@2026-11-15T12:00:00Z  <time>
+
+This rotation is recorded only on this machine: .keypin/rotation.json doesn't exist. For scheduled rotation, run keypin rotate --due and commit .keypin/.

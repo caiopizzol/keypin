@@ -1,0 +1,56 @@
+$ keypin rotate API_SECRET
+exit 0
+
+--- given scenario ---
+"paired"
+
+--- given answers ---
+[
+  "y",
+  "y"
+]
+
+--- calls that change outside services ---
+paired create AKID-1
+1password update my.1password.com/Private/api secret (19 chars)
+1password update my.1password.com/Private/api key id (6 chars)
+destination write github-actions:acme/api API_SECRET (19 chars)
+destination write github-actions:acme/api API_KEY_ID (6 chars)
+destination write cloudflare-worker:api API_SECRET (19 chars)
+destination write cloudflare-worker:api API_KEY_ID (6 chars)
+paired revoke AKID-0
+
+--- screen ---
+API_SECRET prod  from op://Private/api secret/credential in 1Password account my.1password.com
+✓ Read the key and the admin key op://Private/keys admin/credential  <time>
+✓ Keys  the admin key lists 1 keys  <time>
+✓ GitHub      acme/api  as acme, account acme  <time>
+✓ Cloudflare  api       as 11111111111111111111111111111111, account 11111111111111111111111111111111  <time>
+
+Plan
+  + Keys                  create a new key
+  ~ 1Password             save it to op://Private/api secret/credential, rotated today
+  ~ 1Password             save its ID to op://Private/api key id/credential, rotated today
+  + GitHub      acme/api  API_SECRET: first write  needs approval
+  + GitHub      acme/api  API_KEY_ID: first write  needs approval
+  + Cloudflare  api       API_SECRET: first write  needs approval
+  + Cloudflare  api       API_KEY_ID: first write  needs approval
+    writing a Worker secret deploys a new version of the Worker
+  - Keys                  revoke the old key AKID-0, after a second y
+  GitHub acme/api, the Worker api get API_SECRET and API_KEY_ID one write after the other; a run that starts between them reads a mismatched pair. Pause new runs there until the rotation finishes.
+
+Rotate API_SECRET? [y/N] y
+✓ Keys  created billing-api-secret-prod-<random> (AKID-1)  <time>
+✓ 1Password  op://Private/api secret/credential  saved, rotated <date>  <time>
+✓ 1Password  op://Private/api key id/credential  saved, rotated <date>  <time>
+✓ GitHub      acme/api  wrote API_SECRET  <time>
+✓ GitHub      acme/api  wrote API_KEY_ID  <time>
+✓ Cloudflare  api       wrote API_SECRET  <time>
+✓ Cloudflare  api       wrote API_KEY_ID  <time>
+
+Rotated API_SECRET (prod): the new key is in 1Password and the 2 destinations in secretspec.toml.
+The old key AKID-0 still works. Revoke it once nothing uses it.
+Revoke the old key at Keys? [y/N] y
+✓ Keys  revoked AKID-0  <time>
+
+This rotation is recorded only on this machine: .keypin/rotation.json doesn't exist. For scheduled rotation, run keypin rotate --due and commit .keypin/.

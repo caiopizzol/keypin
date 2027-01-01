@@ -1,0 +1,43 @@
+$ keypin rotate GOOGLE_MAPS_API_KEY
+exit 0
+
+--- given scenario ---
+"google"
+
+--- given answers ---
+[
+  "y",
+  "y"
+]
+
+--- calls that change outside services ---
+google create projects/481537286014/locations/global/keys/billing-google-maps-api-key-prod-<random> "billing-google-maps-api-key-prod-<random>" with {"apiTargets":[{"service":"maps-backend.googleapis.com"}],"browserKeyRestrictions":{"allowedReferrers":["https://acme.example/*","*.acme.example/*"]}}
+1password update my.1password.com/Private/maps api key (26 chars)
+destination write github-actions:acme/billing GOOGLE_MAPS_API_KEY (26 chars)
+google delete projects/481537286014/locations/global/keys/maps-web
+
+--- screen ---
+GOOGLE_MAPS_API_KEY prod  from op://Private/maps api key/credential in 1Password account my.1password.com
+✓ Read the key and the admin key op://Private/google key maker/credential  <time>
+✓ Google Cloud  the vault holds key "Maps web" (maps-web) in project 481537286014  <time>
+✓ GitHub  acme/billing  as acme, account acme  <time>
+
+Plan
+  + Google Cloud          create a new key
+    with the old key's API target maps-backend.googleapis.com and 2 websites
+  ~ 1Password             save it to op://Private/maps api key/credential, rotated today
+  + GitHub  acme/billing  first write  needs approval
+  - Google Cloud          revoke the old key "Maps web" (maps-web), after a second y
+    Google Cloud can restore it for 30 days
+
+Rotate GOOGLE_MAPS_API_KEY? [y/N] y
+✓ Google Cloud  created billing-google-maps-api-key-prod-<random> (billing-google-maps-api-key-prod-<random>)  <time>
+✓ 1Password  op://Private/maps api key/credential  saved, rotated <date>  <time>
+✓ GitHub  acme/billing  wrote GOOGLE_MAPS_API_KEY  <time>
+
+Rotated GOOGLE_MAPS_API_KEY (prod): the new key is in 1Password and the destination in secretspec.toml.
+The old key "Maps web" (maps-web) still works. Revoke it once nothing uses it.
+Revoke the old key at Google Cloud? [y/N] y
+✓ Google Cloud  revoked "Maps web" (maps-web)  <time>
+
+This rotation is recorded only on this machine: .keypin/rotation.json doesn't exist. For scheduled rotation, run keypin rotate --due and commit .keypin/.

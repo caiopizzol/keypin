@@ -1,0 +1,42 @@
+$ keypin rotate OPENAI_API_KEY
+exit 0
+
+--- given scenario ---
+"openai"
+
+--- given answers ---
+[
+  "y",
+  "y"
+]
+
+--- calls that change outside services ---
+openai create key_new1 for svc_verify
+1password update my.1password.com/Private/billing openai key (28 chars)
+destination write github-actions:acme/billing OPENAI_API_KEY (28 chars)
+openai revoke key_old
+
+--- screen ---
+OPENAI_API_KEY prod  from op://Private/billing openai key/credential in 1Password account my.1password.com
+✓ Read the key and the admin key op://Private/openai admin key/credential  <time>
+✓ OpenAI  project billing lists 1 API key; the vault holds key_old of service account billing-bot  <time>
+✓ GitHub  acme/billing  as acme, account acme  <time>
+
+Plan
+  + OpenAI                create a new key
+    for service account billing-bot, with all permissions
+  ~ 1Password             save it to op://Private/billing openai key/credential, rotated today
+  + GitHub  acme/billing  first write  needs approval
+  - OpenAI                revoke the old key key_old of service account billing-bot, after a second y
+
+Rotate OPENAI_API_KEY? [y/N] y
+✓ OpenAI  created billing-openai-api-key-prod-<random> (key_new1 of service account billing-bot)  <time>
+✓ 1Password  op://Private/billing openai key/credential  saved, rotated <date>  <time>
+✓ GitHub  acme/billing  wrote OPENAI_API_KEY  <time>
+
+Rotated OPENAI_API_KEY (prod): the new key is in 1Password and the destination in secretspec.toml.
+The old key key_old of service account billing-bot still works. Revoke it once nothing uses it.
+Revoke the old key at OpenAI? [y/N] y
+✓ OpenAI  revoked key_old of service account billing-bot  <time>
+
+This rotation is recorded only on this machine: .keypin/rotation.json doesn't exist. For scheduled rotation, run keypin rotate --due and commit .keypin/.

@@ -1,0 +1,50 @@
+$ keypin rotate AWS_SECRET_ACCESS_KEY
+exit 0
+
+--- given scenario ---
+"aws"
+
+--- given answers ---
+[
+  "y",
+  "y"
+]
+
+--- calls that change outside services ---
+aws create billing-app/AKIANEWVERIFY0000001
+1password update my.1password.com/Private/app aws secret (24 chars)
+1password update my.1password.com/Private/app aws key id (20 chars)
+destination write github-actions:acme/billing AWS_SECRET_ACCESS_KEY (24 chars)
+destination write github-actions:acme/billing AWS_ACCESS_KEY_ID (20 chars)
+aws delete billing-app/AKIAAPPVERIFY0000001
+
+--- screen ---
+AWS_SECRET_ACCESS_KEY prod  from op://Private/app aws secret/credential in 1Password account my.1password.com
+✓ Read the key and the admin key op://Private/aws admin/credential  <time>
+✓ AWS IAM  the vault holds access key AKIAAPPVERIFY0000001 of IAM user billing-app in account 123456789012  <time>
+✓ GitHub  acme/billing  as acme, account acme  <time>
+
+Plan
+  + AWS IAM               create a new key
+    for IAM user billing-app
+  ~ 1Password             save it to op://Private/app aws secret/credential, rotated today
+  ~ 1Password             save its ID to op://Private/app aws key id/credential, rotated today
+  + GitHub  acme/billing  AWS_SECRET_ACCESS_KEY: first write  needs approval
+  + GitHub  acme/billing  AWS_ACCESS_KEY_ID: first write  needs approval
+  - AWS IAM               revoke the old key AKIAAPPVERIFY0000001, after a second y
+    keypin deactivates it, then deletes it
+  GitHub acme/billing gets AWS_SECRET_ACCESS_KEY and AWS_ACCESS_KEY_ID one write after the other; a run that starts between them reads a mismatched pair. Pause new runs there until the rotation finishes.
+
+Rotate AWS_SECRET_ACCESS_KEY? [y/N] y
+✓ AWS IAM  created billing-aws-secret-access-key-prod-<random> (AKIANEWVERIFY0000001)  <time>
+✓ 1Password  op://Private/app aws secret/credential  saved, rotated <date>  <time>
+✓ 1Password  op://Private/app aws key id/credential  saved, rotated <date>  <time>
+✓ GitHub  acme/billing  wrote AWS_SECRET_ACCESS_KEY  <time>
+✓ GitHub  acme/billing  wrote AWS_ACCESS_KEY_ID  <time>
+
+Rotated AWS_SECRET_ACCESS_KEY (prod): the new key is in 1Password and the destination in secretspec.toml.
+The old key AKIAAPPVERIFY0000001 still works. Revoke it once nothing uses it.
+Revoke the old key at AWS IAM? [y/N] y
+✓ AWS IAM  revoked AKIAAPPVERIFY0000001  <time>
+
+This rotation is recorded only on this machine: .keypin/rotation.json doesn't exist. For scheduled rotation, run keypin rotate --due and commit .keypin/.

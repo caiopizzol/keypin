@@ -509,28 +509,6 @@ describe("keypin in a real terminal", () => {
   );
 
   test(
-    "with a service account, rotate creates the key, saves it to 1Password, publishes and revokes",
-    async () => {
-      const result = await drive({
-        scenario: "resend-service-account",
-        args: ["rotate", "RESEND_API_KEY"],
-        answers: ["y", "y"],
-      });
-      expect(result.exit).toBe(0);
-      expect(result.effects).toEqual([
-        "resend create re-new-1",
-        "1password update my.1password.com/Deploy/mailer resend key (20 chars)",
-        "destination write github-actions:acme/mailer RESEND_API_KEY (20 chars)",
-        "destination write cloudflare-worker:mailer RESEND_API_KEY (20 chars)",
-        "resend revoke re-old",
-      ]);
-      expect(result.raw).not.toContain("approve keypin");
-      clean(result);
-    },
-    SLOW,
-  );
-
-  test(
     "an account 1Password doesn't have: failed steps say so, and check says to fix the map",
     async () => {
       const result = await drive({ scenario: "unknown-account", args: ["check"] });
@@ -843,64 +821,6 @@ describe("keypin in a real terminal", () => {
 
 describe("keypin rotate in a real terminal", () => {
   test(
-    "a key whose ID is another key: saves the secret then the ID, writes both to each destination, and warns about the gap",
-    async () => {
-      const result = await drive({
-        scenario: "paired",
-        args: ["rotate", "API_SECRET"],
-        answers: ["y", "y"],
-      });
-      expect(result.exit).toBe(0);
-      expect(result.screen).toContain(
-        "  ~ 1Password             save its ID to op://Private/api key id/credential, rotated today",
-      );
-      expect(result.screen).toContain(
-        "GitHub acme/api, the Worker api get API_SECRET and API_KEY_ID one write after the other; a run that starts between them reads a mismatched pair. Pause new runs there until the rotation finishes.",
-      );
-      expect(result.effects).toEqual([
-        "paired create AKID-1",
-        "1password update my.1password.com/Private/api secret (19 chars)",
-        "1password update my.1password.com/Private/api key id (6 chars)",
-        "destination write github-actions:acme/api API_SECRET (19 chars)",
-        "destination write github-actions:acme/api API_KEY_ID (6 chars)",
-        "destination write cloudflare-worker:api API_SECRET (19 chars)",
-        "destination write cloudflare-worker:api API_KEY_ID (6 chars)",
-        "paired revoke AKID-0",
-      ]);
-      clean(result);
-    },
-    SLOW,
-  );
-
-  test(
-    "AWS: replaces an IAM user's access key and its ID together, then deactivates and deletes the old key after a second y",
-    async () => {
-      const result = await drive({
-        scenario: "aws",
-        args: ["rotate", "AWS_SECRET_ACCESS_KEY"],
-        answers: ["y", "y"],
-      });
-      expect(result.exit).toBe(0);
-      expect(result.screen).toContain(
-        "✓ AWS IAM  the vault holds access key AKIAAPPVERIFY0000001 of IAM user billing-app in account 123456789012",
-      );
-      expect(result.screen).toContain(
-        "  - AWS IAM               revoke the old key AKIAAPPVERIFY0000001, after a second y\n    keypin deactivates it, then deletes it",
-      );
-      expect(result.effects).toEqual([
-        "aws create billing-app/AKIANEWVERIFY0000001",
-        "1password update my.1password.com/Private/app aws secret (24 chars)",
-        "1password update my.1password.com/Private/app aws key id (20 chars)",
-        "destination write github-actions:acme/billing AWS_SECRET_ACCESS_KEY (24 chars)",
-        "destination write github-actions:acme/billing AWS_ACCESS_KEY_ID (20 chars)",
-        "aws delete billing-app/AKIAAPPVERIFY0000001",
-      ]);
-      clean(result);
-    },
-    SLOW,
-  );
-
-  test(
     "AWS: a user with no free key slot stops before anything is created",
     async () => {
       const result = await drive({
@@ -929,31 +849,6 @@ describe("keypin rotate in a real terminal", () => {
       expect(result.exit).toBe(1);
       expect(result.screen).toContain("Run aws iam list-access-keys --user-name billing-app");
       expect(result.effects).toEqual(["aws create billing-app/AKIANEWVERIFY0000001"]);
-      clean(result);
-    },
-    SLOW,
-  );
-
-  test(
-    "Twilio: replaces an API key and its SID together with the old key's permissions, then deletes the old key after a second y",
-    async () => {
-      const result = await drive({
-        scenario: "twilio",
-        args: ["rotate", "TWILIO_API_SECRET"],
-        answers: ["y", "y"],
-      });
-      expect(result.exit).toBe(0);
-      expect(result.screen).toContain(
-        "  + Twilio                create a new key\n    a Restricted key with the old key's 2 permissions",
-      );
-      expect(result.effects).toEqual([
-        "twilio create SKfeed0000000000000000000000000001 restricted with /twilio/messaging/messages/create,/twilio/phone-numbers/available-numbers/list",
-        "1password update my.1password.com/Private/app twilio secret (27 chars)",
-        "1password update my.1password.com/Private/app twilio key sid (34 chars)",
-        "destination write github-actions:acme/billing TWILIO_API_SECRET (27 chars)",
-        "destination write github-actions:acme/billing TWILIO_API_KEY (34 chars)",
-        "twilio delete SKa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
-      ]);
       clean(result);
     },
     SLOW,
@@ -993,30 +888,6 @@ describe("keypin rotate in a real terminal", () => {
   );
 
   test(
-    "MongoDB Atlas: creates a second user with the same roles, publishes its URL, then deletes the old user after a second y",
-    async () => {
-      const result = await drive({
-        scenario: "atlas",
-        args: ["rotate", "MONGODB_URI"],
-        answers: ["y", "y"],
-      });
-      expect(result.exit).toBe(0);
-      expect(result.screen).toContain(
-        "  + MongoDB Atlas         create a new key\n    creates database user billing-b with billing's roles and scopes",
-      );
-      expect(result.screen).toMatch(/^✓ MongoDB Atlas {2}revoked billing {2}\d+\.\ds$/m);
-      expect(result.effects).toEqual([
-        "atlas create billing-b with readWrite@billing on Cluster0",
-        "1password update my.1password.com/Private/app mongodb uri (136 chars)",
-        "destination write github-actions:acme/billing MONGODB_URI (136 chars)",
-        "atlas delete billing",
-      ]);
-      clean(result);
-    },
-    SLOW,
-  );
-
-  test(
     "MongoDB Atlas: a lost create reply isn't retried, and names the user to delete",
     async () => {
       const result = await drive({
@@ -1043,30 +914,6 @@ describe("keypin rotate in a real terminal", () => {
         "    user billing signs in with MANAGED (x509Type), which has no password keypin can rotate",
       );
       expect(result.effects).toEqual([]);
-      clean(result);
-    },
-    SLOW,
-  );
-
-  test(
-    "SendGrid: makes a key with the old key's scopes, publishes it, then deletes the old key after a second y",
-    async () => {
-      const result = await drive({
-        scenario: "sendgrid",
-        args: ["rotate", "SENDGRID_API_KEY"],
-        answers: ["y", "y"],
-      });
-      expect(result.exit).toBe(0);
-      expect(result.screen).toContain(
-        "  + SendGrid              create a new key\n    with the old key's 2 scopes",
-      );
-      expect(result.screen).toMatch(/^✓ SendGrid {2}revoked "mailer" {2}\d+\.\ds$/m);
-      expect(result.effects).toEqual([
-        "sendgrid create NewKey1Id with mail.send,templates.read",
-        "1password update my.1password.com/Private/mailer sendgrid key (32 chars)",
-        "destination write github-actions:acme/billing SENDGRID_API_KEY (32 chars)",
-        "sendgrid revoke OldVerifyId",
-      ]);
       clean(result);
     },
     SLOW,
@@ -1120,114 +967,6 @@ describe("keypin rotate in a real terminal", () => {
   );
 
   test(
-    "creates at Resend, saves, publishes, then revokes the old key after a second y",
-    async () => {
-      const result = await drive({
-        scenario: "resend",
-        args: ["rotate", "RESEND_API_KEY"],
-        answers: ["y", "y"],
-      });
-      expect(result.exit).toBe(0);
-      expect(result.screen).toContain(
-        "  - Resend                   revoke the old key re-old, after a second y",
-      );
-      expect(result.screen).toContain("Rotate RESEND_API_KEY? [y/N] y");
-      expect(result.screen).toContain("Revoke the old key at Resend? [y/N] y");
-      expect(result.screen).toMatch(/^✓ Resend {2}revoked re-old {2}\d+\.\ds$/m);
-      expect(result.effects).toEqual([
-        "resend create re-new-1",
-        "1password update my.1password.com/Private/mailer resend key (20 chars)",
-        "destination write github-actions:acme/mailer RESEND_API_KEY (20 chars)",
-        "destination write cloudflare-worker:mailer RESEND_API_KEY (20 chars)",
-        "resend revoke re-old",
-      ]);
-      clean(result);
-    },
-    SLOW,
-  );
-
-  test(
-    "random: makes a new value, says everyone signs in again, and has nothing to revoke",
-    async () => {
-      const result = await drive({
-        scenario: "random",
-        args: ["rotate", "AUTH_SECRET"],
-        answers: ["y"],
-      });
-      expect(result.exit).toBe(0);
-      expect(result.screen).toContain(
-        "    replaces the old value: anything signed with it stops working, so everyone signs in again. Don't use it for Better Auth, which also reads AUTH_SECRET: its stored two-factor secrets would become unreadable",
-      );
-      expect(result.screen).toContain(
-        "  = random            nothing to revoke: the new value replaces the old one",
-      );
-      expect(result.screen).toContain("Rotate AUTH_SECRET? [y/N] y");
-      expect(result.screen).not.toContain("Revoke");
-      expect(result.screen).toContain(
-        "Nothing to revoke: the old value stops working once your apps use the new one.",
-      );
-      expect(result.effects).toEqual([
-        "1password update my.1password.com/Private/app auth secret (44 chars)",
-        "destination write github-actions:acme/app AUTH_SECRET (44 chars)",
-      ]);
-      clean(result);
-    },
-    SLOW,
-  );
-
-  test(
-    "Neon: resets the idle role, publishes its URL, then resets the old role after a second y",
-    async () => {
-      const result = await drive({
-        scenario: "neon",
-        args: ["rotate", "DATABASE_URL"],
-        answers: ["y", "y"],
-      });
-      expect(result.exit).toBe(0);
-      expect(result.screen).toContain(
-        "    resets the password of role app_b, which the vault's URL doesn't use; every open connection drops",
-      );
-      expect(result.screen).toContain(
-        "  - Neon                      revoke the old key app_a@2026-11-15T12:00:00Z, after a second y\n    resets the password of role app_a: every connection string that uses app_a stops working, and every open connection drops",
-      );
-      expect(result.screen).toMatch(/^✓ Neon {2}revoked app_a@2026-11-15T12:00:00Z {2}\d+\.\ds$/m);
-      expect(result.effects).toEqual([
-        "neon reset app_b",
-        "1password update my.1password.com/Private/app database url (135 chars)",
-        "destination write github-actions:acme/billing DATABASE_URL (135 chars)",
-        "destination write cloudflare-worker:billing DATABASE_URL (135 chars)",
-        "neon reset app_a",
-      ]);
-      clean(result);
-    },
-    SLOW,
-  );
-
-  test(
-    "Supabase: creates a secret key, saves and publishes it, then deletes the old one after a second y",
-    async () => {
-      const result = await drive({
-        scenario: "supabase",
-        args: ["rotate", "SUPABASE_SECRET_KEY"],
-        answers: ["y", "y"],
-      });
-      expect(result.exit).toBe(0);
-      expect(result.screen).toContain(
-        "  - Supabase              revoke the old key key-backend, after a second y\n    Supabase can't undo deleting a secret key",
-      );
-      expect(result.screen).toContain("Revoke the old key at Supabase? [y/N] y");
-      expect(result.effects).toEqual([
-        "supabase create key-new-1",
-        "1password update my.1password.com/Private/app supabase key (18 chars)",
-        "destination write github-actions:acme/billing SUPABASE_SECRET_KEY (18 chars)",
-        "supabase revoke key-backend",
-      ]);
-      clean(result);
-    },
-    SLOW,
-  );
-
-  test(
     "Supabase: a create reply with only the key's prefix saves, publishes and deletes nothing",
     async () => {
       const result = await drive({
@@ -1238,122 +977,6 @@ describe("keypin rotate in a real terminal", () => {
       expect(result.exit).not.toBe(0);
       expect(result.screen).toContain("didn't return its value");
       expect(result.effects).toEqual(["supabase create key-new-1"]);
-      clean(result);
-    },
-    SLOW,
-  );
-
-  test(
-    "Cloudflare: copies the vault token's policies, IP filter and lifetime, publishes it, then deletes the old token after a second y",
-    async () => {
-      const result = await drive({
-        scenario: "cloudflare",
-        args: ["rotate", "CLOUDFLARE_API_TOKEN"],
-        answers: ["y", "y"],
-      });
-      expect(result.exit).toBe(0);
-      expect(result.screen).toContain(
-        "  + Cloudflare            create a new key\n    with the old token's 1 policy (Workers Scripts Write) and IP filter; expiring 30 days after it starts",
-      );
-      expect(result.screen).toMatch(/^✓ Cloudflare {2}revoked "deploy" {2}\d+\.\ds$/m);
-      expect(result.effects).toHaveLength(4);
-      expect(result.effects[0]).toMatch(
-        /^cloudflare create token 0001e+ with \[\{"effect":"allow",.*"permission_groups":\[\{"id":"e086da7e2179491d91ee5f35b3ca210a"\}\]\}\], condition \{"request\.ip":\{"in":\["192\.0\.2\.0\/24"\]\}\}, expires_on \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/,
-      );
-      expect(result.effects.slice(1)).toEqual([
-        "1password update my.1password.com/Private/deploy cloudflare token (20 chars)",
-        "destination write github-actions:acme/billing CLOUDFLARE_API_TOKEN (20 chars)",
-        `cloudflare delete token ${"a".repeat(32)}`,
-      ]);
-      clean(result);
-    },
-    SLOW,
-  );
-
-  test(
-    "Cloudflare R2: proves the vault's pair at R2, saves and publishes the new token's ID and hash, then deletes the old token after a second y",
-    async () => {
-      const result = await drive({
-        scenario: "cloudflare-r2",
-        args: ["rotate", "R2_SECRET_ACCESS_KEY"],
-        answers: ["y", "y"],
-      });
-      expect(result.exit).toBe(0);
-      expect(result.screen).toContain(
-        'the vault holds R2 credentials of account API token "images", with 1 policy',
-      );
-      expect(result.screen).toMatch(/^✓ Cloudflare {2}revoked "images" {2}\d+\.\ds$/m);
-      expect(result.effects.slice(1)).toEqual([
-        "1password update my.1password.com/Private/r2 secret access key (64 chars)",
-        "1password update my.1password.com/Private/r2 access key id (32 chars)",
-        "destination write github-actions:acme/billing R2_SECRET_ACCESS_KEY (64 chars)",
-        "destination write github-actions:acme/billing R2_ACCESS_KEY_ID (32 chars)",
-        `cloudflare delete token ${"b".repeat(32)}`,
-      ]);
-      clean(result);
-    },
-    SLOW,
-  );
-
-  test(
-    "Google Cloud: copies the vault key's API targets and websites, publishes it, then deletes the old key after a second y",
-    async () => {
-      const result = await drive({
-        scenario: "google",
-        args: ["rotate", "GOOGLE_MAPS_API_KEY"],
-        answers: ["y", "y"],
-      });
-      expect(result.exit).toBe(0);
-      expect(result.screen).toContain(
-        `  + Google Cloud          create a new key\n    with the old key's API target maps-backend.googleapis.com and 2 websites`,
-      );
-      expect(result.screen).toMatch(
-        /^✓ Google Cloud {2}revoked "Maps web" \(maps-web\) {2}\d+\.\ds$/m,
-      );
-      expect(result.effects).toHaveLength(4);
-      expect(result.effects[0]).toMatch(
-        /^google create projects\/481537286014\/locations\/global\/keys\/billing-google-maps-api-key-prod-[0-9a-f]{6} "billing-google-maps-api-key-prod-[0-9a-f]{6}" with \{"apiTargets":\[\{"service":"maps-backend\.googleapis\.com"\}\],"browserKeyRestrictions":\{"allowedReferrers":\["https:\/\/acme\.example\/\*","\*\.acme\.example\/\*"\]\}\}$/,
-      );
-      expect(result.effects.slice(1)).toEqual([
-        "1password update my.1password.com/Private/maps api key (26 chars)",
-        "destination write github-actions:acme/billing GOOGLE_MAPS_API_KEY (26 chars)",
-        "google delete projects/481537286014/locations/global/keys/maps-web",
-      ]);
-      clean(result);
-    },
-    SLOW,
-  );
-
-  test(
-    "Google Cloud IAM: makes a service account key file, publishes it, then disables and deletes the old key after a second y",
-    async () => {
-      const result = await drive({
-        scenario: "google-iam",
-        args: ["rotate", "GOOGLE_APPLICATION_CREDENTIALS"],
-        answers: ["y", "y"],
-      });
-      const app = "billing@acme-prod.iam.gserviceaccount.com";
-      const old = `${"a".repeat(37)}f00`;
-      expect(result.exit).toBe(0);
-      expect(result.screen).toContain(
-        `  + Google Cloud IAM      create a new key\n    for ${app}, which has 2 of 10 keys: ${"a".repeat(37)}bee (disabled), created 2026-03-02 and this one`,
-      );
-      expect(result.screen).toContain(
-        "    keypin disables it, then deletes it; a deleted key can't come back",
-      );
-      expect(result.screen).toMatch(
-        new RegExp(`^✓ Google Cloud IAM {2}revoked ${old} {2}\\d+\\.\\ds$`, "m"),
-      );
-      expect(result.effects).toEqual([
-        `google-iam create ${app}/${"a".repeat(39)}1`,
-        expect.stringMatching(
-          /^1password update my\.1password\.com\/Private\/app service account \(\d+ chars\)$/,
-        ),
-        expect.stringMatching(
-          /^destination write github-actions:acme\/billing GOOGLE_APPLICATION_CREDENTIALS \(\d+ chars\)$/,
-        ),
-        `google-iam delete ${app}/${old}`,
-      ]);
       clean(result);
     },
     SLOW,
@@ -1429,35 +1052,6 @@ describe("keypin rotate in a real terminal", () => {
   );
 
   test(
-    "OpenAI: makes a key for the vault key's service account, publishes it, then deletes the old key after a second y",
-    async () => {
-      const result = await drive({
-        scenario: "openai",
-        args: ["rotate", "OPENAI_API_KEY"],
-        answers: ["y", "y"],
-      });
-      expect(result.exit).toBe(0);
-      expect(result.screen).toContain(
-        "  + OpenAI                create a new key\n    for service account billing-bot, with all permissions",
-      );
-      expect(result.screen).toContain(
-        "  - OpenAI                revoke the old key key_old of service account billing-bot, after a second y",
-      );
-      expect(result.screen).toMatch(
-        /^✓ OpenAI {2}revoked key_old of service account billing-bot {2}\d+\.\ds$/m,
-      );
-      expect(result.effects).toEqual([
-        "openai create key_new1 for svc_verify",
-        "1password update my.1password.com/Private/billing openai key (28 chars)",
-        "destination write github-actions:acme/billing OPENAI_API_KEY (28 chars)",
-        "openai revoke key_old",
-      ]);
-      clean(result);
-    },
-    SLOW,
-  );
-
-  test(
     "OpenAI: a user-owned vault key stops before anything is created",
     async () => {
       const result = await drive({
@@ -1493,30 +1087,6 @@ describe("keypin rotate in a real terminal", () => {
   );
 
   test(
-    "OpenRouter: makes a key with the old key's limit, publishes it, then deletes the old key after a second y",
-    async () => {
-      const result = await drive({
-        scenario: "openrouter",
-        args: ["rotate", "OPENROUTER_API_KEY"],
-        answers: ["y", "y"],
-      });
-      expect(result.exit).toBe(0);
-      expect(result.screen).toContain(
-        "  + OpenRouter            create a new key\n    with the old key's $25 limit, reset monthly; no expiry, in the same workspace",
-      );
-      expect(result.screen).toMatch(/^✓ OpenRouter {2}revoked "chat" {2}\d+\.\ds$/m);
-      expect(result.effects).toEqual([
-        "openrouter create hash_new1 with limit $25 monthly, workspace ws_default",
-        "1password update my.1password.com/Private/chat openrouter key (26 chars)",
-        "destination write github-actions:acme/billing OPENROUTER_API_KEY (26 chars)",
-        "openrouter revoke hash_old",
-      ]);
-      clean(result);
-    },
-    SLOW,
-  );
-
-  test(
     "OpenRouter: a disabled vault key stops before anything is created",
     async () => {
       const result = await drive({
@@ -1528,30 +1098,6 @@ describe("keypin rotate in a real terminal", () => {
         `    key "chat" is disabled at OpenRouter, and keypin won't make an active copy of it`,
       );
       expect(result.effects).toEqual([]);
-      clean(result);
-    },
-    SLOW,
-  );
-
-  test(
-    "xAI: makes a key with the old key's ACLs and rate limits, waits for every cluster, publishes it, then deletes the old key after a second y",
-    async () => {
-      const result = await drive({
-        scenario: "xai",
-        args: ["rotate", "XAI_API_KEY"],
-        answers: ["y", "y"],
-      });
-      expect(result.exit).toBe(0);
-      expect(result.screen).toContain(
-        "  + xAI                   create a new key\n    with ACLs api-key:model:grok-4.7, api-key:endpoint:chat; 100 requests a minute; no expiry",
-      );
-      expect(result.screen).toMatch(/^✓ xAI {2}revoked "chat" {2}\d+\.\ds$/m);
-      expect(result.effects).toEqual([
-        "xai create key_new1 in team_1 with acls api-key:model:grok-4.7 api-key:endpoint:chat, qpm 100",
-        "1password update my.1password.com/Private/chat xai key (21 chars)",
-        "destination write github-actions:acme/billing XAI_API_KEY (21 chars)",
-        "xai revoke key_old",
-      ]);
       clean(result);
     },
     SLOW,
@@ -1586,30 +1132,6 @@ describe("keypin rotate in a real terminal", () => {
       expect(result.screen).toContain("delete a key with that name in team team_1");
       expect(result.effects).toEqual([
         "xai create key_new1 in team_1 with acls api-key:model:grok-4.7 api-key:endpoint:chat, qpm 100",
-      ]);
-      clean(result);
-    },
-    SLOW,
-  );
-
-  test(
-    "ElevenLabs: makes a key for the same service account, publishes it, then deletes the old key after a second y",
-    async () => {
-      const result = await drive({
-        scenario: "elevenlabs",
-        args: ["rotate", "ELEVENLABS_API_KEY"],
-        answers: ["y", "y"],
-      });
-      expect(result.exit).toBe(0);
-      expect(result.screen).toContain(
-        `  + ElevenLabs            create a new key\n    for service account "backend", with the old key's 3 permissions, the old key's limit of 100,000 credits a month, starting unspent; no expiry`,
-      );
-      expect(result.screen).toMatch(/^✓ ElevenLabs {2}revoked "voice" {2}\d+\.\ds$/m);
-      expect(result.effects).toEqual([
-        "elevenlabs create sa_voice/key_new1 with permissions text_to_speech,voices_read,user_read, limit 100000",
-        "1password update my.1password.com/Private/voice elevenlabs key (19 chars)",
-        "destination write github-actions:acme/billing ELEVENLABS_API_KEY (19 chars)",
-        "elevenlabs revoke sa_voice/key_old",
       ]);
       clean(result);
     },
@@ -1722,35 +1244,6 @@ describe("keypin rotate in a real terminal", () => {
       const state: unknown = JSON.parse(person.files[".local/state/keypin/state.json"] ?? "{}");
       expect(state).toMatchObject({ issued: [{ id: "re-new-1", proof: {} }] });
       clean(person);
-    },
-    SLOW,
-  );
-
-  test(
-    "a key keypin issued and someone deleted at Resend has nothing to revoke, and asks one y",
-    async () => {
-      const result = await drive({
-        scenario: "resend-deleted",
-        args: ["rotate", "RESEND_API_KEY"],
-        answers: ["y"],
-      });
-      expect(result.exit).toBe(0);
-      expect(result.screen).toContain(
-        "  = Resend                   nothing to revoke: key re-old was deleted at Resend",
-      );
-      expect(result.screen).toContain("Rotate RESEND_API_KEY? [y/N] y");
-      expect(result.screen).not.toContain("Revoke the old key");
-      expect(result.effects).toEqual([
-        "resend create re-new-1",
-        "1password update my.1password.com/Private/mailer resend key (20 chars)",
-        "destination write github-actions:acme/mailer RESEND_API_KEY (20 chars)",
-        "destination write cloudflare-worker:mailer RESEND_API_KEY (20 chars)",
-      ]);
-      const state: unknown = JSON.parse(result.files[".local/state/keypin/state.json"] ?? "{}");
-      expect(state).toMatchObject({
-        issued: [{ id: "re-new-1", old: { id: null, revoked: true } }],
-      });
-      clean(result);
     },
     SLOW,
   );

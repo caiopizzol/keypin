@@ -23,8 +23,7 @@ export type ProblemKind =
   | "overdue"
   | "due-soon"
   | "never-published"
-  | "missing-receipt"
-  | "stale-receipt";
+  | "missing-receipt";
 
 interface Problem {
   kind: ProblemKind;
@@ -40,7 +39,7 @@ interface DestinationRow {
   destinationId: string;
   account: string;
   receipt: { generation: Generation; at: string; publisher: string } | null;
-  stale: boolean | null;
+  stale: null;
 }
 
 export interface StatusRow {
@@ -64,7 +63,6 @@ export interface StatusInput {
   gone?: ReadonlySet<string>;
   receipts: readonly Receipt[];
   metadata(ref: KeyRef): VaultMetadata | null;
-  generation?(keyId: KeyId, environment: Environment): Generation | undefined;
   today: Day;
 }
 
@@ -157,7 +155,6 @@ export function buildStatus(input: StatusInput): Status {
             })
           : rotationDue({ label, metadata, rotated, rotateEvery, today: input.today, add });
 
-        const current = input.generation?.(key.name, environment);
         const published = input.receipts.some((r) => ownedBy(r, owner));
         const unpublished: string[] = [];
         const publish = `keypin publish ${key.name}${envFlag(environment, publishEnvironment(result.map))}`;
@@ -187,20 +184,12 @@ export function buildStatus(input: StatusInput): Status {
             }
             return { destinationId: id, account: target.account, receipt: null, stale: null };
           }
-          const stale = current === undefined ? null : receipt.generation !== current;
-          if (stale) {
-            add(
-              "stale-receipt",
-              `${label}: ${id} last got generation ${receipt.generation}, and the value is now ${current}`,
-              { destinationId: id },
-            );
-          }
           const { generation, at } = receipt;
           return {
             destinationId: id,
             account: target.account,
             receipt: { generation, at, publisher: receipt.account.publisher },
-            stale,
+            stale: null,
           };
         });
 

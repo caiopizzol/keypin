@@ -15,15 +15,6 @@ import type {
 import type { Self } from "./self";
 import type { SignIn } from "./sign-in";
 
-interface Child {
-  exited: Promise<number>;
-  kill(signal: NodeJS.Signals): void;
-}
-
-export type Launch = (command: string[], env: Record<string, string>) => Child;
-
-export type OnSignals = (handler: (signal: NodeJS.Signals) => void) => () => void;
-
 export interface HeldLock {
   release(): Promise<void>;
 }
@@ -37,8 +28,6 @@ export interface LockHolder {
 export type Lock = (
   path: string,
 ) => Promise<{ held: true; lock: HeldLock } | { held: false; holder: LockHolder }>;
-
-export type CreateFile = (path: string, text: string) => Promise<"created" | "exists" | "link">;
 
 export type ReplaceFile = (
   path: string,
@@ -69,17 +58,13 @@ export interface Deps {
   organizationSecrets(repo: string, login: string | null): Promise<StoreRead>;
   sshHostname(destination: string): Promise<string | null>;
   workerSecrets(folder: string, account: string, worker: string): Promise<StoreRead>;
-  createFile: CreateFile;
   replaceFile: ReplaceFile;
-  isLink(path: string): Promise<boolean>;
   signIn(): SignIn;
   vault(): VaultBackend;
   now(): Date;
   tag(): string;
   stdout: Writer;
   stderr: Writer;
-  launch: Launch;
-  onSignals: OnSignals;
   destinations: readonly DestinationKind<PublishTarget, Publisher, Deps>[];
   vaults: readonly VaultKind<VaultHost>[];
   destination(target: PublishTarget, publisher: Publisher): Destination;

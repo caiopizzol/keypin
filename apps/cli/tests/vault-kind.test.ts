@@ -15,7 +15,6 @@ import { routedVault } from "../src/vault";
 import {
   fakeDeps,
   fakeDestinations,
-  fakeLauncher,
   fakeVault,
   memoryFiles,
   REGISTRY,
@@ -129,7 +128,6 @@ function setup(map = MAP, env: Record<string, string> = {}) {
     "/work/billing/secretspec.toml": map,
     [REGISTRY]: registryWith("/work/billing"),
   });
-  const launcher = fakeLauncher();
   const reads: KeyRef[] = [];
   const fake = fakeDeps({
     disk,
@@ -141,14 +139,12 @@ function setup(map = MAP, env: Record<string, string> = {}) {
       env,
       vaults: [...vaults, toy],
       issuer,
-      launch: launcher.launch,
-      onSignals: launcher.onSignals,
       destination: fakeDestinations().build,
       isTerminal: true,
       ask: async () => "y",
     },
   });
-  return { ...fake, disk, launcher, reads };
+  return { ...fake, disk, reads };
 }
 
 describe("a vault kind defined outside keypin", () => {

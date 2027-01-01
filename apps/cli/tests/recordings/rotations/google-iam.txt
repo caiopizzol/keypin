@@ -10,7 +10,7 @@ exit 0
   "y"
 ]
 
---- calls outside services ---
+--- calls that change outside services ---
 google-iam create billing@acme-prod.iam.gserviceaccount.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1
 1password update my.1password.com/Private/app service account (<key file> chars)
 destination write github-actions:acme/billing GOOGLE_APPLICATION_CREDENTIALS (<key file> chars)

@@ -10,7 +10,7 @@ exit 0
   "y"
 ]
 
---- calls outside services ---
+--- calls that change outside services ---
 xai create key_new1 in team_1 with acls api-key:model:grok-4.7 api-key:endpoint:chat, qpm 100
 1password update my.1password.com/Private/chat xai key (21 chars)
 destination write github-actions:acme/billing XAI_API_KEY (21 chars)

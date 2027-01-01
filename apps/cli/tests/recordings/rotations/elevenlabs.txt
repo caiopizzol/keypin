@@ -10,7 +10,7 @@ exit 0
   "y"
 ]
 
---- calls outside services ---
+--- calls that change outside services ---
 elevenlabs create sa_voice/key_new1 with permissions text_to_speech,voices_read,user_read, limit 100000
 1password update my.1password.com/Private/voice elevenlabs key (19 chars)
 destination write github-actions:acme/billing ELEVENLABS_API_KEY (19 chars)

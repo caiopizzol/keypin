@@ -10,7 +10,7 @@ exit 0
   "y"
 ]
 
---- calls outside services ---
+--- calls that change outside services ---
 openrouter create hash_new1 with limit $25 monthly, workspace ws_default
 1password update my.1password.com/Private/chat openrouter key (26 chars)
 destination write github-actions:acme/billing OPENROUTER_API_KEY (26 chars)

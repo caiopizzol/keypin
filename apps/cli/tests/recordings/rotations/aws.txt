@@ -10,7 +10,7 @@ exit 0
   "y"
 ]
 
---- calls outside services ---
+--- calls that change outside services ---
 aws create billing-app/AKIANEWVERIFY0000001
 1password update my.1password.com/Private/app aws secret (24 chars)
 1password update my.1password.com/Private/app aws key id (20 chars)

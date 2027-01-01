@@ -10,7 +10,7 @@ exit 0
   "y"
 ]
 
---- calls outside services ---
+--- calls that change outside services ---
 supabase create key-new-1
 1password update my.1password.com/Private/app supabase key (18 chars)
 destination write github-actions:acme/billing SUPABASE_SECRET_KEY (18 chars)

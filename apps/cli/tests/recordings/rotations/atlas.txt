@@ -10,7 +10,7 @@ exit 0
   "y"
 ]
 
---- calls outside services ---
+--- calls that change outside services ---
 atlas create billing-b with readWrite@billing on Cluster0
 1password update my.1password.com/Private/app mongodb uri (136 chars)
 destination write github-actions:acme/billing MONGODB_URI (136 chars)

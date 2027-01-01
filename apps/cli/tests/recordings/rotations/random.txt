@@ -9,7 +9,7 @@ exit 0
   "y"
 ]
 
---- calls outside services ---
+--- calls that change outside services ---
 1password update my.1password.com/Private/app auth secret (44 chars)
 destination write github-actions:acme/app AUTH_SECRET (44 chars)
 

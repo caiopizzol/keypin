@@ -10,7 +10,7 @@ exit 0
   "y"
 ]
 
---- calls outside services ---
+--- calls that change outside services ---
 neon reset app_b
 1password update my.1password.com/Private/app database url (135 chars)
 destination write github-actions:acme/billing DATABASE_URL (135 chars)

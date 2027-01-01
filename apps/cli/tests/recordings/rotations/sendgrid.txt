@@ -10,7 +10,7 @@ exit 0
   "y"
 ]
 
---- calls outside services ---
+--- calls that change outside services ---
 sendgrid create NewKey1Id with mail.send,templates.read
 1password update my.1password.com/Private/mailer sendgrid key (32 chars)
 destination write github-actions:acme/billing SENDGRID_API_KEY (32 chars)

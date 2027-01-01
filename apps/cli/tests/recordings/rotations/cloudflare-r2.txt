@@ -10,7 +10,7 @@ exit 0
   "y"
 ]
 
---- calls outside services ---
+--- calls that change outside services ---
 cloudflare create token 0001eeeeeeeeeeeeeeeeeeeeeeeeeeee with [{"effect":"allow","resources":{"com.cloudflare.edge.r2.bucket.0123456789abcdef0123456789abcdef_default_images":"*"},"permission_groups":[{"id":"2efd5506f9c8494dacb1fa10a3e7d5b6"}]}]
 1password update my.1password.com/Private/r2 secret access key (64 chars)
 1password update my.1password.com/Private/r2 access key id (32 chars)

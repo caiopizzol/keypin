@@ -24,18 +24,18 @@ const masked = (text: string) =>
 async function rotated(scenario: string, key: string, ...answers: string[]): Promise<Drive> {
   const args = ["rotate", key];
   const result = await drive({ scenario, args, answers });
+  expect(result.exit, result.screen).toBe(0);
+  expect(result.leaks).toEqual([]);
+  expect(result.overlong).toEqual([]);
   await expect(
     recording({
       args,
       exit: result.exit,
       given: { scenario, answers },
-      calls: { "outside services": result.effects.map(masked) },
+      calls: { "that change outside services": result.effects.map(masked) },
       screen: masked(result.screen),
     }),
   ).toMatchFileSnapshot(`../recordings/rotations/${scenario}.txt`);
-  expect(result.exit).toBe(0);
-  expect(result.leaks).toEqual([]);
-  expect(result.overlong).toEqual([]);
   return result;
 }
 

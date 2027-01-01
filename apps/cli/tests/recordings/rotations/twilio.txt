@@ -10,7 +10,7 @@ exit 0
   "y"
 ]
 
---- calls outside services ---
+--- calls that change outside services ---
 twilio create SKfeed0000000000000000000000000001 restricted with /twilio/messaging/messages/create,/twilio/phone-numbers/available-numbers/list
 1password update my.1password.com/Private/app twilio secret (27 chars)
 1password update my.1password.com/Private/app twilio key sid (34 chars)

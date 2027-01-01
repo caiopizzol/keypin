@@ -9,7 +9,7 @@ exit 0
   "y"
 ]
 
---- calls outside services ---
+--- calls that change outside services ---
 resend create re-new-1
 1password update my.1password.com/Private/mailer resend key (20 chars)
 destination write github-actions:acme/mailer RESEND_API_KEY (20 chars)

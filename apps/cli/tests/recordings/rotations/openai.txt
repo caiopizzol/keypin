@@ -10,7 +10,7 @@ exit 0
   "y"
 ]
 
---- calls outside services ---
+--- calls that change outside services ---
 openai create key_new1 for svc_verify
 1password update my.1password.com/Private/billing openai key (28 chars)
 destination write github-actions:acme/billing OPENAI_API_KEY (28 chars)

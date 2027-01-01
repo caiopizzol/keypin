@@ -1,6 +1,6 @@
 import { assert, describe, expect, test } from "vite-plus/test";
 import { type Fetch, readSecretspec, Secret } from "@keypin/core";
-import { expectNoneOf } from "@keypin/core/testing";
+import { caught, expectNoneOf } from "@keypin/core/testing";
 import { onePasswordVault } from "../../src/onepassword/index";
 import {
   TOKEN_VARIABLE,
@@ -12,15 +12,6 @@ import { type FakeVariable, type FakeVercel, vercelFetch } from "../../src/verce
 
 const VALUE = "vercel-value-sentinel-3b9e";
 const TOKEN = "vercel-token-sentinel-71c4";
-
-async function caught(promise: Promise<unknown>): Promise<Error> {
-  const outcome = await promise.then(
-    () => null,
-    (error: unknown) => error,
-  );
-  assert(outcome instanceof Error, "expected a rejection");
-  return outcome;
-}
 
 function setup(fake: Partial<FakeVercel> = {}, environment = "production", team = "team_acme") {
   const state: FakeVercel = {

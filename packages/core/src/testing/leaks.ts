@@ -2,8 +2,8 @@ import { expect } from "vite-plus/test";
 
 export const SENTINEL = "keypin-contract-sentinel-4f8e2a";
 
-export async function caught(promise: Promise<unknown>): Promise<Error> {
-  const outcome = await promise.then(
+export async function caught(promise: Promise<unknown> | undefined): Promise<Error> {
+  const outcome = await promise?.then(
     () => null,
     (error: unknown) => error,
   );

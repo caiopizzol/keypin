@@ -1,6 +1,6 @@
 import { assert, describe, expect, test } from "vite-plus/test";
 import { type Fetch, readSecretspec, Secret } from "@keypin/core";
-import { expectNoneOf } from "@keypin/core/testing";
+import { caught, expectNoneOf } from "@keypin/core/testing";
 import {
   ConvexEnvDestination,
   convexDeployment,
@@ -14,15 +14,6 @@ const VALUE = "convex-value-sentinel-7b3e";
 const SECRET_PART = "key-sentinel-31fa";
 const KEY = `prod:happy-animal-123|${SECRET_PART}`;
 const URL = "https://happy-animal-123.convex.cloud";
-
-async function caught(promise: Promise<unknown>): Promise<Error> {
-  const outcome = await promise.then(
-    () => null,
-    (error: unknown) => error,
-  );
-  assert(outcome instanceof Error, "expected a rejection");
-  return outcome;
-}
 
 function setup({
   key = KEY,

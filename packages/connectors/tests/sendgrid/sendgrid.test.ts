@@ -1,5 +1,6 @@
 import { assert, describe, expect, test } from "vite-plus/test";
 import { type Fetch, NothingChanged, RevokeRefused, Secret } from "@keypin/core";
+import { caught } from "@keypin/core/testing";
 import { SendGridIssuer, type SendGridIssuerOptions } from "../../src/sendgrid/index";
 import {
   ADMIN_SCOPES,
@@ -84,12 +85,6 @@ function expectNoSecret(...seen: unknown[]) {
   expect(text).not.toContain(ADMIN);
   expect(text).not.toContain(PREFIX);
   expect(text).not.toContain(VAULT.reveal());
-}
-
-async function caught(promise: Promise<unknown>): Promise<Error> {
-  const error: unknown = await promise.catch((e: unknown) => e);
-  assert(error instanceof Error);
-  return error;
 }
 
 describe("checkAccount", () => {

@@ -1,12 +1,6 @@
-import { spawnSync } from "node:child_process";
-import { copyFile, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { isRecord } from "@keypin/core";
-import { afterAll, beforeAll, expect, test } from "vite-plus/test";
+import { beforeAll, expect, test } from "vite-plus/test";
+import { lintFiles } from "./lint";
 
-const REPO = fileURLToPath(new URL("../../..", import.meta.url));
 const DECLARE = [
   "declare const error: Error;",
   "declare const item: { problem: string | null; kind: string };",
@@ -20,6 +14,8 @@ const DECLARE = [
   "class SignInFailed extends Error { reason = { kind: 'other' } }",
   "",
 ].join("\n");
+
+const source = (code: string) => `${DECLARE}${code}\nexport {};\n`;
 
 const branches = [
   'if (error.message.includes("sign-in failed")) retry();',
@@ -77,43 +73,18 @@ const outside = [
   "packages/connectors/src/onepassword/backend.ts",
 ];
 
-let temp = "";
 let flagged = new Map<string, string[]>();
 
 beforeAll(async () => {
-  temp = await realpath(await mkdtemp(join(tmpdir(), "keypin-error-text-")));
-  const checkout = join(temp, "keypin");
-  await mkdir(checkout, { recursive: true });
-  for (const name of ["package.json", "vite.config.ts", "lint-plugin.ts"])
-    await copyFile(join(REPO, name), join(checkout, name));
-  await symlink(join(REPO, "node_modules"), join(checkout, "node_modules"));
-
   const files: Record<string, string> = {};
-  branches.forEach((code, index) => (files[fileOf("branch", index)] = code));
-  allowed.forEach((code, index) => (files[fileOf("allowed", index)] = code));
-  for (const path of [inside, ...outside]) files[path] = branches[0] ?? "";
-  for (const [path, code] of Object.entries(files)) {
-    await mkdir(dirname(join(checkout, path)), { recursive: true });
-    await writeFile(join(checkout, path), `${DECLARE}${code}\nexport {};\n`);
-  }
-
-  const lint = spawnSync(
-    process.execPath,
-    [join(checkout, "node_modules/.bin/vp"), "lint", "-f", "json", ...Object.keys(files)],
-    { cwd: checkout, encoding: "utf8" },
-  );
-  const report: unknown = JSON.parse(lint.stdout);
-  if (!isRecord(report) || !Array.isArray(report.diagnostics))
-    throw new Error("vp lint printed no diagnostics list");
+  branches.forEach((code, index) => (files[fileOf("branch", index)] = source(code)));
+  allowed.forEach((code, index) => (files[fileOf("allowed", index)] = source(code)));
+  for (const path of [inside, ...outside]) files[path] = source(branches[0] ?? "");
   flagged = new Map();
-  for (const diagnostic of report.diagnostics) {
-    if (!isRecord(diagnostic) || diagnostic.code !== "keypin(no-error-text-matching)") continue;
-    const file = relative(checkout, resolve(checkout, String(diagnostic.filename)));
-    flagged.set(file, [...(flagged.get(file) ?? []), String(diagnostic.message)]);
-  }
+  for (const { file, code, message } of await lintFiles(files))
+    if (code === "keypin(no-error-text-matching)")
+      flagged.set(file, [...(flagged.get(file) ?? []), message]);
 }, 30_000);
-
-afterAll(() => rm(temp, { recursive: true, force: true }));
 
 test.each(branches.map((code, index) => [code, index] as const))("flags %s", (_code, index) => {
   expect(flagged.get(fileOf("branch", index))).toHaveLength(1);

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import { type Fetch, Secret, SignInFailed, WriteRefused } from "@keypin/core";
-import { day, expectNoneOf } from "@keypin/core/testing";
+import { caught, day, expectNoneOf } from "@keypin/core/testing";
 import { accessTokenFrom, bitwardenBackend, type BitwardenRef } from "../../src/bitwarden/index";
 import {
   bitwardenFetch,
@@ -19,15 +19,6 @@ const REF: BitwardenRef = {
   project: "billing",
   name: "STRIPE_KEY",
 };
-
-async function caught(promise: Promise<unknown>): Promise<Error> {
-  const outcome = await promise.then(
-    () => null,
-    (error: unknown) => error,
-  );
-  if (!(outcome instanceof Error)) throw new Error("expected a rejection with an Error");
-  return outcome;
-}
 
 function setup(
   options: {

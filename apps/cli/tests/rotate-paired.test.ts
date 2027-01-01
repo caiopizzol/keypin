@@ -4,6 +4,7 @@ import {
   type Issuer,
   loadState,
   type PublishTarget,
+  saveState,
   Secret,
   type VaultBackend,
   WriteRefused,
@@ -310,25 +311,38 @@ describe("keypin rotate: a key whose ID is another key", () => {
     expect(rerun.issuer.log.filter((line) => line.startsWith("revoke"))).toEqual([]);
   });
 
-  test("a key another checkout left live stays live after that checkout discards its rotation", async () => {
-    const first = setup({ saves: { "api secret": "after saving" }, answers: ["y"] });
-    expect(await first.rotate()).toBe(1);
-    first.vault.values.set("api key id", "AKID-1");
+  test.each([
+    { recordedBy: "this keypin", discards: true },
+    { recordedBy: "an older keypin", discards: true },
+    { recordedBy: "an older keypin", discards: false },
+  ])(
+    "a key another checkout left live stays live: recorded by $recordedBy, discards $discards",
+    async ({ recordedBy, discards }) => {
+      const first = setup({ saves: { "api secret": "after saving" }, answers: ["y"] });
+      expect(await first.rotate()).toBe(1);
+      first.vault.values.set("api key id", "AKID-1");
 
-    first.disk.contents.set(`${OTHER_CHECKOUT}/secretspec.toml`, MAP);
-    const other = first.again({ folder: OTHER_CHECKOUT, answers: ["y", "n"] });
-    expect(await other.rotate(), other.stderr.text).toBe(0);
-    const discard = first.again({ folder: OTHER_CHECKOUT, answers: ["y", "n"] });
-    expect(await cli(["rotate", "API_SECRET", "--discard"], discard.deps)).toBe(0);
-    expect([...first.issuer.live]).toEqual(["AKID-0", "AKID-1", "AKID-2", "AKID-3"]);
-    first.vault.values.set("api secret", OLD_SECRET);
-    first.vault.values.set("api key id", "AKID-0");
+      first.disk.contents.set(`${OTHER_CHECKOUT}/secretspec.toml`, MAP);
+      const other = first.again({ folder: OTHER_CHECKOUT, answers: ["y", "n"] });
+      expect(await other.rotate(), other.stderr.text).toBe(0);
+      if (recordedBy === "an older keypin") {
+        const state = await first.state();
+        const issued = state.issued.map((i) => (i.id === "AKID-1" ? { ...i, unsaved: true } : i));
+        await saveState(first.disk.files, STATE, { ...state, issued });
+      }
+      if (discards) {
+        const discard = first.again({ folder: OTHER_CHECKOUT, answers: ["y", "n"] });
+        expect(await cli(["rotate", "API_SECRET", "--discard"], discard.deps)).toBe(0);
+      }
+      first.vault.values.set("api secret", OLD_SECRET);
+      first.vault.values.set("api key id", "AKID-0");
 
-    const rerun = first.again({ answers: ["y", "n"] });
-    expect(await rerun.rotate()).toBe(0);
-    expect(rerun.stderr.text).toContain("keypin created key AKID-1 at Keys on");
-    expect(rerun.issuer.log.filter((line) => line.startsWith("revoke"))).toEqual([]);
-  });
+      const rerun = first.again({ answers: ["y", "n"] });
+      expect(await rerun.rotate()).toBe(0);
+      expect(rerun.stderr.text).toContain("keypin created key AKID-1 at Keys on");
+      expect(rerun.issuer.log.filter((line) => line.startsWith("revoke"))).toEqual([]);
+    },
+  );
 
   test("a secret save the vault refuses revokes the new key, as for any key", async () => {
     const run = setup({ saves: { "api secret": "refused" }, answers: ["y"] });

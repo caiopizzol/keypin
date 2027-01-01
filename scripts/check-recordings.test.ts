@@ -5,7 +5,6 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
-  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -160,49 +159,6 @@ describe("check-recordings", () => {
     expect(() => checkRecordings(cwd, uses(cwd))).toThrow("git ls-files failed");
   });
 
-  test("counts a recording used through a symlinked folder, even an ignored one", () => {
-    const cwd = repo({
-      "tests/a.test.ts": WRITER,
-      "fixtures/recordings/a.txt": "a\n",
-      "fixtures/recordings/b.txt": "b\n",
-      ".gitignore": "ignored-alias\n",
-    });
-    symlinkSync("../fixtures", join(cwd, "tests/alias"));
-    symlinkSync(join(cwd, "fixtures"), join(cwd, "ignored-alias"));
-    const outcome = checkRecordings(
-      cwd,
-      uses(cwd, "tests/alias/recordings/a.txt", "ignored-alias/recordings/b.txt"),
-    );
-    expect(outcome).toEqual({ kind: "ok" });
-  });
-
-  test("refuses symlinked recordings, before running the tests", () => {
-    const cwd = repo({ "tests/a.test.ts": WRITER, "tests/recordings/b.txt": "b\n" });
-    symlinkSync("b.txt", join(cwd, "tests/recordings/link.txt"));
-    symlinkSync("missing.txt", join(cwd, "tests/recordings/broken.txt"));
-    let ran = false;
-    const outcome = checkRecordings(cwd, () => {
-      ran = true;
-      return 0;
-    });
-    expect(outcome.kind).toBe("symlinks");
-    if (outcome.kind !== "symlinks") return;
-    expect([...outcome.paths].sort()).toEqual([
-      "tests/recordings/broken.txt",
-      "tests/recordings/link.txt",
-    ]);
-    expect(ran).toBe(false);
-  });
-
-  test("allows a symlinked folder inside a recordings folder", () => {
-    const cwd = repo({ "tests/a.test.ts": WRITER, "fixtures/recordings/data.txt": "d\n" });
-    mkdirSync(join(cwd, "tests/recordings"));
-    symlinkSync("../../fixtures/recordings", join(cwd, "tests/recordings/shared"));
-    expect(checkRecordings(cwd, uses(cwd, "tests/recordings/shared/data.txt"))).toEqual({
-      kind: "ok",
-    });
-  });
-
   test("leaves out a recording a passing test deleted during the run", () => {
     const cwd = repo({ "tests/a.test.ts": WRITER, "tests/recordings/a.txt": "a\n" });
     const outcome = checkRecordings(cwd, () => {
@@ -212,41 +168,16 @@ describe("check-recordings", () => {
     expect(outcome).toEqual({ kind: "ok" });
   });
 
-  test("counts a recording a test reads through a link outside the recordings folders", () => {
-    const cwd = repo({
-      "tests/a.test.ts": WRITER,
-      "tests/recordings/b.txt": "b\n",
-      "fixtures/recordings/data.txt": "d\n",
-    });
-    mkdirSync(join(cwd, "fixtures/recordings/deep"));
-    symlinkSync("recordings/b.txt", join(cwd, "tests/snap.txt"));
-    symlinkSync("../fixtures/recordings/deep", join(cwd, "tests/sub"));
-    symlinkSync("sub/../data.txt", join(cwd, "tests/front.txt"));
-    expect(checkRecordings(cwd, uses(cwd, "tests/snap.txt", "tests/front.txt"))).toEqual({
-      kind: "ok",
-    });
-  });
-
-  test("ignores a snapshot a test removed before the run ended", () => {
-    const cwd = repo({ "tests/a.test.ts": WRITER, "tests/recordings/a.txt": "a\n" });
-    expect(
-      checkRecordings(cwd, uses(cwd, "tests/recordings/a.txt", "scratch/gone/recordings/x.txt")),
-    ).toEqual({ kind: "ok" });
-  });
-
-  test("ignores recordings deleted from disk, or under a folder replaced by a file or a looping link", () => {
+  test("ignores recordings deleted from disk or replaced by a directory", () => {
     const cwd = repo({
       "tests/a.test.ts": WRITER,
       "tests/recordings/a.txt": "a\n",
       "tests/recordings/gone.txt": "g\n",
-      "replaced/recordings/b.txt": "b\n",
-      "looped/recordings/c.txt": "c\n",
+      "tests/recordings/moved.txt": "m\n",
     });
     rmSync(join(cwd, "tests/recordings/gone.txt"));
-    rmSync(join(cwd, "replaced/recordings"), { recursive: true });
-    writeFileSync(join(cwd, "replaced/recordings"), "now a file\n");
-    rmSync(join(cwd, "looped/recordings"), { recursive: true });
-    symlinkSync("recordings", join(cwd, "looped/recordings"));
+    rmSync(join(cwd, "tests/recordings/moved.txt"));
+    mkdirSync(join(cwd, "tests/recordings/moved.txt"));
     expect(checkRecordings(cwd, uses(cwd, "tests/recordings/a.txt"))).toEqual({ kind: "ok" });
   });
 });

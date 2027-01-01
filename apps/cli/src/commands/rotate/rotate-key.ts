@@ -64,6 +64,7 @@ import { routineWrites } from "./routine-check";
 import {
   revokeOnly,
   resetHeld,
+  resetInUse,
   neverSaved,
   provenId,
   settlesUnproven,
@@ -185,6 +186,8 @@ export async function rotateLocked(job: Job): Promise<number> {
   const settled =
     onlyRevoke && (await settlesUnproven(job, issuer, next, read.secret, state, lost));
   if (typeof settled === "number") return settled;
+  const inUse = resetInUse(job, issuer, next, generation, state);
+  if (inUse !== null) return inUse;
   if (next.action === "create" && !(await vaultTakesWrites(job))) return 1;
 
   const inVault = await idInVault(next, recorded, read.secret, read.pair?.secret ?? null);
@@ -343,9 +346,9 @@ export async function rotateLocked(job: Job): Promise<number> {
   };
   const issued: Issued = { ...fields, proof: await proofFor(fields, created.secret, read.secret) };
   const mayHold = vaultKindOf(deps.vaults, entry.ref.kind).holdsWrites === true;
-  const pending = mayHold ? { ...issued, held: true } : issued;
+  const pending = { ...issued, unsaved: true, ...(mayHold ? { held: true } : {}) };
   try {
-    await job.save(recordIssued(state, job.due ? { ...pending, unsaved: true } : pending));
+    await job.save(recordIssued(state, pending));
   } catch (error) {
     return undoCreate(
       job,
@@ -376,14 +379,13 @@ export async function rotateLocked(job: Job): Promise<number> {
     return NEEDS_APPROVAL;
   }
   if (saved === "unknown") {
-    await job.save(recordIssued(state, { ...pending, unsaved: true }));
     const vault = vaultName(entry.ref, deps.vaults);
     say(
       `Stopped: keypin can't tell whether ${vault} saved the new key ${shown(issuer, created.id)}. Run this again, and keypin picks up from what ${vault} holds:\n  ${commandLine(deps, "rotate", job.args)}`,
     );
     return 1;
   }
-  if (job.due) await job.save(state);
+  await job.save(state);
   if (job.pair && !(await saveId(job, job.pair, issuer, created.id))) return 1;
   const ids = await itemIdsAfterSave(job);
   if (!ids) return 1;

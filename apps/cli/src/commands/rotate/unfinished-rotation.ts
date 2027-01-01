@@ -1,16 +1,20 @@
 import {
+  committedReceipts,
   type Issued,
   type Issuer,
   type IssuerSpec,
   keyIdText,
+  latestPerSecret,
   type NextRotation,
   ownedBy,
   type PlanStep,
   proves,
+  receiptSecretKey,
   recordIssued,
   type RemovedDestination,
   removedBehind,
   type Secret,
+  secretKey,
   type State,
   waitsForRevoke,
 } from "@keypin/core";
@@ -18,7 +22,7 @@ import { inTerminal, terminalCommand } from "../../approval";
 import { confirm } from "../../output";
 import { ROTATION_FILE } from "../../project";
 import { type Job, terminalArgs } from "./job";
-import { revokeRefused, shown } from "./messages";
+import { inUseStop, revokeRefused, shown } from "./messages";
 import { showRemoved } from "../../publishing";
 
 export function revokeOnly(
@@ -48,8 +52,32 @@ export function resetHeld(
     : null;
 }
 
+export function resetInUse(
+  job: Job,
+  issuer: Issuer,
+  next: NextRotation,
+  generation: string,
+  state: State,
+): number | null {
+  if (!issuer.createResetsOld || next.action !== "create") return null;
+  const { committed, map, entry, owner, deps, out } = job;
+  const kinds = deps.destinations;
+  const receipts = [...state.receipts, ...(committed ? committedReceipts(committed, map) : [])];
+  const behind = latestPerSecret(receipts, kinds).filter(
+    (r) => ownedBy(r, owner) && r.generation !== generation,
+  );
+  const secrets = entry.publish.map((target) => secretKey(target, owner.keyId, kinds));
+  const listed = behind.filter((r) => secrets.includes(receiptSecretKey(r, kinds)));
+  const unattended = job.yes || job.check;
+  const inUse = listed.length || (unattended && next.current === null) ? behind : [];
+  if (!inUse.length) return null;
+  out.line(`\n${inUseStop(job, issuer, inUse, listed.length > 0)}`);
+  return 1;
+}
+
 export function neverSaved(abandoned: Issued, spec: IssuerSpec, generation: string, state: State) {
   return (
+    abandoned.unsaved === true &&
     abandoned.issuer === spec.kind &&
     abandoned.old.generation === generation &&
     !state.receipts.some((r) => ownedBy(r, abandoned) && r.generation === abandoned.generation)

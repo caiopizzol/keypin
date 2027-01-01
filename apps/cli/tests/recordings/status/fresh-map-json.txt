@@ -106,14 +106,12 @@ publish = [{ to = "cloudflare-worker", account = "111111111111111111111111111111
         {
           "destinationId": "cloudflare-worker:billing-worker:STRIPE_API_KEY",
           "account": "11111111111111111111111111111111",
-          "receipt": null,
-          "stale": null
+          "receipt": null
         },
         {
           "destinationId": "github-actions:acme/billing:STRIPE_API_KEY",
           "account": "acme",
-          "receipt": null,
-          "stale": null
+          "receipt": null
         }
       ]
     },
@@ -155,8 +153,7 @@ publish = [{ to = "cloudflare-worker", account = "111111111111111111111111111111
         {
           "destinationId": "cloudflare-worker:web:SESSION_SECRET",
           "account": "11111111111111111111111111111111",
-          "receipt": null,
-          "stale": null
+          "receipt": null
         }
       ]
     }

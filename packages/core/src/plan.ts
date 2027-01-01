@@ -201,6 +201,18 @@ function itemChange(
   return `${describe(source)} (item ${sourceIds.item} in vault ${sourceIds.vault}), and now from ${describe(ref)} (item ${ids.item} in vault ${ids.vault})`;
 }
 
+export function publishedFrom(
+  { source, sourceIds }: Receipt,
+  ref: KeyRef,
+  ids: ItemIds | null,
+  vaults: VaultKinds,
+): boolean {
+  if (!source) return false;
+  if (sameRef(source, ref, vaults)) return true;
+  if (!ids || ids.vault !== sourceIds?.vault || ids.item !== sourceIds.item) return false;
+  return sameAccount(source, ref, vaults) && sameField(source, ref, vaults);
+}
+
 export function latestPerSecret(receipts: readonly Receipt[], kinds: DestinationKinds): Receipt[] {
   const latest = new Map<string, Receipt>();
   for (const receipt of receipts) {

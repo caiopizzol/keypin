@@ -106,6 +106,7 @@ export {
   planNewValue,
   planPublish,
   type PlanStep,
+  publishedFrom,
   type RemovedDestination,
 } from "./plan";
 export {

@@ -169,7 +169,7 @@ async function deliveryProblem(context: Context, choice: DueChoice, state: State
   const key = map.keys.find((k) => k.name === keyId);
   const entry = key?.environments[environment];
   if (!key || !entry?.publish.length || waitsForRevoke(issuedFor(state, owner))) return null;
-  const latest = latestReceipts(context, owner, entry, state);
+  const latest = latestReceipts(context, owner, entry, null, state);
   if (!latest.length) return null;
   const holds = await vaultGeneration(context, key, entry, state, true);
   if (typeof holds !== "string")

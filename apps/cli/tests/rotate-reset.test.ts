@@ -118,7 +118,8 @@ function project() {
   const renameItem = () => {
     inner.itemIds.set(RENAMED, `id-${ITEM}`);
     inner.values.set(RENAMED, inner.values.get(ITEM) ?? "");
-    repo.set(MAP_FILE, MAP.replace(`item = "${ITEM}"`, `item = "${RENAMED}"`));
+    const map = repo.get(MAP_FILE) ?? "";
+    repo.set(MAP_FILE, map.replace(`item = "${ITEM}"`, `item = "${RENAMED}"`));
   };
   return { machine, resets, repo, due, works, renameItem };
 }
@@ -229,9 +230,13 @@ describe("a key last published from another checkout on the same machine", () =>
     },
   );
 
-  test("a destination only that checkout lists still stops --yes", async () => {
+  test.each([
+    ["", false],
+    [" after the vault item was renamed", true],
+  ])("a destination only that checkout lists still stops --yes%s", async (_when, renamed) => {
     const w = await lostInThisCheckout();
     w.repo.set(MAP_FILE, ONLY_API);
+    if (renamed) w.renameItem();
     const other = w.machine({ folder: OTHER_CHECKOUT, state: w.state, answers: ["y"] });
     expect(await other.run("publish", "DATABASE_URL"), other.stderr.text).toBe(0);
     w.due.on = "2026-08-01";

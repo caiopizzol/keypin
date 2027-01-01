@@ -5,6 +5,7 @@ import {
   type Issued,
   type Issuer,
   type IssuerSpec,
+  type ItemIds,
   keyIdText,
   type KeyOwner,
   latestPerSecret,
@@ -12,12 +13,12 @@ import {
   ownedBy,
   type PlanStep,
   proves,
+  publishedFrom,
   type Receipt,
   receiptSecretKey,
   recordIssued,
   type RemovedDestination,
   removedBehind,
-  sameRef,
   type Secret,
   secretKey,
   type State,
@@ -61,6 +62,7 @@ export function latestReceipts(
   { committed, map, deps }: Context,
   owner: KeyOwner,
   entry: EnvEntry,
+  ids: ItemIds | null,
   state: State,
 ): Receipt[] {
   const kinds = deps.destinations;
@@ -68,8 +70,7 @@ export function latestReceipts(
   const fromOtherCheckout = (r: Receipt) =>
     r.keyId === owner.keyId &&
     r.environment === owner.environment &&
-    r.source !== null &&
-    sameRef(r.source, entry.ref, deps.vaults);
+    publishedFrom(r, entry.ref, ids, deps.vaults);
   const receipts = [...state.receipts, ...(committed ? committedReceipts(committed, map) : [])];
   return latestPerSecret(receipts, kinds).filter(
     (r) => listed.includes(receiptSecretKey(r, kinds)) || ownedBy(r, owner) || fromOtherCheckout(r),
@@ -95,13 +96,13 @@ export function resetInUse(
   job: Job,
   issuer: Issuer,
   next: NextRotation,
-  generation: string,
+  { generation, ids }: { generation: string; ids: ItemIds },
   state: State,
 ): number | null {
   if (!issuer.createResetsOld || next.action !== "create") return null;
   const { entry, owner, deps, out } = job;
   const kinds = deps.destinations;
-  const behind = latestReceipts(job, owner, entry, state).filter(
+  const behind = latestReceipts(job, owner, entry, ids, state).filter(
     (r) => r.generation !== generation,
   );
   const secrets = entry.publish.map((target) => secretKey(target, owner.keyId, kinds));

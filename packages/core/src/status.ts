@@ -39,7 +39,6 @@ interface DestinationRow {
   destinationId: string;
   account: string;
   receipt: { generation: Generation; at: string; publisher: string } | null;
-  stale: null;
 }
 
 export interface StatusRow {
@@ -181,14 +180,13 @@ export function buildStatus(input: StatusInput): Status {
             } else {
               unpublished.push(id);
             }
-            return { destinationId: id, account: target.account, receipt: null, stale: null };
+            return { destinationId: id, account: target.account, receipt: null };
           }
           const { generation, at } = receipt;
           return {
             destinationId: id,
             account: target.account,
             receipt: { generation, at, publisher: receipt.account.publisher },
-            stale: null,
           };
         });
 

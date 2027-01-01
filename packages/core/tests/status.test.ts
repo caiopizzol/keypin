@@ -166,8 +166,8 @@ describe("status", () => {
         due: "2027-11-09",
         issuer: null,
         destinations: [
-          expect.objectContaining({ destinationId: WORKER, stale: null }),
-          expect.objectContaining({ destinationId: GITHUB, stale: null }),
+          expect.objectContaining({ destinationId: WORKER }),
+          expect.objectContaining({ destinationId: GITHUB }),
         ],
       }),
     ]);

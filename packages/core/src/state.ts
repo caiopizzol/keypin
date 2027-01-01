@@ -108,7 +108,11 @@ export function issuedFor(state: State, owner: KeyOwner): Issued | undefined {
 }
 
 export function recordIssued(state: State, issued: Issued): State {
-  return { ...state, issued: [...state.issued.filter((i) => !ownedBy(i, issued)), issued] };
+  const replaced = new Set([...state.issued, issued].map((i) => i.old.generation));
+  const others = state.issued
+    .filter((i) => !ownedBy(i, issued))
+    .map((i) => (i.unsaved && replaced.has(i.generation) ? { ...i, unsaved: false } : i));
+  return { ...state, issued: [...others, issued] };
 }
 
 export type NextRotation =

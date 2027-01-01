@@ -479,6 +479,36 @@ describe("keypin rotate --due without a terminal, Resend to GitHub Actions", () 
     expect(w.effects).toEqual(["resend create re-new-1", "resend create re-new-2"]);
   });
 
+  test("a runner stopped before the vault save leaves the unsaved key's ID for the next one", async () => {
+    const w = await rotatedOnceOnALaptop();
+    const previous = w.value();
+    const runner = ci(w);
+    const write = w.vault.write.bind(w.vault);
+    let checkpoint: string | undefined;
+    w.vault.write = async () => {
+      checkpoint = runner.disk.contents.get(ROTATION);
+      throw new Error("runner interrupted");
+    };
+    expect(await runner.runWithoutCommit("--due", "--yes")).toBe(1);
+    w.vault.write = write;
+    expect(w.value()).toBe(previous);
+    assert(checkpoint);
+    w.repo.contents.set(ROTATION, checkpoint);
+
+    const next = ci(w);
+    expect(await next.run("--due", "--yes"), next.stderr.text).toBe(0);
+    expect(next.stderr.text).toContain("re-new-2");
+    expect(w.effects).toEqual([
+      "resend create re-new-1",
+      "resend create re-new-2",
+      "resend create re-new-3",
+    ]);
+    expect(w.github.value("acme/mailer", "RESEND_API_KEY")).toBe(w.value());
+    expect(json(w, ROTATION)).toMatchObject({
+      issued: [{ id: "re-new-3", old: { id: "re-new-1", revoked: false } }],
+    });
+  });
+
   test("a runner lost with its checkpoint cannot leave a silent gap until the next due date", async () => {
     const w = await rotatedOnceOnALaptop(TWO_REPOS);
     const runner = ci(w);
@@ -493,6 +523,27 @@ describe("keypin rotate --due without a terminal, Resend to GitHub Actions", () 
       expect(next.stderr.text).not.toContain(w.value());
     }
     expect(w.effects).toHaveLength(2);
+
+    const laptop = machine(w, { terminal: true, answers: ["y"] });
+    for (const [path, text] of w.repo.contents) laptop.disk.contents.set(path, text);
+    expect(await cli(["publish", "RESEND_API_KEY"], laptop.deps), laptop.stderr.text).toBe(0);
+    expect(await laptop.run("--due"), laptop.stderr.text).toBe(0);
+    for (const repo of ["acme/mailer", "acme/web"])
+      expect(w.github.value(repo, "RESEND_API_KEY")).toBe(w.value());
+    const recovered = ci(w);
+    expect(await recovered.run("--due", "--yes"), recovered.stderr.text).toBe(0);
+    expect(recovered.stderr.text).toContain("Nothing is due.");
+    expect(w.effects).toHaveLength(2);
+
+    w.dates.set(ITEM, "2026-08-01");
+    const due = ci(w);
+    expect(await due.run("--due", "--yes"), due.stderr.text).toBe(0);
+    expect(w.effects).toEqual([
+      "resend create re-new-1",
+      "resend create re-new-2",
+      "resend create re-new-3",
+    ]);
+    expect(w.github.value("acme/web", "RESEND_API_KEY")).toBe(w.value());
   });
 
   test("a first scheduled rotation lost before export is detected from the publish receipts", async () => {

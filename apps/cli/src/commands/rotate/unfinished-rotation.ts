@@ -10,7 +10,6 @@ import {
   recordIssued,
   type RemovedDestination,
   removedBehind,
-  saveState,
   type Secret,
   type State,
   waitsForRevoke,
@@ -111,7 +110,7 @@ export async function unprovenRevoke(
     return 1;
   }
   const revoked = { ...issued, old: { ...issued.old, revoked: true } };
-  await saveState(deps.files, job.path, recordIssued(state, revoked));
+  await job.save(recordIssued(state, revoked));
   out.line("Recorded the old key as revoked. keypin deleted nothing.");
   return 0;
 }

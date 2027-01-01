@@ -73,6 +73,7 @@ async function progressOf(
     progress.set(key.name, { kind: neverSaved ? "unfinished" : kind, since, revokes });
   }
   return Object.assign((keyId: string): Progress => progress.get(keyId) ?? null, {
+    state,
     unverified,
     unreadable,
   });
@@ -159,9 +160,33 @@ function showChoices(
   choices.forEach((c, i) => out.line(`  ${(rows[i] ?? []).join("  ")}  ${out.dim(c.why)}`));
 }
 
+async function deliveryProblem(context: Context, choice: DueChoice, state: State) {
+  if (choice.action !== "skip" || choice.date !== "later") return null;
+  const { map, environment, committed, deps, envArgs } = context;
+  const { keyId } = choice;
+  const owner = { keyId, environment, mapFile: map.file };
+  const key = map.keys.find((k) => k.name === keyId);
+  const entry = key?.environments[environment];
+  if (!key || !entry?.publish.length || waitsForRevoke(issuedFor(state, owner))) return null;
+  if (!committed?.published.some((p) => p.key === keyId && p.environment === environment))
+    return null;
+  const holds = await vaultGeneration(context, key, entry, state, true);
+  if (typeof holds !== "string")
+    return `${keyId}: couldn't verify the published value. Run keypin rotate --check ${envArgs.join(" ")}`.trim();
+  if (
+    entry.publish.every((target) =>
+      deliveredTo(committed, state.receipts, owner, target, holds, deps.destinations),
+    )
+  )
+    return null;
+  const publish = ["keypin publish", keyId, ...envArgs].join(" ");
+  const due = ["keypin rotate --due", ...envArgs].join(" ");
+  return `${keyId}: the vault's value doesn't match every published receipt. A rotation may have stopped. Restore the latest .keypin/ and rerun ${due}. If the record was lost, check the vault value, run ${publish}, then ${due} and commit .keypin/. Check the old key at the provider once nothing uses it.`;
+}
+
 export async function rotateDue(context: Context, flags: Flags, path: string): Promise<number> {
   const { deps, out } = context;
-  const { dated, choices } = await dueChoices(context, path, false);
+  const { dated, progress, choices } = await dueChoices(context, path, false);
   const shown = { rotate: "rotate", finish: "finish", skip: "skip", waiting: "wait" } as const;
   showChoices(context, choices, (c) => shown[c.action]);
   const picked = choices.filter((c) => c.action === "rotate" || c.action === "finish");
@@ -169,14 +194,15 @@ export async function rotateDue(context: Context, flags: Flags, path: string): P
   const blocked = waiting.filter((c) => c.blocked !== undefined);
   const codes: number[] = [];
   for (const choice of choices) {
-    const problem = undatedProblem(context, choice);
+    const problem =
+      undatedProblem(context, choice) ?? (await deliveryProblem(context, choice, progress.state));
     if (problem === null) continue;
     out.line(`${out.mark(false)} ${problem}`);
     codes.push(1);
   }
   for (const c of blocked) out.line(`${out.mark(false)} ${blockedText(context, c)}`);
   if (blocked.length) codes.push(NEEDS_APPROVAL);
-  if (!picked.length && !blocked.length)
+  if (!picked.length && !codes.length)
     out.line(waiting.length ? "Nothing is due. An old key waits for approval." : "Nothing is due.");
   for (const c of waiting) waitsNotice(context, c.keyId);
   const gated = !deps.isTerminal && !flags.plan;

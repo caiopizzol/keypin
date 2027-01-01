@@ -12,6 +12,7 @@ import {
   type KeyOwner,
   type KeysMap,
   loadState,
+  saveState,
   messageOf,
   planPublish,
   plural,
@@ -238,7 +239,14 @@ async function publishLocked(
     return NEEDS_APPROVAL;
 
   for (const job of jobsToWrite) {
-    const written = await writeAll({ ...job, state, path, deps, out, label });
+    const written = await writeAll({
+      ...job,
+      state,
+      save: (next) => saveState(deps.files, path, next),
+      deps,
+      out,
+      label,
+    });
     state = written.state;
     if (!written.ok) {
       say("Stopped. Finished writes keep their receipts; run keypin publish again to continue.");

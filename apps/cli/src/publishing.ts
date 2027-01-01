@@ -20,7 +20,6 @@ import {
   type Receipt,
   recordReceipt,
   type RemovedDestination,
-  saveState,
   type Secret,
   type State,
   vaultAccounts,
@@ -168,7 +167,7 @@ export function writesFor(steps: readonly PlanStep[], checked: Map<string, Check
 
 interface WriteContext {
   state: State;
-  path: string;
+  save: (state: State) => Promise<void>;
   deps: Deps;
   out: Output;
   label: Label;
@@ -203,10 +202,10 @@ export function writeEach(
 
 async function writeMembers(
   all: readonly Member[],
-  { path, deps, out, label, ...context }: WriteContext,
+  { save, deps, out, label, ...context }: WriteContext,
 ): Promise<{ ok: boolean; state: State }> {
   let state = context.state;
-  await saveState(deps.files, path, state);
+  await save(state);
 
   for (const { job, write } of all) {
     const { found, together } = write;
@@ -231,7 +230,7 @@ async function writeMembers(
       const at = deps.now().toISOString();
       for (const m of members)
         state = recordReceipt(state, receiptOf(m.job, m.write, at, evidence), deps.destinations);
-      await saveState(deps.files, path, state);
+      await save(state);
     } catch (error) {
       out.line(`    ${messageOf(error)}`);
       return { ok: false, state };

@@ -18,7 +18,6 @@ import {
   proofFor,
   proves,
   recordIssued,
-  saveState,
   Secret,
   vaultAccount,
   vaultName,
@@ -162,7 +161,7 @@ export async function rotateLocked(job: Job): Promise<number> {
   if (next.action === "resume" && (next.issued.held || next.issued.unsaved)) {
     next = { action: "resume", issued: { ...next.issued, held: false, unsaved: false } };
     state = recordIssued(state, next.issued);
-    if (!job.plan) await saveState(deps.files, job.path, state);
+    if (!job.plan) await job.save(state);
   }
   if (job.discard && !unfinished) {
     const vault = vaultName(entry.ref, deps.vaults);
@@ -346,7 +345,7 @@ export async function rotateLocked(job: Job): Promise<number> {
   const mayHold = vaultKindOf(deps.vaults, entry.ref.kind).holdsWrites === true;
   const pending = mayHold ? { ...issued, held: true } : issued;
   try {
-    await saveState(deps.files, job.path, recordIssued(state, pending));
+    await job.save(recordIssued(state, job.due ? { ...pending, unsaved: true } : pending));
   } catch (error) {
     return undoCreate(
       job,
@@ -354,6 +353,7 @@ export async function rotateLocked(job: Job): Promise<number> {
       created.id,
       read.secret,
       `couldn't record the new key in ${job.path}: ${messageOf(error)}`,
+      job.due ? () => job.save(state) : undefined,
     );
   }
 
@@ -365,7 +365,7 @@ export async function rotateLocked(job: Job): Promise<number> {
       created.id,
       read.secret,
       `${vaultName(entry.ref, deps.vaults)} refused to save the new key`,
-      () => saveState(deps.files, job.path, state),
+      () => job.save(state),
     );
   state = recordIssued(state, issued);
   if (saved === "held") {
@@ -376,13 +376,14 @@ export async function rotateLocked(job: Job): Promise<number> {
     return NEEDS_APPROVAL;
   }
   if (saved === "unknown") {
-    await saveState(deps.files, job.path, recordIssued(state, { ...pending, unsaved: true }));
+    await job.save(recordIssued(state, { ...pending, unsaved: true }));
     const vault = vaultName(entry.ref, deps.vaults);
     say(
       `Stopped: keypin can't tell whether ${vault} saved the new key ${shown(issuer, created.id)}. Run this again, and keypin picks up from what ${vault} holds:\n  ${commandLine(deps, "rotate", job.args)}`,
     );
     return 1;
   }
+  if (job.due) await job.save(state);
   if (job.pair && !(await saveId(job, job.pair, issuer, created.id))) return 1;
   const ids = await itemIdsAfterSave(job);
   if (!ids) return 1;

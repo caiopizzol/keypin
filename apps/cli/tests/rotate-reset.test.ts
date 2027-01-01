@@ -3,6 +3,7 @@ import type { VaultBackend } from "@keypin/core";
 import { day } from "@keypin/core/testing";
 import { memoryWorld, neonFetch } from "@keypin/connectors/neon/testing";
 import { onePasswordRef } from "@keypin/connectors/onepassword";
+import { NEEDS_APPROVAL } from "../src/approval";
 import { cli } from "../src/cli";
 import { issuer } from "../src/start";
 import { fakeDeps, fakeDestinations, memoryFiles, STATE, writableVault } from "./fakes";
@@ -129,6 +130,15 @@ async function publishedFromThisCheckout() {
   const first = w.machine({ answers: ["y"] });
   expect(await first.run("publish", "DATABASE_URL"), first.stderr.text).toBe(0);
   return { ...w, state: first.state() };
+}
+
+async function waitsInThisCheckout() {
+  const w = await publishedFromThisCheckout();
+  const rotated = w.machine({ state: w.state });
+  expect(await rotated.run("rotate", "--due", "--yes"), rotated.stderr.text).toBe(0);
+  expect(rotated.stderr.text).toContain("still works, and waits for approval.");
+  w.resets.length = 0;
+  return { ...w, state: rotated.state() };
 }
 
 async function lostInThisCheckout() {
@@ -277,4 +287,62 @@ describe("a key last published from another checkout on the same machine", () =>
       expect(await other.run("rotate", flag), other.stderr.text).toBe(0);
     },
   );
+});
+
+describe("an old key that waits for approval in another checkout on the same machine", () => {
+  test.each([
+    ["--due --yes", NEEDS_APPROVAL],
+    ["--check", 1],
+  ])("rotate %s stops before a due key resets it", async (flags, exit) => {
+    const w = await waitsInThisCheckout();
+    w.due.on = "2026-08-01";
+    const other = w.machine({ folder: OTHER_CHECKOUT, state: w.state });
+    expect(await other.run("rotate", ...flags.split(" ")), other.stderr.text).toBe(exit);
+    expect(other.stderr.text).toContain("still waits there for approval");
+    expect(other.stderr.text).toContain(`cd ${PROJECT} && `);
+    expect(other.stderr.text).toContain("rotate DATABASE_URL --profile prod");
+    expect(w.resets).toEqual([]);
+  });
+
+  test("a person can still rotate from this checkout after reading what it resets", async () => {
+    const w = await waitsInThisCheckout();
+    w.due.on = "2026-08-01";
+    const other = w.machine({ folder: OTHER_CHECKOUT, state: w.state, answers: ["y", "n"] });
+    expect(await other.run("rotate", "--due", "--yes"), other.stderr.text).toBe(0);
+    expect(other.stderr.text).toContain("A new key made here resets app_a@");
+    expect(w.resets).toEqual(["neon reset app_a"]);
+  });
+
+  test("once that checkout revokes it, --due --yes rotates from this one", async () => {
+    const w = await waitsInThisCheckout();
+    const approve = w.machine({ state: w.state, answers: ["y"] });
+    const args = ["rotate", "DATABASE_URL", "--approve-revoke"];
+    expect(await approve.run(...args), approve.stderr.text).toBe(0);
+    w.resets.length = 0;
+    w.due.on = "2026-08-01";
+    const other = w.machine({ folder: OTHER_CHECKOUT, state: approve.state() });
+    expect(await other.run("rotate", "--due", "--yes"), other.stderr.text).toBe(0);
+    expect(w.resets).toEqual(["neon reset app_a"]);
+  });
+
+  test("once this checkout revokes it from the committed record, --due --yes rotates here", async () => {
+    const w = await publishedFromThisCheckout();
+    const rotated = w.machine({ state: w.state });
+    expect(await rotated.run("rotate", "--due", "--yes"), rotated.stderr.text).toBe(0);
+    rotated.commit();
+    const approve = w.machine({ folder: OTHER_CHECKOUT, state: rotated.state(), answers: ["y"] });
+    const args = ["rotate", "DATABASE_URL", "--approve-revoke"];
+    expect(await approve.run(...args), approve.stderr.text).toBe(0);
+    w.resets.length = 0;
+    w.due.on = "2026-08-01";
+    const other = w.machine({ folder: OTHER_CHECKOUT, state: approve.state() });
+    expect(await other.run("rotate", "--due", "--yes"), other.stderr.text).toBe(0);
+    expect(w.resets).toEqual(["neon reset app_a"]);
+  });
+
+  test("--check passes before the key is due", async () => {
+    const w = await waitsInThisCheckout();
+    const other = w.machine({ folder: OTHER_CHECKOUT, state: w.state });
+    expect(await other.run("rotate", "--check"), other.stderr.text).toBe(0);
+  });
 });

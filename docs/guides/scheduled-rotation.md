@@ -218,6 +218,5 @@ One recorded check is enough for `--require-adoption`, even when other consumers
 consumer separately, using the same `--check` name, and approve only after every one passes. keypin records only the
 latest check, so keep track of the others yourself.
 
-`.keypin/` holds short hashes of keys, never their values. In a public repository, anyone can read those, key and
-profile names, provider IDs, destinations and their accounts, check names, rotation dates and whether keypin revoked
-the old key.
+`.keypin/` holds no key values. In a public repository, anyone can read what it records about each key, such as its ID
+at the provider, a short hash of its value and whether the old key is marked revoked.

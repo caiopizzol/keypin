@@ -35,6 +35,7 @@ export {
   kindOf,
   placeId,
   type PublishTarget,
+  receiptSecretKey,
   secretKey,
   type TableReader,
   targetOf,
@@ -100,6 +101,7 @@ export {
 } from "./state";
 export {
   approvalsFor,
+  latestPerSecret,
   type PlanInput,
   planNewValue,
   planPublish,

@@ -5,6 +5,8 @@ import {
   rotationFile,
   writeRotationFile,
   loadState,
+  saveState,
+  type State,
   messageOf,
   publishEnvironment,
 } from "@keypin/core";
@@ -14,7 +16,7 @@ import { findMap, pickEnvironment, ROTATION_FILE } from "../../project";
 import { writeStatus } from "../status";
 import { locked } from "../../publishing";
 import { registerProject } from "../../register";
-import { type Context, jobFor } from "./job";
+import { jobFor } from "./job";
 import { rotateDue, checkDue, approveAll } from "./due";
 import { rotateLocked } from "./rotate-key";
 
@@ -67,7 +69,16 @@ export async function rotate(args: string[], deps: Deps): Promise<number> {
   };
   return locked(deps, async (path) => {
     const committed = await loadRotationFile(deps.files, file);
-    const context = { map, environment, envArgs, committed, deps, out };
+    let wrote = false;
+    const record = async (state: State) => {
+      const next = await rotationFile(state, map, deps.destinations, committed);
+      if ((await writeRotationFile(deps.files, file, next)) === "written") wrote = true;
+    };
+    const save = async (state: State) => {
+      await saveState(deps.files, path, state);
+      if (values.due || approve) await record(state);
+    };
+    const context = { map, environment, envArgs, committed, deps, out, save };
     const code = values.check
       ? await checkDue(context, path)
       : approve
@@ -80,22 +91,15 @@ export async function rotate(args: string[], deps: Deps): Promise<number> {
       if (code === 0) out.line(notRecorded(envArgs));
       return code;
     }
-    return (await commitState(context, file, path)) ? code : 1;
+    try {
+      await record(await loadState(deps.files, path, deps.vaults));
+      if (wrote) out.line(`${out.mark(true)} wrote ${tilde(file, deps.home)}`);
+      return (await writeStatus(deps, map, true)) ? code : 1;
+    } catch (error) {
+      out.line(`keypin couldn't write ${ROTATION_FILE}: ${messageOf(error)}`);
+      return 1;
+    }
   });
-}
-
-async function commitState(context: Context, file: string, path: string): Promise<boolean> {
-  const { map, committed, deps, out } = context;
-  try {
-    const state = await loadState(deps.files, path, deps.vaults);
-    const next = await rotationFile(state, map, deps.destinations, committed);
-    if ((await writeRotationFile(deps.files, file, next)) === "written")
-      out.line(`${out.mark(true)} wrote ${tilde(file, deps.home)}`);
-    return await writeStatus(deps, map, true);
-  } catch (error) {
-    out.line(`keypin couldn't write ${ROTATION_FILE}: ${messageOf(error)}`);
-    return false;
-  }
 }
 
 function notRecorded(envArgs: readonly string[]): string {

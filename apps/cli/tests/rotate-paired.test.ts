@@ -54,6 +54,8 @@ rotate_every = "never"
 ${PUBLISH}
 `;
 
+const ONLY_GITHUB = MAP.replaceAll(/  \{ to = "cloudflare-worker".*\n/g, "");
+
 interface IssuerOptions {
   failCreate?: boolean;
   gone?: string;
@@ -247,6 +249,22 @@ describe("keypin rotate: a key whose ID is another key", () => {
     expect([...rerun.issuer.live]).toEqual(["AKID-2"]);
     expect(pairOf(rerun)).toEqual([NEW(2), "AKID-2"]);
     expect(rerun.leaked()).toBe(false);
+  });
+
+  test("a saved key that a destination may hold stays live after someone puts the old pair back", async () => {
+    const first = setup({ failName: { place: GITHUB, name: "API_SECRET" }, answers: ["y"] });
+    first.disk.contents.set("/work/billing/secretspec.toml", ONLY_GITHUB);
+    expect(await first.rotate()).toBe(1);
+    expect(pairOf(first)).toEqual([NEW(1), "AKID-1"]);
+    first.vault.values.set("api secret", OLD_SECRET);
+    first.vault.values.set("api key id", "AKID-0");
+
+    const rerun = first.again({ answers: ["y", "y"] });
+    expect(await rerun.rotate()).toBe(0);
+    expect(rerun.stderr.text).toContain("keypin created key AKID-1 at Keys on");
+    expect(rerun.issuer.log).not.toContain("revoke AKID-1");
+    expect([...rerun.issuer.live]).toEqual(["AKID-1", "AKID-2"]);
+    expect(pairOf(rerun)).toEqual([NEW(2), "AKID-2"]);
   });
 
   test("a secret save the vault refuses revokes the new key, as for any key", async () => {

@@ -1,6 +1,7 @@
 import {
   type KeysMap,
   type RotationFile,
+  type State,
   type EnvEntry,
   envFlag,
   type Issuer,
@@ -24,7 +25,7 @@ export interface Pair {
   entry: EnvEntry;
 }
 
-export interface Job {
+export interface Job extends Context {
   key: KeyEntry;
   entry: EnvEntry;
   spec: IssuerSpec;
@@ -36,13 +37,9 @@ export interface Job {
   approve: boolean;
   requireAdoption: boolean;
   check: boolean;
+  later?: boolean;
   discard: boolean;
   args: string[];
-  envArgs: string[];
-  map: KeysMap;
-  committed: RotationFile | null;
-  deps: Deps;
-  out: Output;
   label: Label;
   path: string;
 }
@@ -68,6 +65,7 @@ export interface Context {
   committed: RotationFile | null;
   deps: Deps;
   out: Output;
+  save: (state: State) => Promise<void>;
 }
 
 export function keepsNoDates({ map, environment, deps }: Context, keyId: string): boolean {

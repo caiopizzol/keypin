@@ -8,7 +8,6 @@ import {
   provesAdoption,
   recordIssued,
   RevokeRefused,
-  saveState,
   Secret,
   type State,
   vaultName,
@@ -136,7 +135,7 @@ export async function publishThenRevoke(
       writes: writesFor(pairSteps, ready.pairChecked),
     });
   }
-  const written = await writeEach(jobs, { state, path: job.path, deps, out, label: job.label });
+  const written = await writeEach(jobs, { state, save: job.save, deps, out, label: job.label });
   if (!written.ok) {
     out.line(
       `Stopped. The new key is in ${vaultName(entry.ref, deps.vaults)}, and the old key still works. To continue, run:\n  ${commandLine(deps, "rotate", job.args)}`,
@@ -243,10 +242,6 @@ async function revokeOld(
     );
     return 1;
   }
-  await saveState(
-    deps.files,
-    job.path,
-    recordIssued(state, { ...issued, old: { ...issued.old, revoked: true } }),
-  );
+  await job.save(recordIssued(state, { ...issued, old: { ...issued.old, revoked: true } }));
   return 0;
 }

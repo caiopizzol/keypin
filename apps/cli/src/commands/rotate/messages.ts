@@ -9,6 +9,7 @@ import {
   placeId,
   type PlanStep,
   plural,
+  type Receipt,
   type RemovedDestination,
   type RotationFile,
   sentence,
@@ -66,6 +67,29 @@ export function resetStop(
     ? `which keypin may have saved to ${vault} on ${reset.at} (it couldn't tell), so something may use it`
     : `which keypin saved on ${reset.at} before ${vault} went back to the key it replaced, and something may still use it`;
   return `Stopped: ${issuer.describe()} makes a new key by resetting key ${shown(issuer, reset.id)}, ${when}. --yes can't approve that. To rotate anyway, run this ${inTerminal(deps)}:\n  ${terminalCommand(deps, "rotate", terminalArgs(args))}\nNothing was created.`;
+}
+
+export function behindVault(keyId: string, envArgs: readonly string[]): string {
+  const publish = ["keypin publish", keyId, ...envArgs].join(" ");
+  const due = ["keypin rotate --due", ...envArgs].join(" ");
+  return `${keyId}: the vault's value doesn't match every published receipt. A rotation may have stopped. Restore the latest .keypin/ and rerun ${due}. If the record was lost, check the vault value, run ${publish}, then ${due} and commit .keypin/. Check the old key at the provider once nothing uses it.`;
+}
+
+export function inUseStop(
+  { key, entry, envArgs, committed, deps, args }: Job,
+  issuer: Issuer,
+  receipts: readonly Receipt[],
+  listed: boolean,
+): string {
+  const vault = vaultName(entry.ref, deps.vaults);
+  const places = receipts.map((r) => `  ${r.destinationId}`).join("\n");
+  const publish = terminalCommand(deps, "publish", [key.name, ...envArgs]);
+  const rotate = terminalCommand(deps, "rotate", terminalArgs(args));
+  const commit = committed ? " and commit .keypin/" : "";
+  const fix = listed
+    ? `Check that ${vault}'s value works, then publish it ${inTerminal(deps)}:\n  ${publish}\nOnce everything uses it, rotate there too${commit}:\n  ${rotate}`
+    : `They aren't in secretspec.toml any more. Once nothing there uses the other value, run this ${inTerminal(deps)}${commit}:\n  ${rotate}`;
+  return `Stopped: ${issuer.describe()} makes a new key by resetting the one ${vault} doesn't hold, and these last got another value than ${vault} holds, so they may still use it:\n${places}\n${fix}\nNothing was created.`;
 }
 
 export function saveIdRow({ deps }: Job, pair: Pair): PlanRow {

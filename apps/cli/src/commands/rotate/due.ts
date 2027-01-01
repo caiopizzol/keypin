@@ -29,7 +29,8 @@ import { NEEDS_APPROVAL } from "../../approval";
 import { lookUpIds } from "../../publishing";
 import { type Flags, type Context, jobFor, keepsNoDates } from "./job";
 import { rotateLocked } from "./rotate-key";
-import { waitsNotice } from "./messages";
+import { latestReceipts } from "./unfinished-rotation";
+import { behindVault, waitsNotice } from "./messages";
 import { checkCredentials, type MayRead } from "./credentials";
 
 const GATED = Symbol("gated");
@@ -73,6 +74,7 @@ async function progressOf(
     progress.set(key.name, { kind: neverSaved ? "unfinished" : kind, since, revokes });
   }
   return Object.assign((keyId: string): Progress => progress.get(keyId) ?? null, {
+    state,
     unverified,
     unreadable,
   });
@@ -159,9 +161,31 @@ function showChoices(
   choices.forEach((c, i) => out.line(`  ${(rows[i] ?? []).join("  ")}  ${out.dim(c.why)}`));
 }
 
+async function deliveryProblem(context: Context, choice: DueChoice, state: State) {
+  if (choice.action !== "skip" || choice.date !== "later") return null;
+  const { map, environment, deps, envArgs } = context;
+  const { keyId } = choice;
+  const owner = { keyId, environment, mapFile: map.file };
+  const key = map.keys.find((k) => k.name === keyId);
+  const entry = key?.environments[environment];
+  if (!key || !entry?.publish.length || waitsForRevoke(issuedFor(state, owner))) return null;
+  const latest = latestReceipts(context, owner, state);
+  if (!latest.length) return null;
+  const holds = await vaultGeneration(context, key, entry, state, true);
+  if (typeof holds !== "string")
+    return `${keyId}: couldn't verify the published value. Run keypin rotate --check ${envArgs.join(" ")}`.trim();
+  if (
+    entry.publish.every((target) =>
+      deliveredTo(null, latest, owner, target, holds, deps.destinations),
+    )
+  )
+    return null;
+  return behindVault(keyId, envArgs);
+}
+
 export async function rotateDue(context: Context, flags: Flags, path: string): Promise<number> {
   const { deps, out } = context;
-  const { dated, choices } = await dueChoices(context, path, false);
+  const { dated, progress, choices } = await dueChoices(context, path, false);
   const shown = { rotate: "rotate", finish: "finish", skip: "skip", waiting: "wait" } as const;
   showChoices(context, choices, (c) => shown[c.action]);
   const picked = choices.filter((c) => c.action === "rotate" || c.action === "finish");
@@ -169,14 +193,15 @@ export async function rotateDue(context: Context, flags: Flags, path: string): P
   const blocked = waiting.filter((c) => c.blocked !== undefined);
   const codes: number[] = [];
   for (const choice of choices) {
-    const problem = undatedProblem(context, choice);
+    const problem =
+      undatedProblem(context, choice) ?? (await deliveryProblem(context, choice, progress.state));
     if (problem === null) continue;
     out.line(`${out.mark(false)} ${problem}`);
     codes.push(1);
   }
   for (const c of blocked) out.line(`${out.mark(false)} ${blockedText(context, c)}`);
   if (blocked.length) codes.push(NEEDS_APPROVAL);
-  if (!picked.length && !blocked.length)
+  if (!picked.length && !codes.length)
     out.line(waiting.length ? "Nothing is due. An old key waits for approval." : "Nothing is due.");
   for (const c of waiting) waitsNotice(context, c.keyId);
   const gated = !deps.isTerminal && !flags.plan;
@@ -259,7 +284,8 @@ export async function checkDue(context: Context, path: string): Promise<number> 
     try {
       const args = [choice.keyId, ...context.envArgs];
       const flags = { ...NO_FLAGS, plan: true, check: true, args };
-      codes.push(await rotateLocked({ ...jobFor(context, choice.keyId, flags), path }));
+      const later = choice.action === "skip" && choice.date === "later";
+      codes.push(await rotateLocked({ ...jobFor(context, choice.keyId, flags), path, later }));
     } catch (error) {
       out.line(`${out.mark(false)} ${choice.keyId}: ${messageOf(error)}`);
       codes.push(1);

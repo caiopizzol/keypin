@@ -1,25 +1,30 @@
 import {
+  committedReceipts,
   type Issued,
   type Issuer,
   type IssuerSpec,
   keyIdText,
+  type KeyOwner,
+  latestPerSecret,
   type NextRotation,
   ownedBy,
   type PlanStep,
   proves,
+  type Receipt,
+  receiptSecretKey,
   recordIssued,
   type RemovedDestination,
   removedBehind,
-  saveState,
   type Secret,
+  secretKey,
   type State,
   waitsForRevoke,
 } from "@keypin/core";
 import { inTerminal, terminalCommand } from "../../approval";
 import { confirm } from "../../output";
 import { ROTATION_FILE } from "../../project";
-import { type Job, terminalArgs } from "./job";
-import { revokeRefused, shown } from "./messages";
+import { type Context, type Job, terminalArgs } from "./job";
+import { inUseStop, revokeRefused, shown } from "./messages";
 import { showRemoved } from "../../publishing";
 
 export function revokeOnly(
@@ -49,8 +54,38 @@ export function resetHeld(
     : null;
 }
 
+export function latestReceipts(
+  { committed, map, deps }: Context,
+  owner: KeyOwner,
+  state: State,
+): Receipt[] {
+  const receipts = [...state.receipts, ...(committed ? committedReceipts(committed, map) : [])];
+  return latestPerSecret(receipts, deps.destinations).filter((r) => ownedBy(r, owner));
+}
+
+export function resetInUse(
+  job: Job,
+  issuer: Issuer,
+  next: NextRotation,
+  generation: string,
+  state: State,
+): number | null {
+  if (!issuer.createResetsOld || next.action !== "create") return null;
+  const { entry, owner, deps, out } = job;
+  const kinds = deps.destinations;
+  const behind = latestReceipts(job, owner, state).filter((r) => r.generation !== generation);
+  const secrets = entry.publish.map((target) => secretKey(target, owner.keyId, kinds));
+  const listed = behind.filter((r) => secrets.includes(receiptSecretKey(r, kinds)));
+  const unattended = job.yes || job.check;
+  const inUse = listed.length || (unattended && next.current === null) ? behind : [];
+  if (!inUse.length) return null;
+  out.line(`\n${inUseStop(job, issuer, inUse, listed.length > 0)}`);
+  return 1;
+}
+
 export function neverSaved(abandoned: Issued, spec: IssuerSpec, generation: string, state: State) {
   return (
+    abandoned.unsaved === true &&
     abandoned.issuer === spec.kind &&
     abandoned.old.generation === generation &&
     !state.receipts.some((r) => ownedBy(r, abandoned) && r.generation === abandoned.generation)
@@ -111,7 +146,7 @@ export async function unprovenRevoke(
     return 1;
   }
   const revoked = { ...issued, old: { ...issued.old, revoked: true } };
-  await saveState(deps.files, job.path, recordIssued(state, revoked));
+  await job.save(recordIssued(state, revoked));
   out.line("Recorded the old key as revoked. keypin deleted nothing.");
   return 0;
 }

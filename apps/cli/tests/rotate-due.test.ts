@@ -28,6 +28,7 @@ const ROTATION = "/work/billing/.keypin/rotation.json";
 const STATUS = "/work/billing/.keypin/status.json";
 const DESTINATION = "github-actions:acme/mailer:RESEND_API_KEY";
 const WEB = "github-actions:acme/web:RESEND_API_KEY";
+const NEWER = "re_newer_sentinel_value_5c1b";
 const RERUN =
   "cd /work/billing && /opt/bun/bin/bun --no-env-file /home/me/keypin/apps/cli/src/main.ts";
 
@@ -132,16 +133,19 @@ function machine(
         }),
     },
   });
-  const run = async (...argv: string[]) => {
+  const runWithoutCommit = async (...argv: string[]) => {
     for (const [path, text] of w.repo.contents) disk.contents.set(path, text);
-    const code = await cli(["rotate", ...argv], fake.deps);
+    return cli(["rotate", ...argv], fake.deps);
+  };
+  const run = async (...argv: string[]) => {
+    const code = await runWithoutCommit(...argv);
     for (const path of [ROTATION, STATUS]) {
       const text = disk.contents.get(path);
       if (text !== undefined) w.repo.contents.set(path, text);
     }
     return code;
   };
-  return { ...fake, disk, run };
+  return { ...fake, disk, run, runWithoutCommit };
 }
 
 const ci = (w: World) => machine(w);
@@ -427,6 +431,206 @@ describe("keypin rotate --due without a terminal, Resend to GitHub Actions", () 
     expect(again.stderr.text).toContain(
       `Nothing is due. An old key waits for approval.\n${approve}`,
     );
+  });
+
+  test.each([0, 1])("a fresh runner finishes after %i destination writes", async (sent) => {
+    const w = await rotatedOnceOnALaptop(TWO_REPOS);
+    const previous = w.value();
+    const runner = ci(w);
+    const write = w.vault.write.bind(w.vault);
+    let beforeSave: string | undefined;
+    w.vault.write = async (...args) => {
+      beforeSave = runner.disk.contents.get(ROTATION);
+      await write(...args);
+    };
+    const fetch = w.github.fetch;
+    let writes = 0;
+    let checkpoint: string | undefined;
+    w.github.fetch = async (url, init) => {
+      if (init.method === "PUT" && writes++ === sent) {
+        checkpoint = runner.disk.contents.get(ROTATION);
+        throw new Error("runner interrupted");
+      }
+      return fetch(url, init);
+    };
+    expect(await runner.runWithoutCommit("--due", "--yes")).toBe(1);
+    w.github.fetch = fetch;
+    assert(checkpoint && beforeSave);
+    expect(parseJson(beforeSave)).toMatchObject({ issued: [{ id: "re-new-2", unsaved: true }] });
+    for (const value of [ADMIN, OLD, previous, w.value()]) {
+      expect(beforeSave).not.toContain(value);
+      expect(checkpoint).not.toContain(value);
+    }
+    w.repo.contents.set(ROTATION, checkpoint);
+    const saved = await loadRotationFile(w.repo.files, ROTATION);
+    const issued = saved?.issued[0];
+    assert(issued);
+    expect(issued.id).toBe("re-new-2");
+    expect(issued.unsaved).toBeUndefined();
+    expect(saved?.published.filter((p) => p.generation === issued.generation)).toHaveLength(sent);
+    expect(w.github.value("acme/web", "RESEND_API_KEY")).toBe(previous);
+
+    const next = ci(w);
+    expect(await next.run("--due", "--yes"), next.stderr.text).toBe(0);
+    expect(next.stderr.text).not.toContain("Nothing is due");
+    expect(next.warnings).toEqual([WARNING]);
+    expect(w.github.effects).toHaveLength(4);
+    for (const repo of ["acme/mailer", "acme/web"])
+      expect(w.github.value(repo, "RESEND_API_KEY")).toBe(w.value());
+    expect(w.effects).toEqual(["resend create re-new-1", "resend create re-new-2"]);
+  });
+
+  test("a runner stopped before the vault save leaves the unsaved key's ID for the next one", async () => {
+    const w = await rotatedOnceOnALaptop();
+    const previous = w.value();
+    const runner = ci(w);
+    const write = w.vault.write.bind(w.vault);
+    let checkpoint: string | undefined;
+    w.vault.write = async () => {
+      checkpoint = runner.disk.contents.get(ROTATION);
+      throw new Error("runner interrupted");
+    };
+    expect(await runner.runWithoutCommit("--due", "--yes")).toBe(1);
+    w.vault.write = write;
+    expect(w.value()).toBe(previous);
+    assert(checkpoint);
+    w.repo.contents.set(ROTATION, checkpoint);
+
+    const next = ci(w);
+    expect(await next.run("--due", "--yes"), next.stderr.text).toBe(0);
+    expect(next.stderr.text).toContain("re-new-2");
+    expect(w.effects).toEqual([
+      "resend create re-new-1",
+      "resend create re-new-2",
+      "resend create re-new-3",
+    ]);
+    expect(w.github.value("acme/mailer", "RESEND_API_KEY")).toBe(w.value());
+    expect(json(w, ROTATION)).toMatchObject({
+      issued: [{ id: "re-new-3", old: { id: "re-new-1", revoked: false } }],
+    });
+  });
+
+  test("a runner lost with its checkpoint cannot leave a silent gap until the next due date", async () => {
+    const w = await rotatedOnceOnALaptop(TWO_REPOS);
+    const runner = ci(w);
+    w.gh.failPut = true;
+    expect(await runner.runWithoutCommit("--due", "--yes")).toBe(1);
+    w.gh.failPut = false;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const next = ci(w);
+      expect(await next.run("--due", "--yes"), next.stderr.text).toBe(1);
+      expect(next.stderr.text).not.toContain("Nothing is due");
+      expect(next.stderr.text).toContain("keypin publish RESEND_API_KEY");
+      expect(next.stderr.text).not.toContain(w.value());
+    }
+    const check = ci(w);
+    expect(await check.run("--check"), check.stderr.text).toBe(1);
+    expect(check.stderr.text).toContain("keypin publish RESEND_API_KEY");
+    expect(w.effects).toHaveLength(2);
+
+    const laptop = machine(w, { terminal: true, answers: ["y"] });
+    for (const [path, text] of w.repo.contents) laptop.disk.contents.set(path, text);
+    expect(await cli(["publish", "RESEND_API_KEY"], laptop.deps), laptop.stderr.text).toBe(0);
+    expect(await laptop.run("--due"), laptop.stderr.text).toBe(0);
+    for (const repo of ["acme/mailer", "acme/web"])
+      expect(w.github.value(repo, "RESEND_API_KEY")).toBe(w.value());
+    const recovered = ci(w);
+    expect(await recovered.run("--due", "--yes"), recovered.stderr.text).toBe(0);
+    expect(recovered.stderr.text).toContain("Nothing is due.");
+    expect(w.effects).toHaveLength(2);
+
+    w.dates.set(ITEM, "2026-08-01");
+    const due = ci(w);
+    expect(await due.run("--due", "--yes"), due.stderr.text).toBe(0);
+    expect(w.effects).toEqual([
+      "resend create re-new-1",
+      "resend create re-new-2",
+      "resend create re-new-3",
+    ]);
+    expect(w.github.value("acme/web", "RESEND_API_KEY")).toBe(w.value());
+  });
+
+  test("a first scheduled rotation lost before export is detected from the publish receipts", async () => {
+    const w = await world(TWO_REPOS);
+    const laptop = machine(w, { terminal: true, answers: ["y", "n"] });
+    laptop.disk.contents.set(MAP_FILE, TWO_REPOS);
+    expect(await cli(["publish", "RESEND_API_KEY"], laptop.deps)).toBe(0);
+    expect(await laptop.run("--due")).toBe(NEEDS_APPROVAL);
+    expect(json(w, ROTATION)).toMatchObject({ issued: [] });
+
+    const runner = ci(w);
+    w.gh.failPut = true;
+    expect(await runner.runWithoutCommit("--due", "--yes")).toBe(1);
+    w.gh.failPut = false;
+    const next = ci(w);
+    expect(await next.run("--due", "--yes")).toBe(1);
+    expect(next.stderr.text).not.toContain("Nothing is due");
+    expect(w.effects).toHaveLength(1);
+  });
+
+  test("an older committed receipt does not hide a newer local write", async () => {
+    const w = await rotatedOnceOnALaptop();
+    w.dates.set(ITEM, "2026-11-09");
+    const committed = w.value();
+    const laptop = machine(w, { terminal: true, answers: ["y"] });
+    for (const [path, text] of w.repo.contents) laptop.disk.contents.set(path, text);
+    w.inner.values.set(ITEM, NEWER);
+    w.known[NEWER] = "newer-1";
+    w.keys.save({ ...w.keys.load(), live: [...w.keys.load().live, "newer-1"] });
+    expect(await cli(["publish", "RESEND_API_KEY"], laptop.deps), laptop.stderr.text).toBe(0);
+    expect(w.github.value("acme/mailer", "RESEND_API_KEY")).not.toBe(committed);
+    w.inner.values.set(ITEM, committed);
+
+    expect(await laptop.run("--due"), laptop.stderr.text).toBe(1);
+    expect(laptop.stderr.text).not.toContain("Nothing is due");
+    expect(laptop.stderr.text).toContain("keypin publish RESEND_API_KEY");
+  });
+
+  test.each(["--due", "--check"])(
+    "%s compares receipts kept only on this machine",
+    async (flag) => {
+      const w = await world();
+      w.dates.set(ITEM, "2026-11-09");
+      const laptop = machine(w, { terminal: true, answers: ["y"] });
+      laptop.disk.contents.set(MAP_FILE, MAP);
+      expect(await cli(["publish", "RESEND_API_KEY"], laptop.deps), laptop.stderr.text).toBe(0);
+      expect(laptop.disk.contents.get(ROTATION)).toBeUndefined();
+      w.inner.values.set(ITEM, NEWER);
+      w.known[NEWER] = "newer-1";
+      w.keys.save({ ...w.keys.load(), live: ["key-0", "newer-1"] });
+
+      expect(await laptop.run(flag), laptop.stderr.text).toBe(1);
+      expect(laptop.stderr.text).toContain(
+        "the vault's value doesn't match every published receipt",
+      );
+    },
+  );
+
+  test("checking a future date respects the vault item approved for publication", async () => {
+    const w = await rotatedOnceOnALaptop();
+    w.dates.set(ITEM, "2026-11-09");
+    w.inner.itemIds.set(ITEM, "id-replaced");
+    w.inner.log.length = 0;
+    const next = ci(w);
+    expect(await next.run("--due", "--yes")).toBe(1);
+    expect(next.stderr.text).not.toContain("Nothing is due");
+    expect(next.stderr.text).toContain("keypin rotate --check");
+    expect(w.inner.log.filter((line) => line.startsWith("read"))).toEqual([]);
+  });
+
+  test("an unwritable project checkpoint stops before changing the vault", async () => {
+    const w = await rotatedOnceOnALaptop();
+    const previous = w.value();
+    const runner = ci(w);
+    const rename = runner.disk.files.rename.bind(runner.disk.files);
+    runner.disk.files.rename = async (from, to) => {
+      if (to === ROTATION) throw new Error("no space left");
+      await rename(from, to);
+    };
+    expect(await runner.run("--due", "--yes")).toBe(1);
+    expect(w.value()).toBe(previous);
+    expect(w.effects.at(-1)).toBe("resend revoke re-new-2");
+    expect(json(w, ROTATION)).toMatchObject({ issued: [{ id: "re-new-1" }] });
   });
 
   test("--approve-revoke refuses while a destination lacks the new key; the next --due finishes from .keypin/ alone", async () => {

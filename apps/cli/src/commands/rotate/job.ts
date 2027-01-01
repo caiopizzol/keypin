@@ -37,6 +37,7 @@ export interface Job extends Context {
   approve: boolean;
   requireAdoption: boolean;
   check: boolean;
+  later?: boolean;
   discard: boolean;
   args: string[];
   label: Label;

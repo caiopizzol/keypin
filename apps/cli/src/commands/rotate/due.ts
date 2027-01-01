@@ -29,7 +29,7 @@ import { NEEDS_APPROVAL } from "../../approval";
 import { lookUpIds } from "../../publishing";
 import { type Flags, type Context, jobFor, keepsNoDates } from "./job";
 import { rotateLocked } from "./rotate-key";
-import { waitsNotice } from "./messages";
+import { behindVault, waitsNotice } from "./messages";
 import { checkCredentials, type MayRead } from "./credentials";
 
 const GATED = Symbol("gated");
@@ -179,9 +179,7 @@ async function deliveryProblem(context: Context, choice: DueChoice, state: State
     )
   )
     return null;
-  const publish = ["keypin publish", keyId, ...envArgs].join(" ");
-  const due = ["keypin rotate --due", ...envArgs].join(" ");
-  return `${keyId}: the vault's value doesn't match every published receipt. A rotation may have stopped. Restore the latest .keypin/ and rerun ${due}. If the record was lost, check the vault value, run ${publish}, then ${due} and commit .keypin/. Check the old key at the provider once nothing uses it.`;
+  return behindVault(keyId, envArgs);
 }
 
 export async function rotateDue(context: Context, flags: Flags, path: string): Promise<number> {
@@ -285,7 +283,8 @@ export async function checkDue(context: Context, path: string): Promise<number> 
     try {
       const args = [choice.keyId, ...context.envArgs];
       const flags = { ...NO_FLAGS, plan: true, check: true, args };
-      codes.push(await rotateLocked({ ...jobFor(context, choice.keyId, flags), path }));
+      const later = choice.action === "skip" && choice.date === "later";
+      codes.push(await rotateLocked({ ...jobFor(context, choice.keyId, flags), path, later }));
     } catch (error) {
       out.line(`${out.mark(false)} ${choice.keyId}: ${messageOf(error)}`);
       codes.push(1);

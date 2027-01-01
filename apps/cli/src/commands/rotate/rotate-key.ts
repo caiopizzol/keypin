@@ -58,9 +58,8 @@ import {
   abandonedNote,
   heldSteps,
   resetStop,
-  shortLifetime,
 } from "./messages";
-import { routineWrites } from "./routine-check";
+import { checkResult, routineWrites } from "./routine-check";
 import {
   revokeOnly,
   resetHeld,
@@ -204,16 +203,13 @@ export async function rotateLocked(job: Job): Promise<number> {
     next.action === "create" ? next.abandoned : null,
     generation,
   );
-  if (job.check) {
-    const short = shortLifetime(job, issuer, check.lifetimeDays);
-    if (short) say(`${out.mark(false)} ${short}`);
-    if (reset)
-      say(`\n${resetStop(deps, issuer, reset, vaultName(entry.ref, deps.vaults), job.args)}`);
-    if (migration) say(`${out.mark(false)} ${migration}`);
-    if (short || reset || migration) return 1;
-    say(`${out.mark(true)} ${key.name} (${owner.environment}) is ready for keypin rotate --due.`);
-    return 0;
-  }
+  if (job.check)
+    return checkResult(job, issuer, {
+      lifetimeDays: check.lifetimeDays,
+      reset,
+      migration,
+      behind: !waitsForRevoke(recorded) && unpublished.some((step) => step.action === "write"),
+    });
   const ready: Ready = {
     ids: read.ids,
     pairIds: read.pair?.ids ?? null,

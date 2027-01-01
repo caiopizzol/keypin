@@ -522,6 +522,9 @@ describe("keypin rotate --due without a terminal, Resend to GitHub Actions", () 
       expect(next.stderr.text).toContain("keypin publish RESEND_API_KEY");
       expect(next.stderr.text).not.toContain(w.value());
     }
+    const check = ci(w);
+    expect(await check.run("--check"), check.stderr.text).toBe(1);
+    expect(check.stderr.text).toContain("keypin publish RESEND_API_KEY");
     expect(w.effects).toHaveLength(2);
 
     const laptop = machine(w, { terminal: true, answers: ["y"] });

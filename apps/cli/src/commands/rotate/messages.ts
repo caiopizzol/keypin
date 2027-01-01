@@ -69,6 +69,12 @@ export function resetStop(
   return `Stopped: ${issuer.describe()} makes a new key by resetting key ${shown(issuer, reset.id)}, ${when}. --yes can't approve that. To rotate anyway, run this ${inTerminal(deps)}:\n  ${terminalCommand(deps, "rotate", terminalArgs(args))}\nNothing was created.`;
 }
 
+export function behindVault(keyId: string, envArgs: readonly string[]): string {
+  const publish = ["keypin publish", keyId, ...envArgs].join(" ");
+  const due = ["keypin rotate --due", ...envArgs].join(" ");
+  return `${keyId}: the vault's value doesn't match every published receipt. A rotation may have stopped. Restore the latest .keypin/ and rerun ${due}. If the record was lost, check the vault value, run ${publish}, then ${due} and commit .keypin/. Check the old key at the provider once nothing uses it.`;
+}
+
 export function inUseStop(
   { key, entry, envArgs, committed, deps, args }: Job,
   issuer: Issuer,

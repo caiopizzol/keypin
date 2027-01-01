@@ -1,6 +1,6 @@
 export { adoptionFor, isCheckName, provesAdoption } from "./adoption";
 export { Secret, generationOf, keyIdText, type Generation } from "./secret";
-export { type Fetch } from "./fetch";
+export { type Fetch, sendJson } from "./fetch";
 export { type IdToken, NoIdToken } from "./id-token";
 export {
   DEFAULT_ENVIRONMENTS,

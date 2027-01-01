@@ -1,4 +1,4 @@
-import { type Fetch, isRecord, objectField, parseObject } from "@keypin/core";
+import { type Fetch, isRecord, objectField, sendJson } from "@keypin/core";
 
 export const API = "https://apikeys.googleapis.com/v2";
 
@@ -14,15 +14,9 @@ export async function call(
   url: string,
   body?: unknown,
 ): Promise<Reply> {
-  const response = await fetch(url, {
-    method,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-    },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  return sendJson(fetch, method, url, body, {
+    Authorization: `Bearer ${token}`,
   });
-  return { status: response.status, body: parseObject(await response.text()) };
 }
 
 export function statusOf(error: Record<string, unknown>): string | null {

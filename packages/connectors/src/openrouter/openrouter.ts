@@ -5,10 +5,10 @@ import {
   type Issuer,
   type IssuerCheck,
   NothingChanged,
-  parseObject,
   plural,
   RevokeRefused,
   Secret,
+  sendJson,
   timestamp,
 } from "@keypin/core";
 import { type Copy, copies, fitName } from "./copy";
@@ -363,15 +363,9 @@ export class OpenRouterIssuer implements Issuer {
 
   async #request(method: string, path: string, body?: unknown, as?: Secret): Promise<Reply> {
     const key = as ?? this.#admin;
-    const response = await this.#fetch(`${API}${path}`, {
-      method,
-      headers: {
-        Authorization: `Bearer ${key.reveal()}`,
-        "User-Agent": "keypin",
-        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    return sendJson(this.#fetch, method, `${API}${path}`, body, {
+      Authorization: `Bearer ${key.reveal()}`,
+      "User-Agent": "keypin",
     });
-    return { status: response.status, body: parseObject(await response.text()) };
   }
 }

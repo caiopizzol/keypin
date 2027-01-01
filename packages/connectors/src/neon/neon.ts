@@ -5,10 +5,10 @@ import {
   type Issuer,
   type IssuerCheck,
   NothingChanged,
-  parseObject,
   plural,
   RevokeRefused,
   Secret,
+  sendJson,
 } from "@keypin/core";
 import {
   codeOf,
@@ -341,15 +341,11 @@ export class NeonIssuer implements Issuer {
   }
 
   async #request(method: string, path: string): Promise<Reply> {
-    const response = await this.#fetch(`${API}${path}`, {
-      method,
-      headers: {
-        Authorization: `Bearer ${this.#admin.reveal()}`,
-        Accept: "application/json",
-        "User-Agent": "keypin",
-      },
+    return sendJson(this.#fetch, method, `${API}${path}`, undefined, {
+      Authorization: `Bearer ${this.#admin.reveal()}`,
+      Accept: "application/json",
+      "User-Agent": "keypin",
     });
-    return { status: response.status, body: parseObject(await response.text()) };
   }
 }
 

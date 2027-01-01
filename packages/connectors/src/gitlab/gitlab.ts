@@ -5,8 +5,8 @@ import {
   type Fetch,
   isRecord,
   objectField,
-  parseObject,
   type Secret,
+  sendJson,
 } from "@keypin/core";
 import { DEFAULT_HOST, HOST, NAME, type Owner, PATH } from "./rules";
 import { type SignInVia, TOKEN_VARIABLE, tokensPage } from "./token";
@@ -211,15 +211,9 @@ export class GitLabVariablesDestination implements Destination {
 
   async #request(method: string, path: string, body?: unknown): Promise<Reply> {
     const token = await this.#tokenValue();
-    const response = await this.#fetch(`https://${this.#host}${path}`, {
-      method,
-      headers: {
-        Authorization: `Bearer ${token}`,
-        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
+    return sendJson(this.#fetch, method, `https://${this.#host}${path}`, body, {
+      Authorization: `Bearer ${token}`,
     });
-    return { status: response.status, body: parseObject(await response.text()) };
   }
 }
 

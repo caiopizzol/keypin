@@ -5,10 +5,10 @@ import {
   type IssuerCheck,
   NothingChanged,
   objectField,
-  parseObject,
   plural,
   RevokeRefused,
   Secret,
+  sendJson,
 } from "@keypin/core";
 import { idOf, type Listed, listedKeys, numberIn, parseId } from "./keys";
 import { ADMIN_FIX, missingPermission, refusedAdmin, type Reply, returned } from "./refusal";
@@ -324,16 +324,10 @@ export class ElevenLabsIssuer implements Issuer {
 
   async #request(method: string, path: string, as?: Secret, body?: unknown): Promise<Reply> {
     const key = as ?? this.#admin;
-    const response = await this.#fetch(`${API}${path}`, {
-      method,
-      headers: {
-        "xi-api-key": key.reveal(),
-        "User-Agent": "keypin",
-        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    return sendJson(this.#fetch, method, `${API}${path}`, body, {
+      "xi-api-key": key.reveal(),
+      "User-Agent": "keypin",
     });
-    return { status: response.status, body: parseObject(await response.text()) };
   }
 }
 

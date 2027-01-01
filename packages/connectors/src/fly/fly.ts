@@ -5,8 +5,8 @@ import {
   type Fetch,
   isRecord,
   objectField,
-  parseObject,
   type Secret,
+  sendJson,
 } from "@keypin/core";
 import { refusedName } from "./rules";
 import { TOKEN_VARIABLE, TOKENS_PAGE } from "./token";
@@ -104,15 +104,9 @@ export class FlySecretsDestination implements Destination {
 
   async #request(method: string, path: string, body?: unknown): Promise<Reply> {
     this.#token ??= this.#tokenSource();
-    const response = await this.#fetch(`${API}${path}`, {
-      method,
-      headers: {
-        Authorization: `Bearer ${await this.#token}`,
-        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
+    return sendJson(this.#fetch, method, `${API}${path}`, body, {
+      Authorization: `Bearer ${await this.#token}`,
     });
-    return { status: response.status, body: parseObject(await response.text()) };
   }
 }
 

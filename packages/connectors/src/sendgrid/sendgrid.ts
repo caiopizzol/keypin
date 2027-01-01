@@ -5,10 +5,10 @@ import {
   type Issuer,
   type IssuerCheck,
   NothingChanged,
-  parseObject,
   plural,
   RevokeRefused,
   Secret,
+  sendJson,
 } from "@keypin/core";
 
 const HOSTS = { global: "https://api.sendgrid.com", eu: "https://api.eu.sendgrid.com" } as const;
@@ -221,17 +221,11 @@ export class SendGridIssuer implements Issuer {
 
   async #request(method: string, path: string, body?: unknown, onBehalf = true): Promise<Reply> {
     const key = this.#admin;
-    const response = await this.#fetch(`${this.#api}${path}`, {
-      method,
-      headers: {
-        Authorization: `Bearer ${key.reveal()}`,
-        "User-Agent": "keypin",
-        ...(onBehalf && this.#subuser !== undefined ? { "on-behalf-of": this.#subuser } : {}),
-        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    return sendJson(this.#fetch, method, `${this.#api}${path}`, body, {
+      Authorization: `Bearer ${key.reveal()}`,
+      "User-Agent": "keypin",
+      ...(onBehalf && this.#subuser !== undefined ? { "on-behalf-of": this.#subuser } : {}),
     });
-    return { status: response.status, body: parseObject(await response.text()) };
   }
 }
 

@@ -309,21 +309,18 @@ describe("refusals", () => {
     );
   });
 
-  test("a connection string that signs in with X.509 or AWS IAM", async () => {
-    const x509 = await refused(
-      setup().atlas,
-      null,
-      `mongodb+srv://CN%3Dapp:x@${HOST}/?authMechanism=MONGODB-X509`,
+  test.each([
+    ["authMechanism=MONGODB-X509", "MONGODB-X509"],
+    ["authMechanism=MONGODB-AWS", "MONGODB-AWS"],
+    ["authMechanism=MONGODB-OIDC", "MONGODB-OIDC"],
+    ["authMechanism=PLAIN", "PLAIN"],
+    ["authMechanism=GSSAPI", "GSSAPI"],
+    ["authSource=%24external", "an external authSource"],
+  ])("a connection string with an external sign-in: %s", async (options, name) => {
+    const check = await refused(setup().atlas, null, `mongodb+srv://app:pw@${HOST}/?${options}`);
+    expect(check.reason).toBe(
+      `the vault's connection string signs in with ${name}, which has no password keypin can rotate`,
     );
-    expect(x509.reason).toBe(
-      "the vault's connection string signs in with MONGODB-X509, which has no password keypin can rotate",
-    );
-    const aws = await refused(
-      setup().atlas,
-      null,
-      `mongodb+srv://AKIA:secret@${HOST}/?authSource=%24external&authMechanism=MONGODB-AWS`,
-    );
-    expect(aws.reason).toContain("MONGODB-AWS");
   });
 
   test("a cluster in another project", async () => {
@@ -344,12 +341,18 @@ describe("refusals", () => {
     );
   });
 
-  test("a user with an external sign-in has no password", async () => {
-    const { atlas } = setup({}, {}, [{ ...APP, ldapAuthType: "USER" }]);
+  test.each([
+    ["x509Type", "MANAGED"],
+    ["awsIAMType", "ROLE"],
+    ["ldapAuthType", "USER"],
+    ["oidcAuthType", "IDP_GROUP"],
+  ])("a user with an external sign-in has no password: %s", async (field, type) => {
+    const { atlas, effects } = setup({}, {}, [{ ...APP, [field]: type }]);
     const check = await refused(atlas);
     expect(check.reason).toBe(
-      "user app signs in with USER (ldapAuthType), which has no password keypin can rotate",
+      `user app signs in with ${type} (${field}), which has no password keypin can rotate`,
     );
+    expect(effects).toEqual([]);
   });
 
   test("a temporary user", async () => {

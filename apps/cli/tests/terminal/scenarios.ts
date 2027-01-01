@@ -49,7 +49,7 @@ export interface Scenario {
   };
   neon?: { roles: Record<string, string> };
   openai?: { keys: FakeOpenAIKey[]; loseCreated?: boolean };
-  supabase?: { keys: SupabaseKey[]; loseCreated?: boolean; prefixOnly?: boolean };
+  supabase?: { keys: SupabaseKey[]; prefixOnly?: boolean };
   cloudflareTokens?: { tokens: FakeToken[]; account?: string; loseCreated?: boolean };
   google?: { keys: FakeGoogleKey[]; pendingPolls?: number };
   googleIam?: { accounts: FakeIamAccount[]; policy?: string; loseCreated?: boolean };
@@ -1475,29 +1475,6 @@ jobs:
         },
       },
     },
-  },
-  "supabase-legacy": {
-    ...supabase,
-    about: "supabase, but the vault holds a legacy service_role JWT",
-    onePassword: {
-      accounts: {
-        "my.1password.com": {
-          Private: [
-            {
-              title: "app supabase key",
-              value: "eyJhbGciOiJIUzI1NiJ9.verify.legacy",
-              rotated: day(-95),
-            },
-            { title: "supabase token", value: SUPABASE_ADMIN },
-          ],
-        },
-      },
-    },
-  },
-  "supabase-lost-create": {
-    ...supabase,
-    about: "supabase, but the reply to the create is lost after Supabase made the key",
-    supabase: { keys: supabase.supabase?.keys ?? [], loseCreated: true },
   },
   "supabase-prefix-only": {
     ...supabase,

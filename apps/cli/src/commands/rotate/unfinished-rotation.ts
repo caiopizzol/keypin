@@ -1,5 +1,7 @@
 import {
   committedReceipts,
+  type DestinationKinds,
+  type EnvEntry,
   type Issued,
   type Issuer,
   type IssuerSpec,
@@ -15,6 +17,7 @@ import {
   recordIssued,
   type RemovedDestination,
   removedBehind,
+  sameRef,
   type Secret,
   secretKey,
   type State,
@@ -57,10 +60,35 @@ export function resetHeld(
 export function latestReceipts(
   { committed, map, deps }: Context,
   owner: KeyOwner,
+  entry: EnvEntry,
   state: State,
 ): Receipt[] {
+  const kinds = deps.destinations;
+  const listed = entry.publish.map((target) => secretKey(target, owner.keyId, kinds));
+  const fromOtherCheckout = (r: Receipt) =>
+    r.keyId === owner.keyId &&
+    r.environment === owner.environment &&
+    r.source !== null &&
+    sameRef(r.source, entry.ref, deps.vaults);
   const receipts = [...state.receipts, ...(committed ? committedReceipts(committed, map) : [])];
-  return latestPerSecret(receipts, deps.destinations).filter((r) => ownedBy(r, owner));
+  return latestPerSecret(receipts, kinds).filter(
+    (r) => listed.includes(receiptSecretKey(r, kinds)) || ownedBy(r, owner) || fromOtherCheckout(r),
+  );
+}
+
+export function receivedByAll(
+  receipts: readonly Receipt[],
+  keyId: string,
+  entry: EnvEntry,
+  kinds: DestinationKinds,
+): boolean {
+  return entry.publish.every((target) =>
+    receipts.some(
+      (r) =>
+        r.account.pinned === target.account &&
+        receiptSecretKey(r, kinds) === secretKey(target, keyId, kinds),
+    ),
+  );
 }
 
 export function resetInUse(
@@ -73,7 +101,9 @@ export function resetInUse(
   if (!issuer.createResetsOld || next.action !== "create") return null;
   const { entry, owner, deps, out } = job;
   const kinds = deps.destinations;
-  const behind = latestReceipts(job, owner, state).filter((r) => r.generation !== generation);
+  const behind = latestReceipts(job, owner, entry, state).filter(
+    (r) => r.generation !== generation,
+  );
   const secrets = entry.publish.map((target) => secretKey(target, owner.keyId, kinds));
   const listed = behind.filter((r) => secrets.includes(receiptSecretKey(r, kinds)));
   const unattended = job.yes || job.check;

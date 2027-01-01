@@ -29,7 +29,7 @@ import { NEEDS_APPROVAL } from "../../approval";
 import { lookUpIds } from "../../publishing";
 import { type Flags, type Context, jobFor, keepsNoDates } from "./job";
 import { rotateLocked } from "./rotate-key";
-import { latestReceipts } from "./unfinished-rotation";
+import { latestReceipts, receivedByAll } from "./unfinished-rotation";
 import { behindVault, waitsNotice } from "./messages";
 import { checkCredentials, type MayRead } from "./credentials";
 
@@ -169,18 +169,15 @@ async function deliveryProblem(context: Context, choice: DueChoice, state: State
   const key = map.keys.find((k) => k.name === keyId);
   const entry = key?.environments[environment];
   if (!key || !entry?.publish.length || waitsForRevoke(issuedFor(state, owner))) return null;
-  const latest = latestReceipts(context, owner, state);
+  const latest = latestReceipts(context, owner, entry, state);
   if (!latest.length) return null;
   const holds = await vaultGeneration(context, key, entry, state, true);
   if (typeof holds !== "string")
     return `${keyId}: couldn't verify the published value. Run keypin rotate --check ${envArgs.join(" ")}`.trim();
-  if (
-    entry.publish.every((target) =>
-      deliveredTo(null, latest, owner, target, holds, deps.destinations),
-    )
-  )
-    return null;
-  return behindVault(keyId, envArgs);
+  const delivered = latest.filter((r) => r.generation === holds);
+  return receivedByAll(delivered, keyId, entry, deps.destinations)
+    ? null
+    : behindVault(keyId, envArgs);
 }
 
 export async function rotateDue(context: Context, flags: Flags, path: string): Promise<number> {

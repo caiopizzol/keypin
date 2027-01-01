@@ -5,12 +5,15 @@ import { memoryWorld, neonFetch } from "@keypin/connectors/neon/testing";
 import { onePasswordRef } from "@keypin/connectors/onepassword";
 import { cli } from "../src/cli";
 import { issuer } from "../src/start";
-import { fakeDeps, fakeDestinations, memoryFiles, writableVault } from "./fakes";
+import { fakeDeps, fakeDestinations, memoryFiles, STATE, writableVault } from "./fakes";
 
 const ADMIN = "napi_admin_sentinel_2d7c";
 const ITEM = "app database url";
 const HOST = "ep-quiet-1.us-east-2.aws.neon.tech";
 const LIVE = `postgresql://app_a:npg_live_a_sentinel@${HOST}/appdb?sslmode=require`;
+const PROJECT = "/work/billing";
+const OTHER_CHECKOUT = "/work/billing-2";
+const RENAMED = "app database url, renamed";
 const MAP_FILE = "/work/billing/secretspec.toml";
 const ROTATION = "/work/billing/.keypin/rotation.json";
 const API = "github-actions:acme/api";
@@ -70,14 +73,21 @@ function project() {
   const repo = new Map([[MAP_FILE, MAP]]);
   const holds = new Map<string, string>();
 
-  const machine = (options: { answers?: string[]; failWrite?: string[] } = {}) => {
-    const disk = memoryFiles(Object.fromEntries(repo));
+  const machine = (
+    options: { answers?: string[]; failWrite?: string[]; folder?: string; state?: string } = {},
+  ) => {
+    const folder = options.folder ?? PROJECT;
+    const disk = memoryFiles({
+      ...Object.fromEntries([...repo].map(([path, text]) => [path.replace(PROJECT, folder), text])),
+      ...(options.state === undefined ? {} : { [STATE]: options.state }),
+    });
     const answers = [...(options.answers ?? [])];
     const destinations = fakeDestinations({ failWrite: options.failWrite ?? [] });
     const fake = fakeDeps({
       disk,
       backend: vault,
       deps: {
+        cwd: folder,
         isTerminal: options.answers !== undefined,
         ask: async () => answers.shift() ?? "",
         issuer: (spec, admin) => issuer(spec, admin, neon),
@@ -94,13 +104,39 @@ function project() {
       assert(text !== undefined);
       repo.set(ROTATION, text);
     };
-    return { ...fake, run, commit };
+    const state = () => {
+      const text = disk.contents.get(STATE);
+      assert(text !== undefined);
+      return text;
+    };
+    return { ...fake, run, commit, state };
   };
   const works = (place: string) => {
     const url = new URL(holds.get(place) ?? "");
     return roles.load().roles[url.username]?.password === url.password;
   };
-  return { machine, resets, repo, due, works };
+  const renameItem = () => {
+    inner.itemIds.set(RENAMED, `id-${ITEM}`);
+    inner.values.set(RENAMED, inner.values.get(ITEM) ?? "");
+    repo.set(MAP_FILE, MAP.replace(`item = "${ITEM}"`, `item = "${RENAMED}"`));
+  };
+  return { machine, resets, repo, due, works, renameItem };
+}
+
+async function publishedFromThisCheckout() {
+  const w = project();
+  const first = w.machine({ answers: ["y"] });
+  expect(await first.run("publish", "DATABASE_URL"), first.stderr.text).toBe(0);
+  return { ...w, state: first.state() };
+}
+
+async function lostInThisCheckout() {
+  const w = await publishedFromThisCheckout();
+  const lost = w.machine({ state: w.state, failWrite: [API, WEB] });
+  expect(await lost.run("rotate", "--due", "--yes"), lost.stderr.text).toBe(1);
+  expect(w.resets).toEqual(["neon reset app_b"]);
+  w.resets.length = 0;
+  return { ...w, state: lost.state() };
 }
 
 async function lostAfterTheVaultSave() {
@@ -177,4 +213,62 @@ describe("an issuer that makes a new key by resetting the older of two", () => {
       expect([w.works(API), w.works(WEB)]).toEqual([true, true]);
     }
   });
+});
+
+describe("a key last published from another checkout on the same machine", () => {
+  test.each(["--due --yes", "--check"])(
+    "rotate %s stops before a due key resets the one its destinations use",
+    async (flags) => {
+      const w = await lostInThisCheckout();
+      w.due.on = "2026-08-01";
+      const other = w.machine({ folder: OTHER_CHECKOUT, state: w.state });
+      expect(await other.run("rotate", ...flags.split(" ")), other.stderr.text).toBe(1);
+      expect(other.stderr.text).toContain(`${API}:DATABASE_URL\n  ${WEB}:DATABASE_URL`);
+      expect(w.resets).toEqual([]);
+      expect([w.works(API), w.works(WEB)]).toEqual([true, true]);
+    },
+  );
+
+  test("a destination only that checkout lists still stops --yes", async () => {
+    const w = await lostInThisCheckout();
+    w.repo.set(MAP_FILE, ONLY_API);
+    const other = w.machine({ folder: OTHER_CHECKOUT, state: w.state, answers: ["y"] });
+    expect(await other.run("publish", "DATABASE_URL"), other.stderr.text).toBe(0);
+    w.due.on = "2026-08-01";
+    expect(await other.run("rotate", "--due", "--yes"), other.stderr.text).toBe(1);
+    expect(other.stderr.text).toContain(`${WEB}:DATABASE_URL`);
+    expect(w.resets).toEqual([]);
+    expect(w.works(WEB)).toBe(true);
+  });
+
+  test("a vault item renamed since that publish doesn't hide it", async () => {
+    const w = await lostInThisCheckout();
+    w.renameItem();
+    w.due.on = "2026-08-01";
+    const other = w.machine({ folder: OTHER_CHECKOUT, state: w.state });
+    expect(await other.run("rotate", "--due", "--yes"), other.stderr.text).toBe(1);
+    expect(other.stderr.text).toContain("Stopped: Neon makes a new key by resetting");
+    expect(w.resets).toEqual([]);
+  });
+
+  test.each(["--due", "--check"])(
+    "rotate %s reports a mismatch before the key is due",
+    async (flag) => {
+      const w = await lostInThisCheckout();
+      const other = w.machine({ folder: OTHER_CHECKOUT, state: w.state });
+      expect(await other.run("rotate", flag), other.stderr.text).toBe(1);
+      expect(other.stderr.text).toContain("publish DATABASE_URL");
+      expect(other.stderr.text).not.toContain("Nothing is due");
+    },
+  );
+
+  test.each(["--due", "--check"])(
+    "rotate %s passes before the key is due when the destinations have the vault's value",
+    async (flag) => {
+      const w = await publishedFromThisCheckout();
+      w.due.on = "2026-11-09";
+      const other = w.machine({ folder: OTHER_CHECKOUT, state: w.state });
+      expect(await other.run("rotate", flag), other.stderr.text).toBe(0);
+    },
+  );
 });

@@ -14,6 +14,7 @@ import {
   vaultName,
   vaultKindOf,
 } from "@keypin/core";
+import { declaredKey } from "../../project";
 import { type Deps } from "../../deps";
 import { type Output } from "../../output";
 import { type Checked, type Label, labels } from "../../publishing";
@@ -76,11 +77,7 @@ export function keepsNoDates({ map, environment, deps }: Context, keyId: string)
 
 export function jobFor(context: Context, keyId: string, flags: Flags): Omit<Job, "path"> {
   const { map, environment, deps } = context;
-  const key = map.keys.find((k) => k.name === keyId);
-  if (!key) throw new Error(`${map.file} has no key "${keyId}"`);
-  const entry = key.environments[environment];
-  if (!entry)
-    throw new Error(`${keyId} isn't a secret of [profiles.${environment}] in ${map.file}`);
+  const { key, entry } = declaredKey(map, keyId, environment);
   const spec = entry.issuer;
   const holder = spec ? undefined : pairedWith(map, keyId, environment);
   if (holder)

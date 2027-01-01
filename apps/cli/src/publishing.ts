@@ -1,20 +1,21 @@
 import {
   type AccountCheck,
+  checkId,
   type Destination,
   destinationId,
-  checkId,
   type DestinationKinds,
   type EnvEntry,
   type Environment,
   type Evidence,
   type Generation,
-  kindOf,
   type ItemIds,
   type KeyEntry,
   type KeyRef,
+  kindOf,
   messageOf,
   placeId,
   type PlanStep,
+  plural,
   type PublishTarget,
   type Receipt,
   recordReceipt,
@@ -26,7 +27,7 @@ import {
 } from "@keypin/core";
 import type { Deps, LockHolder } from "./deps";
 import { registryPath, statePath } from "./paths";
-import { columns, count, type Output } from "./output";
+import { columns, type Output } from "./output";
 import { publisherFor } from "./publisher";
 import { approval } from "./sign-in";
 
@@ -335,7 +336,7 @@ export function showRemoved(out: Output, removed: readonly RemovedDestination[])
 }
 
 export async function lookUpIds(refs: readonly KeyRef[], deps: Deps, out: Output) {
-  const items = count(refs.length, "item ID");
+  const items = plural(refs.length, "item ID");
   const where = vaultAccounts(refs, deps.vaults);
   return out.step(
     `Looking up ${items} in ${where}, not the values`,

@@ -3,7 +3,7 @@ import type { VaultRules } from "../login";
 import { isRecord } from "../record";
 import { TOOL_FIELDS } from "./key";
 import { isEnvironmentName, type LocalKey, VARIABLE_NAME } from "./keys-map";
-import { PLACEHOLDER, type Table } from "./table";
+import { PLACEHOLDER, table, type Table } from "./table";
 
 export const SECRETSPEC_FILE = "secretspec.toml";
 
@@ -27,8 +27,6 @@ export interface Profiles {
 }
 
 type Fail = (where: string, message: string) => void;
-
-const table = (value: unknown): Table => (isRecord(value) ? value : {});
 
 function firstChain(
   levels: readonly (readonly [string, unknown])[],

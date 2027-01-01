@@ -1,6 +1,20 @@
+import { parse as parseToml } from "smol-toml";
 import type { TableReader } from "../destination";
+import { isRecord } from "../record";
 
 export type Table = Record<string, unknown>;
+
+export function table(value: unknown): Table {
+  return isRecord(value) ? value : {};
+}
+
+export function parsedToml(text: string): Table | null {
+  try {
+    return parseToml(text);
+  } catch {
+    return null;
+  }
+}
 
 export const PLACEHOLDER = /<[^<>]*>/;
 

@@ -51,24 +51,29 @@ export async function saveId(job: Job, pair: Pair, issuer: Issuer, id: string): 
   return false;
 }
 
+export async function revokeKey(
+  { out }: Job,
+  issuer: Issuer,
+  revoke: () => ReturnType<NonNullable<Issuer["revoke"]>>,
+  id: string,
+): Promise<void> {
+  const where = issuer.describe();
+  await out.step(`${where}  revoking ${shown(issuer, id)}`, revoke, (result) => ({
+    ok: true,
+    text: `${where}  ${result === "revoked" ? "revoked" : "already gone:"} ${shown(issuer, id)}`,
+  }));
+}
+
 export async function revokeOrphan(
   job: Job,
   issuer: Issuer,
   id: string,
   current: Secret,
 ): Promise<boolean> {
-  const where = issuer.describe();
   const revoke = issuer.revoke?.bind(issuer);
   if (!revoke) return true;
   try {
-    await job.out.step(
-      `${where}  revoking ${shown(issuer, id)}`,
-      () => revoke(id, current),
-      (result) => ({
-        ok: true,
-        text: `${where}  ${result === "revoked" ? "revoked" : "already gone:"} ${shown(issuer, id)}`,
-      }),
-    );
+    await revokeKey(job, issuer, () => revoke(id, current), id);
     return true;
   } catch (error) {
     if (error instanceof RevokeRefused) {

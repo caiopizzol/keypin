@@ -1,11 +1,12 @@
 import {
   type Fetch,
   fitKeyName,
+  isRecord,
   type IssuedKey,
   type Issuer,
   type IssuerCheck,
-  isRecord,
   NothingChanged,
+  plural,
   RevokeRefused,
   Secret,
 } from "@keypin/core";
@@ -62,7 +63,7 @@ export class SupabaseIssuer implements Issuer {
     const list = await this.#request("GET", this.#keys(""));
     if (list.status !== 200) return this.#refused(list);
     const keys = secretKeys(list.body);
-    const facts = `project ${this.#ref} has ${keys.length} secret key${keys.length === 1 ? "" : "s"}`;
+    const facts = `project ${this.#ref} has ${plural(keys.length, "secret key")}`;
     const matches = keys.filter((key) => current.reveal().startsWith(key.prefix));
     if (matches.length > 1)
       return {

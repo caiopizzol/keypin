@@ -1,3 +1,5 @@
+import { hex, hmac, sha256Hex } from "./hash";
+
 export interface Credentials {
   readonly id: string;
   readonly secret: string;
@@ -24,28 +26,6 @@ interface Signing {
 }
 
 const ALGORITHM = "AWS4-HMAC-SHA256";
-
-const encoder = new TextEncoder();
-const hex = (bytes: ArrayBuffer) =>
-  Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
-
-export async function sha256Hex(data: string): Promise<string> {
-  return hex(await crypto.subtle.digest("SHA-256", encoder.encode(data)));
-}
-
-async function hmac(
-  key: ArrayBuffer | Uint8Array<ArrayBuffer>,
-  data: string,
-): Promise<ArrayBuffer> {
-  const imported = await crypto.subtle.importKey(
-    "raw",
-    key,
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  return crypto.subtle.sign("HMAC", imported, encoder.encode(data));
-}
 
 function amzDate(now: Date): string {
   return now.toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
@@ -102,7 +82,7 @@ export async function signing(
   const stringToSign = [ALGORITHM, date, credentialScope, await sha256Hex(canonicalRequest)].join(
     "\n",
   );
-  let key: ArrayBuffer | Uint8Array<ArrayBuffer> = encoder.encode(`AWS4${credentials.secret}`);
+  let key: string | ArrayBuffer = `AWS4${credentials.secret}`;
   for (const part of [day, scope.region, scope.service, "aws4_request"])
     key = await hmac(key, part);
   const signature = hex(await hmac(key, stringToSign));

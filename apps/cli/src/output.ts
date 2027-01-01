@@ -89,10 +89,6 @@ export function output(stderr: Writer, styled: boolean, columns = () => 80): Out
   return { line, bold: paint("1"), dim, red, mark, warn, step };
 }
 
-export function count(n: number, noun: string): string {
-  return `${n} ${noun}${n === 1 ? "" : "s"}`;
-}
-
 export async function confirm(deps: Pick<Deps, "ask">, question: string): Promise<boolean> {
   const answer = await deps.ask(`${question} [y/N] `);
   return ["y", "yes"].includes(answer.trim().toLowerCase());
@@ -109,6 +105,10 @@ export function columns(rows: readonly (readonly string[])[]): string[][] {
 
 function visible(text: string): number {
   return stripVTControlCharacters(text).length;
+}
+
+export function printable(text: string): string {
+  return text.replace(/\p{Cc}/gu, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
 }
 
 export function tilde(text: string, home: string): string {

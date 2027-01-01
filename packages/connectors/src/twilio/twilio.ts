@@ -1,12 +1,13 @@
 import {
   type Fetch,
   fitKeyName,
+  isRecord,
   type IssuedKey,
   type Issuer,
   type IssuerCheck,
-  isRecord,
   NothingChanged,
   parseObject,
+  plural,
   RevokeRefused,
   Secret,
 } from "@keypin/core";
@@ -42,8 +43,6 @@ interface Target {
   current: string;
   policy: string[] | null;
 }
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export class TwilioIssuer implements Issuer {
   readonly #admin: Admin | Refusal;

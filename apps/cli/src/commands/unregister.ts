@@ -1,8 +1,7 @@
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { loadRegistry, unregister as remove } from "@keypin/core";
+import { loadRegistry, plural, unregister as remove } from "@keypin/core";
 import { type Deps, UsageError } from "../deps";
-import { count } from "../output";
 import { registryLocked } from "../publishing";
 
 export async function unregister(args: string[], deps: Deps): Promise<number> {
@@ -14,7 +13,7 @@ export async function unregister(args: string[], deps: Deps): Promise<number> {
     before: await loadRegistry(deps.files, path),
     registry: await remove(deps.files, path, folder),
   }));
-  const projects = `${count(registry.projects.length, "project")} in ${path}`;
+  const projects = `${plural(registry.projects.length, "project")} in ${path}`;
   if (before.projects.length === registry.projects.length) {
     const listed = registry.projects.map((project) => `\n  ${project}`).join("");
     deps.stderr.write(`keypin: ${folder} wasn't registered (${projects})${listed}\n`);

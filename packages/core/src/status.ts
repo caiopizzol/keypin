@@ -148,12 +148,11 @@ export function buildStatus(input: StatusInput): Status {
           ? rotationDue({
               label,
               metadata: input.metadata(holderRef),
-              rotated: input.metadata(holderRef)?.rotated ?? null,
               rotateEvery,
               today: input.today,
               add: () => {},
             })
-          : rotationDue({ label, metadata, rotated, rotateEvery, today: input.today, add });
+          : rotationDue({ label, metadata, rotateEvery, today: input.today, add });
 
         const published = input.receipts.some((r) => ownedBy(r, owner));
         const unpublished: string[] = [];
@@ -219,12 +218,11 @@ export function buildStatus(input: StatusInput): Status {
 function rotationDue(input: {
   label: string;
   metadata: VaultMetadata | null;
-  rotated: Day | null;
   rotateEvery: KeyEntry["rotateEvery"];
   today: Day;
   add: (kind: ProblemKind, message: string) => void;
 }): Day | null {
-  const { label, metadata, rotated, rotateEvery, today, add } = input;
+  const { label, metadata, rotateEvery, today, add } = input;
   if (!metadata) {
     add(
       "rotation-unreadable",
@@ -233,6 +231,7 @@ function rotationDue(input: {
     return null;
   }
   if (rotateEvery?.days === null) return null;
+  const { rotated } = metadata;
   if (!rotated) {
     add("no-rotation-date", `${label}: no rotated date`);
     return null;

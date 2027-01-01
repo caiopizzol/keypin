@@ -1,6 +1,8 @@
 import { dirname, join } from "node:path";
 import {
+  type EnvEntry,
   type Environment,
+  type KeyEntry,
   type KeysMap,
   type MapResult,
   readSecretspec,
@@ -51,4 +53,17 @@ export function pickEnvironment(
   if (requested === undefined || map.environments.includes(requested)) return requested ?? fallback;
   const names = map.environments.map((name) => `"${name}"`).join(", ");
   throw new UsageError(`--profile is one of ${names} in ${map.file}, got "${requested}"`);
+}
+
+export function declaredKey(
+  map: KeysMap,
+  keyId: string,
+  environment: Environment,
+): { key: KeyEntry; entry: EnvEntry } {
+  const key = map.keys.find((each) => each.name === keyId);
+  if (!key) throw new Error(`${map.file} has no key "${keyId}"`);
+  const entry = key.environments[environment];
+  if (!entry)
+    throw new Error(`${keyId} isn't a secret of [profiles.${environment}] in ${map.file}`);
+  return { key, entry };
 }

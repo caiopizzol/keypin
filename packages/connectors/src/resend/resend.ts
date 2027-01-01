@@ -1,12 +1,13 @@
 import {
   type Fetch,
   fitKeyName,
+  isRecord,
   type IssuedKey,
   type Issuer,
   type IssuerCheck,
-  isRecord,
   NothingChanged,
   parseObject,
+  plural,
   RevokeRefused,
   Secret,
 } from "@keypin/core";
@@ -57,7 +58,7 @@ export class ResendIssuer implements Issuer {
     const list = await this.#request("GET", "/api-keys");
     if (list.status !== 200) return refused(list);
     const ids = keysOf(list);
-    let facts = `the admin key lists ${ids.length} API key${ids.length === 1 ? "" : "s"}`;
+    let facts = `the admin key lists ${plural(ids.length, "API key")}`;
     if (this.#domainId !== undefined) {
       const domain = await this.#request("GET", `/domains/${encodeURIComponent(this.#domainId)}`);
       if (domain.status === 404 || domain.status === 422)

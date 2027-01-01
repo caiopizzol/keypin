@@ -67,7 +67,7 @@ export {
   type KeysMap,
   type MapResult,
 } from "./map";
-export { addDays, type Day, localDay, parseDay, periodDays } from "./days";
+export { addDays, type Day, localDay, parseDay, periodDays, timestamp } from "./days";
 export {
   formatReference,
   sameItem,
@@ -79,6 +79,7 @@ export {
 } from "./reference";
 export { type Files } from "./files";
 export { messageOf } from "./error";
+export { sha256Hex } from "./hash";
 export { isRecord, objectField, parseObject } from "./record";
 export { loadRegistry, register, unregister } from "./registry";
 export {
@@ -173,5 +174,6 @@ export {
 export { OIDC_TOKEN_REQUEST, signInVariables, withoutSignIn } from "./env";
 export { hideSecrets } from "./hide";
 export { shellWord } from "./shell";
+export { plural } from "./text";
 export { type TokenHost, type TokenPublisher, tokenSignIn } from "./token-sign-in";
-export { type Credentials, sha256Hex, signing } from "./sigv4";
+export { type Credentials, signing } from "./sigv4";

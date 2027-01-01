@@ -1,4 +1,5 @@
-import { count, type Output, tilde } from "../../output";
+import { plural } from "@keypin/core";
+import { type Output, tilde } from "../../output";
 import { type Report, ITEM_NOTE } from "./report";
 import { type Step } from "./steps";
 
@@ -31,7 +32,7 @@ export function render(
     const keys = new Set(report.keys.map((row) => row.key)).size;
     const destinations = report.keys.reduce((n, row) => n + row.destinations.length, 0);
     lines.push(
-      `${mark(true)} ${count(keys, "key")}, ${count(destinations, "destination")}. Everything checks out.`,
+      `${mark(true)} ${plural(keys, "key")}, ${plural(destinations, "destination")}. Everything checks out.`,
     );
   }
   const shown = new Set(steps.flatMap((step) => step.covers));

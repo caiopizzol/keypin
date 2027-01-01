@@ -1,4 +1,4 @@
-import { fitKeyName } from "@keypin/core";
+import { fitKeyName, plural } from "@keypin/core";
 
 const NAME_LIMIT = 256;
 const DAY = 86_400_000;
@@ -31,14 +31,6 @@ export function copies(copy: Copy, remaining: number | null): string {
 
 function money(usd: number): string {
   return `$${Number.isInteger(usd) ? usd : usd.toFixed(2)}`;
-}
-
-export function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? "" : "s"}`;
-}
-
-export function timestamp(ms: number): string {
-  return new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
 export function fitName(name: string): string {

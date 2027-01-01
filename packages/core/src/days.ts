@@ -42,3 +42,7 @@ function dayOf(value: string): Day {
   if (!isDay(value)) throw new Error(`"${value}" isn't a day`);
   return value;
 }
+
+export function timestamp(ms: number): string {
+  return new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
+}

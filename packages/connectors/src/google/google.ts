@@ -1,12 +1,13 @@
 import {
   type Fetch,
   fitKeyName,
+  isRecord,
   type IssuedKey,
   type Issuer,
   type IssuerCheck,
-  isRecord,
   NothingChanged,
   objectField,
+  plural,
   RevokeRefused,
   Secret,
 } from "@keypin/core";
@@ -380,7 +381,7 @@ function copies(key: Key): string {
 }
 
 function counted(n: number, one: string, many: string): string[] {
-  return n ? [`${n} ${n === 1 ? one : many}`] : [];
+  return n ? [plural(n, one, many)] : [];
 }
 
 export function keyIdOf(name: string): string {

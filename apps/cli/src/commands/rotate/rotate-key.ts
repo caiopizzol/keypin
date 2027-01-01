@@ -68,6 +68,7 @@ import {
   provenId,
   settlesUnproven,
   migrationNote,
+  waitsElsewhere,
   idInVault,
 } from "./unfinished-rotation";
 import { pairChecks } from "./pair-checks";
@@ -196,7 +197,9 @@ export async function rotateLocked(job: Job): Promise<number> {
     say("\nStopped: an account check failed. Nothing was created and nothing was written.");
     return 1;
   }
-  const migration = migrationNote(job, issuer, next, inVault, check.currentId);
+  const migration =
+    waitsElsewhere(job, issuer, next, generation, state) ??
+    migrationNote(job, issuer, next, inVault, check.currentId);
   const reset = resetHeld(
     issuer,
     spec,

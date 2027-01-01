@@ -1,3 +1,4 @@
+import { dirname } from "node:path";
 import {
   destinationId,
   type EnvEntry,
@@ -90,6 +91,17 @@ export function inUseStop(
     ? `Check that ${vault}'s value works, then publish it ${inTerminal(deps)}:\n  ${publish}\nOnce everything uses it, rotate there too${commit}:\n  ${rotate}`
     : `This secretspec.toml doesn't list them. Once nothing there uses the other value, run this ${inTerminal(deps)}${commit}:\n  ${rotate}`;
   return `Stopped: ${issuer.describe()} makes a new key by resetting the one ${vault} doesn't hold, and these last got another value than ${vault} holds, so they may still use it:\n${places}\n${fix}\nNothing was created.`;
+}
+
+export function otherWaits({ entry, deps }: Job, issuer: Issuer, other: Issued): string {
+  const folder = dirname(other.mapFile);
+  const there = { ...deps, self: { ...deps.self, folder } };
+  const finish = commandLine(there, "rotate", [other.keyId, "--profile", other.environment]);
+  const old = shown(issuer, other.old.id ?? "");
+  const otherwise = issuer.createResetsOld
+    ? `A new key made here resets ${old}, and anything that still uses it stops working.`
+    : `If you rotate here instead, keypin won't revoke ${old}: delete it at ${issuer.dashboard()} once nothing uses it.`;
+  return `${vaultName(entry.ref, deps.vaults)} holds key ${shown(issuer, other.id)}, which keypin created from ${folder}. The key it replaced, ${old}, still waits there for approval. Once nothing uses it, finish that rotation in a terminal:\n  ${finish}\n${otherwise}`;
 }
 
 export function saveIdRow({ deps }: Job, pair: Pair): PlanRow {

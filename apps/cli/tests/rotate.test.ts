@@ -147,6 +147,7 @@ interface Setup extends FakeDestinationOptions, IssuerOptions {
   made?: { count: number };
   serviceAccount?: boolean;
   tag?: string;
+  folder?: string;
   resend?: Fetch;
 }
 
@@ -164,6 +165,7 @@ function setup(options: Setup = {}) {
       destination: destinations.build,
       issuer: options.resend ? (spec, admin) => connect(spec, admin, options.resend) : issuer.build,
       isTerminal: options.terminal ?? true,
+      ...(options.folder ? { cwd: options.folder } : {}),
       ...(options.tag ? { tag: () => options.tag ?? "" } : {}),
       ...(options.serviceAccount
         ? { signIn: () => ({ mode: "service-account", address: "my.1password.com" }) }
@@ -1205,4 +1207,23 @@ describe("keypin rotate --discard", () => {
       expect(run.stderr.text).toContain("--discard takes one key");
     }
   });
+});
+
+test("an old key that waits for approval in another checkout stops --yes before a second new key", async () => {
+  const first = setup({ answers: ["y"] });
+  expect(await first.run(), first.stderr.text).toBe(0);
+  const { disk, vault } = first;
+  const waits = setup({ disk, vault, answers: ["y", "n"] });
+  expect(await waits.run(), waits.stderr.text).toBe(0);
+  expect(waits.stderr.text).toContain("The old key key-1 still works.");
+
+  const folder = "/work/billing-2";
+  disk.contents.set(`${folder}/secretspec.toml`, MAP);
+  const other = setup({ disk, vault, folder, terminal: false });
+  expect(await other.run("--yes"), other.stderr.text).toBe(NEEDS_APPROVAL);
+  expect(other.stderr.text).toContain(
+    "The key it replaced, key-1, still waits there for approval.",
+  );
+  expect(other.stderr.text).toContain("keypin won't revoke key-1: delete it at");
+  expect(other.issuer.log.filter((line) => line.startsWith("create"))).toEqual([]);
 });

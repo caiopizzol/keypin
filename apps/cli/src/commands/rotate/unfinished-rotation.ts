@@ -28,7 +28,7 @@ import { inTerminal, terminalCommand } from "../../approval";
 import { confirm } from "../../output";
 import { ROTATION_FILE } from "../../project";
 import { type Context, type Job, terminalArgs } from "./job";
-import { inUseStop, revokeRefused, shown } from "./messages";
+import { inUseStop, otherWaits, revokeRefused, shown } from "./messages";
 import { showRemoved } from "../../publishing";
 
 export function revokeOnly(
@@ -149,6 +149,21 @@ export function migrationNote(
   if (!job.check) return note;
   const then = job.committed === null ? "" : ", then commit .keypin/";
   return `${note} Run this ${inTerminal(job.deps)}${then}. keypin records the new key with a proof, so this check passes:\n  ${terminalCommand(job.deps, "rotate", terminalArgs(job.args))}`;
+}
+
+export function waitsElsewhere(
+  job: Job,
+  issuer: Issuer,
+  next: NextRotation,
+  generation: string,
+  state: State,
+): string | null {
+  if (job.later || next.action !== "create") return null;
+  const records = state.issued.filter(
+    (i) => i.issuer === job.spec.kind && i.generation === generation,
+  );
+  const [other] = records;
+  return other && records.every(waitsForRevoke) ? otherWaits(job, issuer, other) : null;
 }
 
 export async function unprovenRevoke(

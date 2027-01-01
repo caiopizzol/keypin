@@ -766,7 +766,7 @@ describe("keypin rotate", () => {
     run.disk.contents.set("/work/billing/secretspec.toml", MAP.replace(/\nissuer = .*\n/, "\n"));
     expect(await run.run()).toBe(1);
     expect(run.stderr.text).toContain(
-      "[tool.keypin.prod.RESEND_API_KEY] has no issuer in /work/billing/secretspec.toml, so keypin can't make a new key. Add one (see docs/guides/rotating-a-key.md), or rotate it by hand.",
+      "[tool.keypin.prod.RESEND_API_KEY] has no issuer in /work/billing/secretspec.toml, so keypin can't make a new key. Add one (see https://keypin.dev/docs/guides/rotating-a-key/), or rotate it by hand.",
     );
   });
 

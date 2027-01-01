@@ -29,7 +29,6 @@
     "check": "vp check && ! git grep --untracked -nE '(oxlint|eslint)-(disable|enable)' -- '*.ts' && sh scripts/check-lockfile.sh && sh scripts/check-typescript-only.sh && bun scripts/check-action-pins.ts && bun scripts/check-connectors.ts && bun scripts/check-provider-literals.ts && bun scripts/check-file-size.ts && sh scripts/check-markdown.sh && knip-bun",
     "test": "bun --bun vp test",
     "check-recordings": "bun scripts/check-recordings.ts",
-    "typecheck": "vp run -r typecheck && tsc -p scripts",
     "prepare": "vp config"
   },
   "devDependencies": {

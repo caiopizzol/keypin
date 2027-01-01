@@ -15,7 +15,7 @@ import { onePasswordRef } from "@keypin/connectors/onepassword";
 import { infisicalRef } from "@keypin/connectors/infisical";
 import { fakeSignIn } from "@keypin/connectors/cloudflare/testing";
 import { day } from "@keypin/core/testing";
-import type { Deps, FolderEntry, Launch, Lock } from "../src/deps";
+import type { Deps, FolderEntry, Lock } from "../src/deps";
 import { destinations, issuers, vaults } from "../src/start";
 
 export const SENTINEL = "sentinel-value-7f3a9c2e1d";
@@ -50,8 +50,7 @@ export function memoryFiles(initial: Record<string, string> = {}) {
       contents.delete(path);
     },
   };
-  const links = new Set<string>();
-  return { files, contents, folders, links };
+  return { files, contents, folders };
 }
 
 export interface FakeVaultOptions {
@@ -176,34 +175,6 @@ function output() {
   };
 }
 
-export function fakeLauncher(code = 0) {
-  const launches: { command: string[]; env: Record<string, string> }[] = [];
-  const kills: string[] = [];
-  let signalHandler: ((signal: NodeJS.Signals) => void) | undefined;
-  const launch: Launch = (command, env) => {
-    launches.push({ command, env });
-    return {
-      exited: Promise.resolve().then(() => {
-        signalHandler?.("SIGINT");
-        return code;
-      }),
-      kill: (signal) => void kills.push(signal),
-    };
-  };
-  return {
-    launch,
-    onSignals: (handler: (signal: NodeJS.Signals) => void) => {
-      signalHandler = handler;
-      return () => void (signalHandler = undefined);
-    },
-    launches,
-    kills,
-    get listening() {
-      return signalHandler !== undefined;
-    },
-  };
-}
-
 export interface FakeDestinationOptions {
   badAccount?: string[];
   failWrite?: string[];
@@ -303,29 +274,17 @@ export function fakeDeps(setup: FakeSetup = {}) {
     workerSecrets: async () => {
       throw new Error("this test reads no Worker secrets");
     },
-    createFile: async (path, text) => {
-      if (disk.links.has(path)) return "link";
-      if (disk.contents.has(path)) return "exists";
-      disk.contents.set(path, text);
-      return "created";
-    },
     replaceFile: async (path, expected, text) => {
-      if (disk.links.has(path)) return "link";
       if (disk.contents.get(path) !== expected) return "changed";
       disk.contents.set(path, text);
       return "replaced";
     },
-    isLink: async (path) => disk.links.has(path),
     signIn: () => ({ mode: "desktop", tokenIgnored: false }),
     vault: () => backend,
     now: () => new Date(2026, 10, 9, 12, 0, 0),
     tag: () => "a1b2c3",
     stdout: stdout.writer,
     stderr: stderr.writer,
-    launch: () => {
-      throw new Error("this test launches nothing");
-    },
-    onSignals: () => () => {},
     destinations,
     issuers,
     vaults,
@@ -366,7 +325,7 @@ function listMemoryFolder(disk: ReturnType<typeof memoryFiles>, path: string): F
       if (!full.startsWith(prefix) || full === path) continue;
       const [name, ...rest] = full.slice(prefix.length).split("/");
       if (!name) continue;
-      entries.set(name, rest.length ? "folder" : disk.links.has(full) ? "other" : kind);
+      entries.set(name, rest.length ? "folder" : kind);
     }
   }
   return [...entries].map(([name, kind]) => ({ name, kind }));

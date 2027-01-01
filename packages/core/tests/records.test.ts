@@ -6,7 +6,7 @@ import {
   loadRegistry,
   loadState,
   nextRotation,
-  receiptsFor,
+  ownedBy,
   recordIssued,
   recordReceipt,
   register,
@@ -159,7 +159,7 @@ describe("state", () => {
     });
     const state = await loadState(fake.files, STATE, VAULT_KINDS);
     expect(state).toEqual({ version: 5, receipts: [{ ...old, mapFile: null }], issued: [] });
-    expect(receiptsFor(state, OWNER)).toEqual([]);
+    expect(state.receipts.filter((r) => ownedBy(r, OWNER))).toEqual([]);
     await saveState(fake.files, STATE, state);
     expect(JSON.parse(fake.contents.get(STATE) ?? "{}")).toMatchObject({ operations: [] });
   });
@@ -243,7 +243,9 @@ describe("state", () => {
   test("a newer receipt replaces the older one", () => {
     let state = recordReceipt(emptyState(), receipt(WORKER, "bbbbbbbbbbbbbbbb"), KINDS);
     state = recordReceipt(state, receipt(WORKER, "aaaaaaaaaaaaaaaa"), KINDS);
-    expect(receiptsFor(state, OWNER)).toEqual([receipt(WORKER, "aaaaaaaaaaaaaaaa")]);
+    expect(state.receipts.filter((r) => ownedBy(r, OWNER))).toEqual([
+      receipt(WORKER, "aaaaaaaaaaaaaaaa"),
+    ]);
   });
 
   test("another project's receipts for the same variable and environment aren't this one's", () => {
@@ -253,8 +255,8 @@ describe("state", () => {
       receipt(GITHUB, "aaaaaaaaaaaaaaaa", { mapFile: WEB_MAP }),
       KINDS,
     );
-    expect(receiptsFor(state, OWNER)).toEqual([]);
-    expect(receiptsFor(state, web)).toHaveLength(1);
+    expect(state.receipts.filter((r) => ownedBy(r, OWNER))).toEqual([]);
+    expect(state.receipts.filter((r) => ownedBy(r, web))).toHaveLength(1);
   });
 });
 

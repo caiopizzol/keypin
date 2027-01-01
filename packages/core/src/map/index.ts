@@ -8,7 +8,7 @@ import { sharedDestinations, sharedClaims, pairedKeys } from "./across-keys";
 import { readProfiles } from "./secretspec";
 import { readTool } from "./tool";
 
-export { projectDefaults, SECRETSPEC_FILE } from "./secretspec";
+export { SECRETSPEC_FILE } from "./secretspec";
 export {
   envFlag,
   ignores,

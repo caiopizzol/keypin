@@ -3,9 +3,8 @@ import { execFile } from "node:child_process";
 import { chmod, lstat, mkdir, open, readdir, rename, rm, stat } from "node:fs/promises";
 import { dirname } from "node:path";
 import { type Files, withoutSignIn } from "@keypin/core";
-import type { CreateFile, FolderEntry, HeldLock, Lock, LockHolder, ReplaceFile } from "./deps";
+import type { FolderEntry, HeldLock, Lock, LockHolder, ReplaceFile } from "./deps";
 import { errorCode } from "./errors";
-import { onSignals } from "./launch";
 
 export const diskFiles: Files = {
   async read(path) {
@@ -59,21 +58,6 @@ async function privateFolder(folder: string): Promise<void> {
   await mkdir(folder, { recursive: true });
   await chmod(folder, 0o700);
 }
-
-export const createFile: CreateFile = async (path, text) => {
-  const found = await kindOf(path);
-  if (found !== "missing") return found;
-  try {
-    const handle = await open(path, "wx");
-    await handle.writeFile(text);
-    await handle.close();
-    return "created";
-  } catch (error) {
-    if (errorCode(error) !== "EEXIST") throw error;
-    const now = await kindOf(path);
-    return now === "missing" ? "exists" : now;
-  }
-};
 
 export function replaceFileWith(beforeRecheck: () => Promise<void>): ReplaceFile {
   return async (path, expected, text) => {
@@ -134,15 +118,6 @@ async function readExpected(
     return sameFile(opened, found) ? opened : "changed";
   } finally {
     await handle.close();
-  }
-}
-
-export async function isLink(path: string): Promise<boolean> {
-  try {
-    return (await lstat(path)).isSymbolicLink();
-  } catch (error) {
-    if (errorCode(error) === "ENOENT") return false;
-    throw error;
   }
 }
 
@@ -245,6 +220,14 @@ function isRunning(pid: number): boolean {
   } catch (error) {
     return errorCode(error) !== "ESRCH";
   }
+}
+
+function onSignals(handler: (signal: NodeJS.Signals) => void): () => void {
+  const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+  for (const signal of signals) process.on(signal, handler);
+  return () => {
+    for (const signal of signals) process.off(signal, handler);
+  };
 }
 
 function held(path: string): HeldLock {

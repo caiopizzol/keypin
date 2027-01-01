@@ -9,7 +9,6 @@ import {
   ESC,
   fakeDeps,
   fakeDestinations,
-  fakeLauncher,
   fakeVault,
   memoryFiles,
   parseJson,
@@ -180,7 +179,6 @@ describe("a token without KEYPIN_1PASSWORD, on a machine without the desktop app
   const env = { OP_SERVICE_ACCOUNT_TOKEN: TOKEN };
 
   function noApp(map = DEPLOY_MAP) {
-    const launcher = fakeLauncher();
     const onePassword = onePasswordFrom(env, {
       desktop: requireDesktopApp(
         async () => sdk().client,
@@ -198,13 +196,11 @@ describe("a token without KEYPIN_1PASSWORD, on a machine without the desktop app
         signIn: () => onePassword.signIn,
         vault: () => onePassword.vault,
         destination: fakeDestinations().build,
-        launch: launcher.launch,
-        onSignals: launcher.onSignals,
         isTerminal: true,
         ask: async () => "yes",
       },
     });
-    return { ...run, launcher };
+    return run;
   }
 
   test("keypin publish names KEYPIN_1PASSWORD=service-account", async () => {
@@ -328,15 +324,12 @@ describe("the approval hint", () => {
         write: async (...given: Parameters<VaultBackend["write"]>) =>
           later().then(() => fast.write(...given)),
       });
-      const launcher = fakeLauncher();
       const run = fakeDeps({
         disk: memoryFiles(files),
         backend: vault.vault,
         deps: {
           cwd: "/work/web",
           signIn: () => signIn,
-          launch: launcher.launch,
-          onSignals: launcher.onSignals,
           destination: fakeDestinations().build,
           styled: { stdout: true, stderr: true },
           columns: () => 120,

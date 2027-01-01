@@ -1,4 +1,3 @@
-import { parse as parseToml } from "smol-toml";
 import type { Environment, KeyRef } from "../contracts";
 import type { VaultRules } from "../login";
 import { isRecord } from "../record";
@@ -248,20 +247,4 @@ function coordinates(secret: Table): Table | null | string {
   return isRecord(secret.ref)
     ? secret.ref
     : `field "ref" must be a table, such as { item = "..." }`;
-}
-
-export function projectDefaults(text: string): { declared: boolean; uri: string | null } {
-  let data: Table;
-  try {
-    data = parseToml(text);
-  } catch {
-    return { declared: false, uri: null };
-  }
-  if (!isRecord(data.defaults)) return { declared: false, uri: null };
-  const providers = firstChain([["[defaults] providers", data.defaults.providers]]);
-  const [first] = Array.isArray(providers) ? providers : [];
-  return {
-    declared: true,
-    uri: first === undefined ? null : (provider(table(data.providers), first)?.uri ?? null),
-  };
 }

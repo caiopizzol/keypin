@@ -72,18 +72,8 @@ import {
 } from "@keypin/connectors/doppler";
 import { cli } from "./cli";
 import type { Deps, Publisher } from "./deps";
-import {
-  createFile,
-  diskFiles,
-  diskLock,
-  git,
-  isFolder,
-  isLink,
-  listFolder,
-  replaceFile,
-} from "./disk";
+import { diskFiles, diskLock, git, isFolder, listFolder, replaceFile } from "./disk";
 import { installProblem } from "./install";
-import { launch, onSignals } from "./launch";
 import { hostTarget, launchedBinary } from "./layout";
 import { isStyled } from "./output";
 import { selfCommand } from "./runtime";
@@ -292,17 +282,13 @@ export function realDeps(): Deps {
     sshHostname: (destination) => sshHostname(destination, signInNames),
     workerSecrets: (folder, account, worker) =>
       workerReader(folder).listWorkerSecrets(account, worker),
-    createFile,
     replaceFile,
-    isLink,
     signIn: () => signedIn().signIn,
     vault: () => vault,
     now: () => new Date(),
     tag: () => crypto.randomUUID().slice(0, 6),
     stdout: process.stdout,
     stderr: process.stderr,
-    launch,
-    onSignals,
     destinations,
     vaults,
     destination,

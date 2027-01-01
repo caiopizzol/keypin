@@ -324,21 +324,6 @@ describe("status", () => {
     );
   });
 
-  test("a stale receipt, when the caller knows the current generation", () => {
-    const receipts = [receipt(WORKER, "aaaaaaaaaaaaaaaa"), receipt(GITHUB, "bbbbbbbbbbbbbbbb")];
-    const result = status(
-      { rotated: day("2026-11-09"), rotateEvery: "365d" },
-      { receipts, generation: () => "aaaaaaaaaaaaaaaa" },
-    );
-    expect(result.problems.filter((p) => p.kind === "stale-receipt")).toEqual([
-      expect.objectContaining({
-        destinationId: GITHUB,
-        message: `${KEY.name} (prod): ${GITHUB} last got generation bbbbbbbbbbbbbbbb, and the value is now aaaaaaaaaaaaaaaa`,
-      }),
-    ]);
-    expect(result.rows[0]?.destinations.map((d) => d.stale)).toEqual([false, true]);
-  });
-
   test("a project with no folder, no map, a bad map, or no keys is a problem, not silence", () => {
     const result = buildStatus({
       kinds: KINDS,

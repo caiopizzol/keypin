@@ -97,10 +97,6 @@ export function ownedBy(
   );
 }
 
-export function receiptsFor(state: State, owner: KeyOwner): Receipt[] {
-  return state.receipts.filter((r) => ownedBy(r, owner));
-}
-
 export function recordReceipt(state: State, receipt: Receipt, kinds: DestinationKinds): State {
   const key = receiptSecretKey(receipt, kinds);
   const same = (r: Receipt) => receiptSecretKey(r, kinds) === key;

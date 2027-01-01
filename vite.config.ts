@@ -102,7 +102,7 @@ const NO_OUTSIDE_WORLD = [
       "vm",
       "node:vm",
     ],
-    message: `Core and commands don't touch files, processes, the network, the environment, the clock or randomness; take them from deps (deps.env, deps.files, deps.launch, deps.now(), deps.vault()…) so they stay testable. ${GUARDRAILS}`,
+    message: `Core and commands don't touch files, processes, the network, the environment, the clock or randomness; take them from deps (deps.env, deps.files, deps.now(), deps.vault()…) so they stay testable. ${GUARDRAILS}`,
   },
 ];
 

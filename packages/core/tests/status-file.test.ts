@@ -31,7 +31,7 @@ function row(keyId: string, environment: string, rotated: string | null): Status
         destinationId: "github-actions:acme/billing:STRIPE_API_KEY",
         account: "acme",
         receipt: { generation: "0123456789abcdef", at: "2026-11-09T15:30:35Z", publisher: "me" },
-        stale: false,
+        stale: null,
       },
     ],
   };

@@ -18,7 +18,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, assert, beforeEach, describe, expect, test } from "vite-plus/test";
 import { emptyState, register, saveState } from "@keypin/core";
-import { createFile, diskFiles, diskLock, git, replaceFile, replaceFileWith } from "../src/disk";
+import { diskFiles, diskLock, git, replaceFile, replaceFileWith } from "../src/disk";
 import { signInNames } from "../src/start";
 
 const HOLDER = fileURLToPath(new URL("lock-holder.ts", import.meta.url));
@@ -292,25 +292,6 @@ describe("diskFiles", () => {
     await symlink(target, join(folder, "state.json"));
     await expect(diskFiles.write(join(folder, "state.json"), "{}")).rejects.toThrow();
     expect(await readdir(folder)).toEqual(["state.json"]);
-  });
-});
-
-describe("createFile", () => {
-  test("creates a missing file, and leaves an existing one", async () => {
-    const path = join(folder, "secretspec.toml");
-    expect(await createFile(path, "first")).toBe("created");
-    expect(await createFile(path, "second")).toBe("exists");
-    expect(await readFile(path, "utf8")).toBe("first");
-  });
-
-  test("reports a symbolic link, dangling or not, and writes nothing through it", async () => {
-    const outside = join(folder, "outside");
-    await symlink(outside, join(folder, "secretspec.toml"));
-    expect(await createFile(join(folder, "secretspec.toml"), "template")).toBe("link");
-    expect(await readdir(folder)).toEqual(["secretspec.toml"]);
-    await writeFile(outside, "theirs");
-    expect(await createFile(join(folder, "secretspec.toml"), "template")).toBe("link");
-    expect(await readFile(outside, "utf8")).toBe("theirs");
   });
 });
 
